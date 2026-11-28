@@ -199,8 +199,13 @@ function handleUploadVideoFetch_(ss, payload) {
  *  노트북이 만든 결과(자막 초안 SRT·렌더 보고)를 허브 화면이 읽고, 사람이 확정한 자막을 노트북이 읽어 간다.
  *  큐가 돌려주는 결과는 짧게 잘려 있어서(수백 자) 자막·검수표는 이 경로로 주고받는다.
  *  저장: 드라이브 ContentHubOS_Uploads/<content_id>/<kind>.txt (같은 이름은 덮어씀). 글만, 200KB 까지.
+ *
+ *  srt_words (2026-11-29) — 어절 카라오케용 Whisper 단어 시각 JSON. 노트북 transcribe 단계가 자막 초안과 함께 올리고,
+ *   번인 단계가 한 번 받아 큐 시각에 LCS 로 잇는다(큐 payload 4000자에 단어를 싣지 않으려고 자산으로 옮긴다).
+ *   노트북은 180KB 를 넘으면 올리지 않으므로(hub-agent render_stages) 이 200KB 상한 안에 들어온다 — 조각 업로드 불필요.
+ *   허브 화면은 읽지 않는다(사람이 보는 글 아님).
  * ------------------------------------------------------------------ */
-const ASSET_KINDS = ['srt_draft', 'srt_final', 'report_clean', 'report_transcribe', 'report_finish'];
+const ASSET_KINDS = ['srt_draft', 'srt_final', 'srt_words', 'report_clean', 'report_transcribe', 'report_finish'];
 const ASSET_MAX_BYTES = 200000;
 
 function assetKind_(payload) {

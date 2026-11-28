@@ -1778,6 +1778,22 @@ console.log('\n[U] 영상 올리기 (gas/Upload.gs) — 드라이브 조각 저�
   eq('이상한 content_id 거부', put({ content_id: '../x', kind: 'srt_draft', text: 'x' }).code, 'ERR_VALIDATION_FAILED');
   eq('200KB 넘으면 거부', put({ content_id: 'C-ASSET', kind: 'srt_draft', text: 'a'.repeat(200001) }).code, 'ERR_PAYLOAD_TOO_LARGE');
   ok('200KB 이하는 통과', put({ content_id: 'C-ASSET', kind: 'srt_draft', text: 'a'.repeat(200000) }).ok);
+  {
+    // srt_words(2026-11-29) — 어절 카라오케용 단어 시각 JSON. 노트북(hub-agent)이 transcribe 단계에서 올리고 번인 단계가 받아 간다.
+    const wordsJson = JSON.stringify({ v: 1, words: [{ t: '안녕', s: 0, e: 420 }, { t: '하세요', s: 420, e: 900 }] });
+    const wp = put({ content_id: 'C-ASSET', kind: 'srt_words', text: wordsJson });
+    ok('srt_words 저장(단어 시각 JSON)', wp.ok && wp.data.kind === 'srt_words' && wp.data.bytes === Buffer.byteLength(wordsJson), wp);
+    const wg = get({ content_id: 'C-ASSET', kind: 'srt_words' });
+    ok('srt_words 를 그대로 돌려준다(한글 단어 포함)', wg.ok && wg.data.exists === true && wg.data.text === wordsJson, wg);
+    ok('srt_words 는 다른 자산과 따로 저장된다', get({ content_id: 'C-ASSET', kind: 'srt_draft' }).data.text !== wordsJson && get({ content_id: 'C-ASSET', kind: 'srt_words' }).data.text === wordsJson);
+    // 노트북은 180KB 를 넘으면 올리지 않는다 — 그 바로 아래 크기가 통과하는지 확인한다(조각 업로드로 새지 않고 한 번에).
+    const bigWords = JSON.stringify({ v: 1, words: Array.from({ length: 4000 }, (_, i) => ({ t: '어절' + i, s: i * 100, e: i * 100 + 90 })) });
+    ok('srt_words 180KB 안팎 한 번에 저장(노트북 상한)', Buffer.byteLength(bigWords) > 150000 && put({ content_id: 'C-ASSET', kind: 'srt_words', text: bigWords }).ok, Buffer.byteLength(bigWords));
+    ok('srt_words 도 200KB 상한은 그대로', put({ content_id: 'C-ASSET', kind: 'srt_words', text: 'a'.repeat(200001) }).code === 'ERR_PAYLOAD_TOO_LARGE');
+    ok('srt_words 는 영상 조각 목록에 섞이지 않는다', list('C-ASSET').data.items.length === 0);
+    // 디스크에 남는 파일 이름·확장자 규칙은 다른 자산과 같다
+    ok('srt_words 는 <kind>.txt 한 파일로 저장된다(경로 해석 없음)', assetFolder.live().filter((f) => f.name === 'srt_words.txt').length === 1);
+  }
   ok('자산 파일은 영상 조각 목록에 섞이지 않는다', list('C-ASSET').data.items.length === 0);
   {
     // 실제 드라이브는 폴더 목록에 휴지통 파일을 섞어 줄 수 있다 → 휴지통에 넣은 옛 글이 더 최근 시각이어도 읽지 않는다
