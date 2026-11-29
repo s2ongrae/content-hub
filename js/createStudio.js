@@ -29,6 +29,7 @@ import {
 } from './studioLogic.js?v=20261128b';
 import { drawCard, canvasToPng, downloadBlob, cardFileName, FILTER_PRESETS, CARD_THEME, CARD_WATERMARK_DEFAULT, warmCardFonts } from './studioCanvas.js?v=20261128a';
 import { saveCardsInOrder, exportHintText, exportProgressText, exportResultText, exportGapMs, isIosLike, CARD_EXPORT_GAP_MS } from './cardExport.js?v=20261127a';
+import { photopeaPlan, photopeaHintText } from './photopeaLink.js?v=20261129a';
 import { WATERMARK_POSITIONS } from './designModel.js?v=20261127a';
 import { applyBlogRhythm, rhythmStats, lintRhythm, RHYTHM, PRESETS as TONE_PRESETS } from './blogTone.js?v=20261127c';
 import { DISCLOSURE_TEXT } from './blogCompliance.js?v=20261124b';
@@ -1711,7 +1712,8 @@ function paintFeed(actions, out, ctx, ui) {
       const holder = h('div', { class: 'st-card' },
         canvas || h('div', { class: 'st-card-fallback', text: '카드를 그리지 못했습니다' }),
         h('span', { class: 'st-card-cap', text: '0' + card.no + ' ' + card.kicker + ' — ' + card.headline }),
-        h('button', { class: 'ghost-btn sm st-card-save', type: 'button', text: '저장', onclick: () => saveOneCard(card, ci) }));
+        h('button', { class: 'ghost-btn sm st-card-save', type: 'button', text: '저장', onclick: () => saveOneCard(card, ci) }),
+        photopeaCardLink(card, ctx));
       grid.appendChild(holder);
     }
   }
@@ -1784,4 +1786,21 @@ function loadImageSafe(url) {
     img.onerror = () => resolve(null);
     img.src = url;
   });
+}
+
+/**
+ * 카드 한 장 포토피아 링크 (2026-11-29) — 초안 글자를 레이어로 넣은 새 문서를 새 탭에서 연다.
+ *  · `a` 로 여는 이유: 사용자가 누른 이동이라 팝업 차단에 걸리지 않고, 폰 사파리에서도 그대로 열린다.
+ *  · 링크가 길어 글자를 잘랐으면 누를 때 한 번 알린다(조용히 잘리지 않게).
+ */
+function photopeaCardLink(card, ctx) {
+  const { h, toast } = ctx;
+  const brand = (ctx.state && ctx.state.brand) || 'daejeon_youth';
+  const plan = photopeaPlan([card], { preset: '4:5', brand: brand });
+  const a = h('a', {
+    class: 'ghost-btn sm st-card-save', href: plan.url, target: '_blank', rel: 'noopener noreferrer',
+    title: photopeaHintText(), text: '포토피아'
+  });
+  if (plan.note) a.addEventListener('click', () => toast(plan.note, 'ok'));
+  return a;
 }

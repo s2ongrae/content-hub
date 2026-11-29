@@ -21,6 +21,7 @@ import { api } from './api.js';
 import { friendlyError } from './uiState.js?v=20261126a';
 import { drawCard, canvasToPng, downloadBlob, cardFileName, cardsFromSlides, cardPreset, CARD_THEME, CARD_WATERMARK_DEFAULT, loadImage, warmCardFonts } from './studioCanvas.js?v=20261128a';
 import { saveCardsInOrder, exportHintText, exportProgressText, exportResultText, exportGapMs, isIosLike, CARD_EXPORT_GAP_MS } from './cardExport.js?v=20261127a';
+import { photopeaPlan, photopeaHintText } from './photopeaLink.js?v=20261129a';
 
 export const QA_CARD_PHOTO_MAX = 8;         // 카드에 자동으로 앉히는 사진 장수 상한
 const QA_UPLOAD_FETCH_MAX = 4 * 1024 * 1024;   // 한 장 4MB까지(브라우저가 올리기 전에 줄여 둔 사진)
@@ -450,9 +451,11 @@ export class QuickApproveView {
     saveBtn.type = 'button';
     saveBtn.addEventListener('click', () => this.savePreview(cards, item, preset, theme, saveBtn));
     head.appendChild(saveBtn);
+    head.appendChild(this.photopeaLink(cards, item, preset, '포토피아로 열기'));
     host.appendChild(head);
     // 아이폰·사파리는 여러 장 저장을 막을 수 있다 — 시작 전에 폴백을 알려 준다.
     host.appendChild(el('p', 'qa-meta qa-ig-hint', exportHintText(cards.length, { ios: isIosLike(uaText()) })));
+    host.appendChild(el('p', 'qa-meta qa-ig-hint', photopeaHintText()));
     host.appendChild(el('p', 'qa-meta qa-ig-photos', this.photoLineText(this.igPhotos[item.content_id] || { images: images })));
 
     const grid = el('div', 'qa-ig-cards');
@@ -469,9 +472,26 @@ export class QuickApproveView {
       one.type = 'button';
       one.addEventListener('click', () => this.saveOne(c, item, preset, theme, i, cards.length));
       holder.appendChild(one);
+      holder.appendChild(this.photopeaLink([c], item, preset, '포토피아', 'ghost-btn sm qa-ig-save'));
       grid.appendChild(holder);
     });
     host.appendChild(grid);
+  }
+
+  /**
+   * 포토피아에서 열기 (2026-11-29) — 초안 글자를 레이어로 넣은 새 문서를 새 탭에서 연다.
+   *  · `a` 로 여는 이유: 사용자가 누른 이동이라 팝업 차단에 걸리지 않고, 폰 사파리에서도 그대로 열린다.
+   *  · 링크가 길어 카드를 덜 실었거나 글자를 잘랐으면, 누를 때 한 번 알린다(조용히 빠지지 않게).
+   */
+  photopeaLink(cards, item, preset, label, cls) {
+    const plan = photopeaPlan(cards, { preset: (preset && preset.id) || '4:5', brand: item && item.brand });
+    const a = el('a', cls || 'ghost-btn sm', label || '포토피아로 열기');
+    a.href = plan.url;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.title = photopeaHintText();
+    if (plan.note) a.addEventListener('click', () => this.toast(plan.note, 'ok'));
+    return a;
   }
 
   /** 카드 한 장만 저장 — 여러 장이 막힐 때 쓰는 폴백. */
