@@ -292,6 +292,94 @@ export function qrPlan(input) {
   };
 }
 
+/* ────────────────────── QR 오버레이 오더(qr_overlay) — 노트북이 실제로 굽는 값 ──────────────────────
+ * 2026-11-30: 여기까지는 QR 의 **자리**(qrPlan)만 정해 카드에 남겼다. 이제 그 자리에 픽셀을 굽는 계약을 노트북과 맞춘다.
+ *   · 키: `qr_overlay: { url, x, y, size, margin, channel }` — 1080×1920 픽셀 기준 좌상단(x,y)·한 변(size).
+ *   · 값은 gas/Orders.gs `hubRenderQr_` · hub-agent `lib/qr_overlay.js` 가 **같은 한도**로 다시 검사한다(3중 검사).
+ *   · 굽는 곳: 노트북 렌더(④ 클린 마스터의 완제품·⑥ 마무리) — 브라우저는 픽셀을 만들지 않는다.
+ *   · 블로그는 만들지 않고, 클립은 정보태그가 링크 역할이라 **켠 카드만**(qr_clip:true) 굽는다.
+ *   · 담는 링크는 공식 추적 링크(naver.me)만 — 상품 페이지 주소를 담으면 QR 로 찍어도 클릭이 집계되지 않는다. */
+
+/** QR 오버레이 키 — 허브·GAS·노트북이 같이 쓰는 이름(새 키를 만들면 세 곳을 같이 고친다). */
+export const QR_OVERLAY_KEYS = ['url', 'x', 'y', 'size', 'margin', 'channel'];
+/** 크기·여백 한도 — 노트북 lib/qr_overlay.js LIMITS · gas/Orders.gs RENDER_QR_* 와 같은 값. */
+export const QR_LIMITS = { minSize: 120, maxSize: 240, size: 180, minMargin: 8, maxMargin: 48, margin: 24 };
+
+/**
+ * qr_overlay 한 벌을 검사한다(화면·시험·오더가 같은 규칙).
+ * @param {{url?:string, x?:number, y?:number, size?:number, margin?:number, channel?:string}} raw
+ * @returns {{ok:boolean, errors:string[], value:object|null}}
+ */
+export function normalizeQrOverlay(raw) {
+  const r = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : null;
+  if (!r) return { ok: false, errors: ['qr_overlay 는 객체여야 합니다.'], value: null };
+  const errors = [];
+  const link = normalizeShoppingUrl(r.url);
+  const url = link.ok ? link.url : '';
+  if (!url) errors.push('QR 에 담을 링크가 올바르지 않습니다: ' + (link.error || '주소가 비었습니다'));
+  else if (!link.official) errors.push('QR 에는 쇼핑커넥트 공식 추적 링크(naver.me)만 담을 수 있습니다 — 상품 페이지 주소는 클릭이 집계되지 않습니다');
+  const num = (v) => (v === undefined || v === null || v === '' ? NaN : Number(v));
+  const x = num(r.x);
+  const y = num(r.y);
+  let size = num(r.size);
+  let margin = r.margin === undefined || r.margin === null || r.margin === '' ? QR_LIMITS.margin : num(r.margin);
+  if (!isFinite(size)) errors.push('QR 크기(size)가 숫자가 아닙니다.');
+  else if (size < QR_LIMITS.minSize || size > QR_LIMITS.maxSize) errors.push('QR 크기는 ' + QR_LIMITS.minSize + '~' + QR_LIMITS.maxSize + 'px 입니다.');
+  if (!isFinite(margin)) errors.push('QR 여백(margin)이 숫자가 아닙니다.');
+  else if (margin < QR_LIMITS.minMargin || margin > QR_LIMITS.maxMargin) errors.push('QR 여백은 ' + QR_LIMITS.minMargin + '~' + QR_LIMITS.maxMargin + 'px 입니다(흰 테두리).');
+  size = Math.round(size);
+  margin = Math.round(margin);
+  if (!isFinite(x) || !isFinite(y)) errors.push('QR 자리(x·y)가 숫자가 아닙니다.');
+  else if (x < 0 || x + size > 1080 || y < 0 || y + size > 1920) errors.push('QR 자리가 영상(1080×1920) 밖으로 나갑니다.');
+  const channel = normalizeScChannel(r.channel);
+  if (channel === 'blog' || (String(r.channel == null ? '' : r.channel).trim() && !channel)) {
+    errors.push('QR 은 쇼츠·릴스에 굽고, 클립은 켠 카드만 굽습니다(블로그는 만들지 않습니다).');
+  }
+  if (errors.length) return { ok: false, errors: errors, value: null };
+  return {
+    ok: true, errors: [],
+    value: { url: url, x: Math.round(x), y: Math.round(y), size: size, margin: margin, channel: channel }
+  };
+}
+
+/**
+ * 카드의 쇼핑커넥트 값 → 오더에 실을 qr_overlay. 만들 것이 없으면 이유 한 줄과 함께 ok:false.
+ *  · 쇼츠·릴스: 필요(needed) → 늘 굽는다. 클립: 정보태그가 링크 역할이라 `qr_clip:true` 인 카드만.
+ *  · 자리는 qrPlan 과 **같은 계산**(세이프존 안·우측 위) — 미리보기 좌표 = 굽는 좌표.
+ * @param {{shopping_url?:string, channel?:string, qr_clip?:boolean}} input 카드 기록 또는 입력값
+ * @param {{platform?:string, size?:number, margin?:number}} [opts]
+ * @returns {{ok:boolean, qr_overlay:object|null, box:object|null, note:string}}
+ */
+export function qrOverlayOf(input, opts) {
+  const i = input && typeof input === 'object' ? input : {};
+  const o = opts || {};
+  const link = normalizeShoppingUrl(i.shopping_url);
+  if (!link.ok) return { ok: false, qr_overlay: null, box: null, note: '쇼핑커넥트 링크가 없어 QR 을 만들지 않습니다.' };
+  if (!link.official) return { ok: false, qr_overlay: null, box: null, note: 'QR 에는 공식 추적 링크(naver.me)를 담아야 클릭이 집계됩니다 — 상품 주소라 QR 을 만들지 않습니다.' };
+  const channel = normalizeScChannel(i.channel);
+  if (!channel) return { ok: false, qr_overlay: null, box: null, note: '올릴 곳을 고르면 QR 이 필요한지 정해집니다(쇼츠·릴스 필요, 클립 선택).' };
+  if (channel === 'blog') return { ok: false, qr_overlay: null, box: null, note: '블로그는 본문 링크로 충분합니다 — QR 을 만들지 않습니다.' };
+  if (channel === 'clip' && i.qr_clip !== true) return { ok: false, qr_overlay: null, box: null, note: '클립은 정보태그가 링크 역할이라 QR 은 선택입니다 — 켠 카드만 굽습니다.' };
+  // 세이프존 프로필 — 올릴 곳이 곧 프로필이면 그 상자로(쇼츠·릴스), 클립은 공식 수치가 없어 all(3사 교집합).
+  const wantPlatform = String(o.platform == null ? '' : o.platform).trim().toLowerCase();
+  const platform = wantPlatform && ['all', 'reels', 'shorts', 'tiktok'].indexOf(wantPlatform) >= 0
+    ? wantPlatform
+    : (channel === 'shorts' || channel === 'reels' ? channel : 'all');
+  const plan = qrPlan({ url: link.url, channel: channel, platform: platform, size: o.size });
+  if (!plan.box) return { ok: false, qr_overlay: null, box: null, note: plan.note };
+  const margin = Math.round(o.margin == null ? QR_LIMITS.margin : Number(o.margin)) || QR_LIMITS.margin;
+  const checked = normalizeQrOverlay({
+    url: link.url, x: plan.box.x0, y: plan.box.y0, size: plan.size, margin: margin, channel: channel
+  });
+  if (!checked.ok) return { ok: false, qr_overlay: null, box: null, note: checked.errors[0] };
+  return {
+    ok: true,
+    qr_overlay: checked.value,
+    box: plan.box,
+    note: 'QR 오버레이 — ' + (plan.profile || 'all') + ' 세이프존 우측 위 (' + checked.value.x + ',' + checked.value.y + ') ' + checked.value.size + 'px · 노트북이 이 자리에 굽습니다.'
+  };
+}
+
 /**
  * 카드(studio.product.shopping_connect)에 남길 값 — Contents 40칸은 그대로다.
  * @param {{ok?:boolean, value?:object, official?:boolean}} state shoppingConnectOf 결과

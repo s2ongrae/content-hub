@@ -2441,7 +2441,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('④ 화면: 그 값을 오더에 싣고 미리보기에 넘긴다', /platform: state\.platform, karaoke: state\.karaoke/.test(pvS) && /platform: platformNow/.test(pvS));
     ok('미리보기 캔버스가 플랫폼 좌표를 쓴다(글자 디자인·타임라인)', /captionLayout\(cap, \{ size: styleSize, lines, platform: platform \}\)/.test(dvS) && /captionLayout\(cap, \{ size, lines, platform: state\.platform \}\)/.test(tvS));
     ok('글자 디자인 캔버스가 안전 상자를 그린다', /szProfile\.x0, szProfile\.y0/.test(dvS));
-    ok('⑥ 화면: 마무리 오더가 지금 상태([올릴 곳]·[자막 연출]·글자 디자인)를 그대로 넘긴다', /buildStagePayload\('finish', \{ contentId, brand, state \}\)/.test(pvS));
+    ok('⑥ 화면: 마무리 오더가 지금 상태([올릴 곳]·[자막 연출]·글자 디자인·QR)를 그대로 넘긴다', /buildStagePayload\('finish', \{ contentId, brand, state, qrOverlay:/.test(pvS));
 
     /* ⑨ GAS — 오더 payload 를 고정 키로 다시 만들므로 허용 목록에 없으면 칩이 조용히 사라진다 */
     const gasSrc = fs.readFileSync(path.join(ROOT, 'gas', 'Orders.gs'), 'utf8');
@@ -3341,7 +3341,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('오프라인이면 30초를 기다리지 않고 바로 ERR_OFFLINE', /navigator\.onLine === false/.test(apiSrc) && /ERR_OFFLINE/.test(apiSrc));
     ok('서버가 준 retry_after_ms 를 먼저 존중한다(최대 8초)', /retry_after_ms/.test(apiSrc) && /retryDelayMs\(err, attempt\)/.test(apiSrc) && /Math\.min\(asked, 8000\)/.test(apiSrc));
     ok('기존 재시도 규칙(429/5xx·ERR_BUSY 3회)은 그대로', /RETRY_DELAYS = \[800, 1600, 3200\]/.test(apiSrc));
-    ok('index.html 이 app.js 새 버전을 부른다', /js\/app\.js\?v=20261129f/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
+    ok('index.html 이 app.js 새 버전을 부른다', /js\/app\.js\?v=20261130a/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
   } catch (err) {
     ok('공통 실패·기다림 안내 시험', false, (err && err.stack) || err);
   }
@@ -3546,7 +3546,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('화면: 설명란 해시태그가 운영 트랙 색을 따른다', /trackTagList\(brandTrack, f\)/.test(pvSrc));
     ok('화면: 상품명·사진·특징 3칸은 트랙 패널 밖(사실 카드)에 있다 — 전환해도 지우지 않는다', /const kpEls = slotValues\.map/.test(pvSrc) && pvSrc.indexOf('switchBrand') < pvSrc.indexOf('const kpEls'));
     ok('화면: 트랙을 바꿔도 스튜디오로 넘길 브랜드가 함께 바뀐다', /let brand = brandOfTrack\(brandTrack\)/.test(pvSrc) && /brand = plan\.brand/.test(pvSrc));
-    ok('index.html: 새 화면 캐시 버전(js/app.js · studio.css c)', /js\/app\.js\?v=20261129f/.test(idxSrc) && /css\/studio\.css\?v=20261128a/.test(idxSrc));
+    ok('index.html: 새 화면 캐시 버전(js/app.js · studio.css c)', /js\/app\.js\?v=20261130a/.test(idxSrc) && /css\/studio\.css\?v=20261128a/.test(idxSrc));
 
     /* ⑩ 화면을 실제로 그려 본다(가짜 DOM) — 트랙을 바꿔도 적은 값이 남는지, 실패하면 5단계가 뜨는지 */
     {
@@ -3952,7 +3952,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('api: ig_card_draft_run · ig_card_review 를 부른다', /ig_card_draft_run/.test(apiSrc2) && /ig_card_review/.test(apiSrc2) && /newIdempotencyKey\('igreview'\)/.test(apiSrc2));
     ok('api: 재시도 규칙은 그대로(429/5xx·ERR_BUSY 3회)', /RETRY_DELAYS = \[800, 1600, 3200\]/.test(apiSrc2));
     ok('index.html: studioCanvas 를 새 버전으로 부른다', /studioCanvas\.js\?v=20261128a/.test(fs.readFileSync(path.join(ROOT, 'js', 'createStudio.js'), 'utf8') + qaSrc2));
-    ok('index.html: 새 화면 캐시 버전(app.js · style.css m2-39 · v2-m73)', /js\/app\.js\?v=20261129f/.test(html2) && /css\/style\.css\?v=m2-39/.test(html2) && /v2-m73/.test(html2));
+    ok('index.html: 새 화면 캐시 버전(app.js · style.css m2-39 · v2-m74)', /js\/app\.js\?v=20261130a/.test(html2) && /css\/style\.css\?v=m2-39/.test(html2) && /v2-m74/.test(html2));
     ok('카드뉴스 카드도 innerHTML 을 쓰지 않는다', !/\.innerHTML\s*=|outerHTML|insertAdjacentHTML/.test(qaSrc2));
   } catch (err) {
     ok('인스타 카드뉴스 초안 화면 시험', false, (err && err.stack) || err);
@@ -4188,7 +4188,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     const cssT = fs.readFileSync(path.join(ROOT, 'css', 'style.css'), 'utf8');
     ok('폰 360px: 막대는 100% 폭 · 손가락 끌기는 브라우저 스크롤을 막는다', /\.tl-bar \{[^}]*width: 100%/.test(cssT) && /\.tl-bar \{[^}]*touch-action: none/.test(cssT));
     ok('폰 360px: 9:16 무대는 300px 까지 · 고정 px 폭을 쓰지 않는다', /\.tl-stage \{[^}]*max-width: 300px/.test(cssT) && !/\.tl-(bar|stage|lane)[^{]*\{[^}]*width: (3[7-9]\d|4\d\d)px/.test(cssT));
-    ok('index.html 캐시 버전·빌드 라벨을 올렸다(style m2-39 · v2-m73)', /css\/style\.css\?v=m2-39/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')) && /v2-m73/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
+    ok('index.html 캐시 버전·빌드 라벨을 올렸다(style m2-39 · v2-m74)', /css\/style\.css\?v=m2-39/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')) && /v2-m74/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
 
     /* ⑩ 화면을 실제로 그려 본다(가짜 DOM) — 영상 없이도 컷·자막 트랙이 그려지나 */
     {
@@ -4833,6 +4833,68 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('카드 안 카드·시트 안 카드는 h3 그대로 둔다', /closest\('dialog,\[role="dialog"\]'\)/.test(appSrc) && /parentElement\.closest\('\.panel'\)/.test(appSrc));
   } catch (err) {
     ok('제목 계층 · 대비 시험', false, (err && err.stack) || err);
+  }
+
+  /* [26] QR 오버레이 오더(qr_overlay) — 2026-11-30, 노트북이 영상 위에 QR 픽셀을 굽는 계약 */
+  console.log('\n[26] QR 오버레이 오더(qr_overlay) — 허브 → GAS → 노트북');
+  try {
+    const SC = await import('file://' + path.join(ROOT, 'js', 'shoppingConnect.js'));
+    const PL = await import('file://' + path.join(ROOT, 'js', 'produceLogic.js'));
+
+    /* ① 카드 → qr_overlay: 쇼츠·릴스는 필요, 블로그·비공식 링크·올릴 곳 없음은 만들지 않는다 */
+    const qShorts = SC.qrOverlayOf({ shopping_url: 'https://naver.me/abc123', channel: 'shorts' }, {});
+    ok('QR 오더: 쇼츠 카드면 자리·크기·링크를 싣는다', qShorts.ok === true && qShorts.qr_overlay.url === 'https://naver.me/abc123' && qShorts.qr_overlay.size === 180, qShorts);
+    ok('QR 오더: 자리가 세이프존 우측 위(684,312) · 한 변 180px', qShorts.qr_overlay.x === 684 && qShorts.qr_overlay.y === 312 && qShorts.qr_overlay.size === 180, qShorts.qr_overlay);
+    ok('QR 오더: 흰 여백(24px)을 함께 싣는다 — 스캔 여유', qShorts.qr_overlay.margin === 24, qShorts.qr_overlay);
+    ok('QR 오더: 상자는 세이프존(all) 안에 들어간다', qShorts.box.x0 >= 65 && qShorts.box.x1 <= 888 && qShorts.box.y0 >= 288 && qShorts.box.y1 <= 1248, qShorts.box);
+    const qReels = SC.qrOverlayOf({ shopping_url: 'https://naver.me/abc123', channel: 'reels' }, {});
+    ok('QR 오더: 릴스는 릴스 세이프존으로 자리를 잡는다(우측 1015-180-24)', qReels.ok === true && qReels.qr_overlay.x === 811 && qReels.qr_overlay.channel === 'reels', qReels.qr_overlay);
+    ok('QR 오더: 블로그는 만들지 않는다', SC.qrOverlayOf({ shopping_url: 'https://naver.me/abc123', channel: 'blog' }, {}).ok === false);
+    ok('QR 오더: 클립은 켠 카드(qr_clip)만 굽는다', SC.qrOverlayOf({ shopping_url: 'https://naver.me/abc123', channel: 'clip' }, {}).ok === false
+      && SC.qrOverlayOf({ shopping_url: 'https://naver.me/abc123', channel: 'clip', qr_clip: true }, {}).ok === true);
+    ok('QR 오더: 상품 페이지 주소는 담지 않는다(클릭이 집계되지 않는다)', SC.qrOverlayOf({ shopping_url: 'https://smartstore.naver.com/x', channel: 'shorts' }, {}).ok === false
+      && /공식 추적 링크/.test(SC.qrOverlayOf({ shopping_url: 'https://smartstore.naver.com/x', channel: 'shorts' }, {}).note));
+    ok('QR 오더: 올릴 곳을 안 골랐으면 만들지 않는다', SC.qrOverlayOf({ shopping_url: 'https://naver.me/abc123', channel: '' }, {}).ok === false);
+
+    /* ② normalizeQrOverlay — 한도(크기·여백·좌표·채널·링크) */
+    const goodQr = { url: 'https://naver.me/abc123', x: 684, y: 312, size: 180, margin: 24, channel: 'shorts' };
+    const norm = SC.normalizeQrOverlay(goodQr);
+    ok('검사: 정상 값은 정수 6키로 정리된다', norm.ok === true && Object.keys(norm.value).sort().join(',') === 'channel,margin,size,url,x,y', norm);
+    const qBad = (patch) => SC.normalizeQrOverlay(Object.assign({}, goodQr, patch)).ok === false;
+    ok('검사 거부: 비공식 링크 · 블로그 · 크기·여백 한도 · 영상 밖 좌표 · 숫자 아님',
+      qBad({ url: 'https://smartstore.naver.com/x' }) && qBad({ url: 'http://naver.me/abc' }) && qBad({ url: 'https://naver.me.evil.com/a' })
+      && qBad({ channel: 'blog' }) && qBad({ size: 100 }) && qBad({ size: 400 }) && qBad({ margin: 0 }) && qBad({ margin: 80 })
+      && qBad({ x: 1000 }) && qBad({ y: -1 }) && qBad({ x: 'a' }));
+    ok('검사: 모르는 키는 싣지 않는다', SC.normalizeQrOverlay(Object.assign({}, goodQr, { evil: 1 })).value.evil === undefined);
+
+    /* ③ ④ 렌더 오더 · ⑥ 마무리 오더에 그대로 실린다 */
+    const base = { contentId: 'CH-20261130-QR', brand: 'daejeon_youth', inputs: ['a.mp4'], profile: 'captions' };
+    const built = PL.buildRenderPayload(Object.assign({}, base, { qrOverlay: qShorts.qr_overlay }));
+    ok('오더: qr_overlay 가 렌더 payload 에 실린다', built.ok === true && built.payload.qr_overlay && built.payload.qr_overlay.url === 'https://naver.me/abc123', built);
+    ok('오더: 자리·크기·여백·채널이 글자 그대로 넘어간다', JSON.stringify(built.payload.qr_overlay) === JSON.stringify(goodQr), built.payload.qr_overlay);
+    ok('오더: QR 이 없으면 키를 만들지 않는다(예전 카드 그대로)', PL.buildRenderPayload(Object.assign({}, base, {})).payload.qr_overlay === undefined);
+    const builtBad = PL.buildRenderPayload(Object.assign({}, base, { qrOverlay: Object.assign({}, goodQr, { url: 'https://smartstore.naver.com/x' }) }));
+    ok('오더: 비공식 링크 QR 은 보내지 않고 이유를 알려 준다', builtBad.ok === false && /공식 추적 링크/.test(builtBad.errors.join(' ')), builtBad.errors);
+    const finBuilt = PL.buildStagePayload('finish', { contentId: 'CH-20261130-QR', brand: 'daejeon_youth', state: { platform: 'all', karaoke: 'word', srt: { confirmed: true }, make: PL.defaultMake() }, qrOverlay: qShorts.qr_overlay });
+    ok('오더: ⑥ 마무리(stage:finish)도 같은 qr_overlay 를 싣는다', finBuilt.ok === true && finBuilt.payload.qr_overlay && finBuilt.payload.qr_overlay.x === 684, finBuilt);
+    ok('오더: 마무리에 QR 이 없으면 키를 만들지 않는다', PL.buildStagePayload('finish', { contentId: 'CH-20261130-QR', brand: 'daejeon_youth', state: { platform: 'all', karaoke: 'word', srt: { confirmed: true }, make: PL.defaultMake() } }).payload.qr_overlay === undefined);
+    ok('오더: ⑤ 자막 초안에는 QR 을 싣지 않는다(변환 단계라)', PL.buildStagePayload('transcribe', { contentId: 'CH-20261130-QR', brand: 'daejeon_youth', state: {}, qrOverlay: qShorts.qr_overlay }).payload.qr_overlay === undefined);
+
+    /* ④ 화면 배선 — 사진 숏폼(productView) · 스튜디오 ④·⑥(produceView)이 같은 함수로 싣는다 */
+    const pvSrcQr = fs.readFileSync(path.join(ROOT, 'js', 'productView.js'), 'utf8');
+    const prodSrcQr = fs.readFileSync(path.join(ROOT, 'js', 'produceView.js'), 'utf8');
+    ok('화면: 사진 숏폼 렌더가 qr_overlay 를 싣는다', /qrOverlayOf\(scState\(\)\.value/.test(pvSrcQr) && /body\.qr_overlay = qrSend\.qr_overlay/.test(pvSrcQr));
+    ok('화면: 영상 스튜디오 ④·⑥ 이 카드(studio.product.shopping_connect)에서 QR 을 만든다', /studio\.product\.shopping_connect/.test(prodSrcQr) && /qrOverlay: qrNowOf\(\)\.ok/.test(prodSrcQr) && /qrOverlay: qrFinish\.ok/.test(prodSrcQr));
+    ok('화면: 값이 바뀌면 QR 자리도 같이 바뀐다(칩 → 같은 세이프존 표)', /qrOverlayOf\(scCard, \{/.test(prodSrcQr) && /platform: platformOfChoice\(PLATFORM_CHIPS/.test(prodSrcQr));
+
+    /* ⑤ GAS — hubRenderQr_ 가 허용 키만 남기고, 두 분기(④·⑥)에 모두 싣는다 */
+    const ordersSrc = fs.readFileSync(path.join(ROOT, 'gas', 'Orders.gs'), 'utf8');
+    ok('GAS: hubRenderQr_ 가 있고 두 분기에서 부른다', /function hubRenderQr_\(raw, bad\)/.test(ordersSrc)
+      && (ordersSrc.match(/out\.qr_overlay = hubRenderQr_\(payload\.qr_overlay, bad\)/g) || []).length === 1
+      && (ordersSrc.match(/so\.qr_overlay = hubRenderQr_\(payload\.qr_overlay, bad\)/g) || []).length === 1);
+    ok('GAS: 담는 링크는 naver.me 추적 링크만', /RENDER_QR_URL_RE = \/\^https:\\\/\\\/naver\\\.me/.test(ordersSrc));
+  } catch (err) {
+    ok('QR 오버레이 오더 시험', false, (err && err.stack) || err);
   }
 
   console.log('\n' + (failed ? '❌ 실패 ' + failed + '건' : '✅ content-hub 시험 전부 통과'));

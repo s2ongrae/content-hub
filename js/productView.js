@@ -37,15 +37,15 @@ import {
 } from './productShorts.js?v=20261129a';
 import { stepProgressText, isOrderDone } from './orderProgress.js?v=20261128a';
 import { copyButton } from './clipboard.js?v=20261126a';
-import { uploadPhoto, isPhotoFile, PHOTO_MAX_COUNT } from './uploadVideo.js?v=20261129b';
+import { uploadPhoto, isPhotoFile, PHOTO_MAX_COUNT } from './uploadVideo.js?v=20261130a';
 import {
   BRAND_TRACKS, trackById, normalizeBrandTrack, brandOfTrack, channelsOfTrack, channelLabelOf,
   channelPlan, trackSwitchPlan, trackTagList, readBrandTrack, writeBrandTrack
 } from './productTracks.js?v=20261126a';
 import {
   SC_FIELDS, SC_CHANNELS, channelLabel, shoppingConnectOf, ctaLine, linkPlace, pinnedPlan, blogGate, qrPlan,
-  cardRecord, cardRecordLine, blogBody
-} from './shoppingConnect.js?v=20261129b';
+  cardRecord, cardRecordLine, blogBody, qrOverlayOf
+} from './shoppingConnect.js?v=20261130a';
 import {
   failureReason, fallbackPanel, retryQueuePanel, enqueueRetry, dequeueRetry, markRetry,
   loadRetryQueue, saveRetryQueue, draftOf, saveDraft, loadDraft, draftNotice,
@@ -1011,6 +1011,10 @@ export function renderProductView(main, ctx) {
             type: 'content_render', content_id: cardId, brand: brand,
             images: names.slice(0, 25), profile: 'captions', sub_style: 'auto', template: 'auto', pace: 'fast'
           };
+          /* 쇼핑커넥트 QR(2026-11-30) — 사진 숏폼도 같은 자리에 QR 을 굽는다.
+             자리는 지금 화면의 4필드(링크·올릴 곳)로 정하고, 공식 추적 링크가 아니거나 블로그면 만들지 않는다. */
+          const qrSend = qrOverlayOf(scState().value, {});
+          if (qrSend.ok) body.qr_overlay = qrSend.qr_overlay;
           if (Array.isArray(draftData2.captions) && draftData2.captions.length) {
             body.captions = draftData2.captions;
             body.narration = draftData2.narration || [];

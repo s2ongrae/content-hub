@@ -466,6 +466,48 @@ console.log('\n[8h-bgm] 사진 숏폼 BGM (2026-11-28)');
   ok('bgm 이 붙고도 큐 한도(4,000자) 안', JSON.stringify(pS).length < 4000, JSON.stringify(pS).length);
 }
 
+console.log('\n[8h-qr] 쇼핑커넥트 QR 오버레이(qr_overlay) — 2026-11-30');
+{
+  /* 숏폼 영상 위에 쇼핑커넥트 QR 을 굽는 값. 허브 qrPlan 이 계산한 자리(684,312)·180px 를
+     이 함수가 허용 키만 남겨 큐로 넘긴다 — 여기서 안 실으면 노트북이 QR 을 모른 채 굽는다. */
+  const baseQ = { content_id: 'CH-20261130-QR1', brand: 'daejeon_youth', inputs: ['a.mp4'] };
+  const qrGood = { url: 'https://naver.me/x5YzAbCd', x: 684, y: 312, size: 180, margin: 24, channel: 'shorts' };
+  const pQ = A.ctx.hubRenderPayload_(Object.assign({}, baseQ, { qr_overlay: qrGood }));
+  ok('QR: 여섯 키(링크·자리·크기·여백·채널)가 그대로 실린다', !!pQ.qr_overlay && JSON.stringify(pQ.qr_overlay) === JSON.stringify(qrGood), pQ.qr_overlay);
+  ok('QR: 모르는 키는 버린다(허용 키만 남긴다)', A.ctx.hubRenderPayload_(Object.assign({}, baseQ, { qr_overlay: Object.assign({}, qrGood, { evil: 1 }) })).qr_overlay.evil === undefined);
+  ok('QR: 안 보내면 키를 만들지 않는다(쇼핑커넥트 없는 카드의 오더는 글자까지 같다)', A.ctx.hubRenderPayload_(Object.assign({}, baseQ)).qr_overlay === undefined);
+  ok('QR: ⑥ 마무리(stage:finish)도 같은 qr_overlay 를 싣는다', (function () {
+    const r = A.ctx.hubRenderPayload_({ content_id: 'CH-20261130-QR2', brand: 'daejeon_youth', stage: 'finish', burn: false, qr_overlay: qrGood });
+    return r.stage === 'finish' && r.qr_overlay && r.qr_overlay.x === 684 && r.qr_overlay.channel === 'shorts';
+  })());
+  ok('QR: ⑤ 자막 초안(transcribe)에는 싣지 않는다', A.ctx.hubRenderPayload_({ content_id: 'CH-20261130-QR2', brand: 'daejeon_youth', stage: 'transcribe', qr_overlay: qrGood }).qr_overlay === undefined);
+  ok('QR: 소수 좌표는 정수로 반올림', (function () {
+    const r = A.ctx.hubRenderPayload_(Object.assign({}, baseQ, { qr_overlay: Object.assign({}, qrGood, { x: 684.4, y: 311.6 }) })).qr_overlay;
+    return r.x === 684 && r.y === 312;
+  })());
+  const qrBad = (patch) => { try { A.ctx.hubRenderPayload_(Object.assign({}, baseQ, { qr_overlay: Object.assign({}, qrGood, patch) })); return false; } catch (e) { return e.code === 'ERR_VALIDATION_FAILED'; } };
+  ok('거부: 비공식 링크·http·가짜 호스트·블로그·크기·여백·영상 밖 좌표·객체 아님',
+    qrBad({ url: 'https://smartstore.naver.com/x' }) && qrBad({ url: 'http://naver.me/abc' }) && qrBad({ url: 'https://naver.me.evil.com/a' })
+    && qrBad({ channel: 'blog' }) && qrBad({ channel: 'youtube' }) && qrBad({ size: 60 }) && qrBad({ size: 400 }) && qrBad({ margin: 2 }) && qrBad({ margin: 90 })
+    && qrBad({ x: 1000 }) && qrBad({ y: 1800 }) && qrBad({ x: 'a' }));
+  ok('거부: qr_overlay 가 문자열·배열이면 거절', ['x', [qrGood]].every(function (q) {
+    try { A.ctx.hubRenderPayload_(Object.assign({}, baseQ, { qr_overlay: q })); return false; } catch (e) { return e.code === 'ERR_VALIDATION_FAILED'; }
+  }));
+  ok('허브와 같은 값: 크기 120~240 · 여백 8~48 · 클립은 켠 카드만(허브가 판단)', (function () {
+    const src = fs.readFileSync(path.join(__dirname, '..', '..', 'gas', 'Orders.gs'), 'utf8');
+    const hb = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'shoppingConnect.js'), 'utf8');
+    return /RENDER_QR_SIZE_MIN = 120/.test(src) && /RENDER_QR_SIZE_MAX = 240/.test(src)
+      && /RENDER_QR_MARGIN_MIN = 8/.test(src) && /RENDER_QR_MARGIN_MAX = 48/.test(src)
+      && /minSize: 120, maxSize: 240/.test(hb) && /minMargin: 8, maxMargin: 48/.test(hb);
+  })());
+  /* hub_order 라우터를 실제로 지나도 큐까지 간다(큐 payload 는 고정 키) */
+  A.env.setFetchReply(okReply);
+  o = callHandler(A.ctx, 'handleHubOrder_', null, Object.assign({ type: 'content_render' }, baseQ, { qr_overlay: qrGood }), { brand: 'daejeon_youth' });
+  const rq = A.env.fetched[A.env.fetched.length - 1];
+  ok('QR: hub_order 를 지나 큐 payload 에 실린다', o.ok && rq.body.type === 'content_render' && rq.body.payload.qr_overlay && rq.body.payload.qr_overlay.url === 'https://naver.me/x5YzAbCd', rq.body.payload);
+  ok('QR: 붙고도 큐 한도(4,000자) 안', JSON.stringify(rq.body.payload).length < 4000, JSON.stringify(rq.body.payload).length);
+}
+
 console.log('\n[8h-lock] 무음 보조 글자·첫 프레임 잠금 (2026-11-21)');
 {
   const baseLock = { content_id: 'CH-20261121-LOCK', brand: 'daejeon_youth', inputs: ['a.mp4', 'b.mp4'] };

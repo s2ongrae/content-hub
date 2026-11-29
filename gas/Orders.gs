@@ -208,6 +208,17 @@ const RENDER_SUB_STYLES = ['auto', 'shorts', 'long'];
    허브 js/safezone.js MODES · js/designModel.js KARAOKE_CHOICES 와 같은 값.
    이 함수는 payload 를 고정 키로 다시 만든다 — 여기서 안 실으면 화면의 칩이 조용히 사라진다(템포·BGM 이 그랬다). */
 const RENDER_PLATFORMS = ['all', 'reels', 'shorts', 'tiktok', 'off'];
+/* QR 오버레이(2026-11-30) — 숏폼 영상 위에 쇼핑커넥트 QR 픽셀을 굽는 오더 키(qr_overlay).
+   허브 js/shoppingConnect.js normalizeQrOverlay · 노트북 lib/qr_overlay.js LIMITS 와 **같은 키·같은 한도**다.
+   · 담는 링크는 크리에이터 공식 UI 로 발급받은 추적 링크(naver.me)만 — 상품 페이지 주소는 클릭이 집계되지 않는다.
+   · 블로그는 만들지 않고, 클립은 정보태그가 링크 역할이라 켠 카드(qr_clip)만 싣는다.
+   · 좌표는 1080×1920 픽셀 · 세이프존 안(허브 qrPlan 이 계산한 자리)이다. */
+const RENDER_QR_SIZE_MIN = 120;
+const RENDER_QR_SIZE_MAX = 240;
+const RENDER_QR_MARGIN_MIN = 8;
+const RENDER_QR_MARGIN_MAX = 48;
+const RENDER_QR_CHANNELS = ['clip', 'shorts', 'reels'];
+const RENDER_QR_URL_RE = /^https:\/\/naver\.me\/[A-Za-z0-9_-]{1,64}$/;
 const RENDER_KARAOKE = ['word', 'sweep', 'off'];
 const RENDER_KARAOKE_SCALE_MIN = 100;
 const RENDER_KARAOKE_SCALE_MAX = 120;
@@ -423,6 +434,31 @@ function hubRenderSafezone_(payload, out, bad) {
 }
 
 /**
+ * QR 오버레이 — 숏폼 영상 위에 굽는 쇼핑커넥트 QR 한 벌(qr_overlay).
+ *   허브 js/shoppingConnect.js normalizeQrOverlay · 노트북 lib/qr_overlay.js validateOverlay 와 같은 규칙이다.
+ *   여기서는 **허용 키만 남기고** 숫자를 정수로 맞춘다(모르는 키는 버린다 — payload 는 고정 키로 다시 만든다).
+ *   블로그는 만들지 않는다(본문 링크로 충분): 실수로 실려 와도 거절한다.
+ */
+function hubRenderQr_(raw, bad) {
+  if (!raw || typeof raw !== 'object' || Object.prototype.toString.call(raw) === '[object Array]') throw bad('qr_overlay 는 객체여야 합니다.');
+  const url = String(raw.url === undefined || raw.url === null ? '' : raw.url).trim();
+  if (!RENDER_QR_URL_RE.test(url)) throw bad('qr_overlay.url 은 쇼핑커넥트 공식 추적 링크(https://naver.me/…)여야 합니다.');
+  const channel = String(raw.channel === undefined || raw.channel === null ? '' : raw.channel).trim().toLowerCase();
+  if (RENDER_QR_CHANNELS.indexOf(channel) === -1) throw bad('qr_overlay.channel 은 ' + RENDER_QR_CHANNELS.join(' · ') + ' 중 하나여야 합니다(블로그는 QR 을 만들지 않습니다).');
+  const num = function (v, label, min, max) {
+    const n = Number(v);
+    if (!isFinite(n)) throw bad('qr_overlay.' + label + ' 은 숫자여야 합니다.');
+    if (n < min || n > max) throw bad('qr_overlay.' + label + ' 은 ' + min + '~' + max + ' 사이여야 합니다.');
+    return Math.round(n);
+  };
+  const size = num(raw.size, 'size', RENDER_QR_SIZE_MIN, RENDER_QR_SIZE_MAX);
+  const margin = raw.margin === undefined || raw.margin === null || raw.margin === '' ? 24 : num(raw.margin, 'margin', RENDER_QR_MARGIN_MIN, RENDER_QR_MARGIN_MAX);
+  const x = num(raw.x, 'x', 0, 1080 - size);
+  const y = num(raw.y, 'y', 0, 1920 - size);
+  return { url: url, x: x, y: y, size: size, margin: margin, channel: channel };
+}
+
+/**
  * 글자 디자인 — 사용자가 옮긴 자막 자리가 세이프존보다 이긴다(노트북 captions.buildAss 규칙).
  *   노트북 finish 는 카드에서 디자인을 읽지 않고 오더 값만 본다 — 여기서 실어야 옮긴 자리가 굽힌다.
  *   값의 범위·기본값은 노트북 lib/design.js normalizeDesign 이 맞춘다(허브 GAS 는 사본을 만들지 않는다).
@@ -467,6 +503,10 @@ function hubRenderPayload_(payload) {
       hubRenderSafezone_(payload, so, bad);
       if (payload.design !== undefined && payload.design !== null && payload.design !== '') {
         so.design = hubRenderDesign_(payload.design, bad);
+      }
+      /* QR(2026-11-30) — ⑥ 마무리는 클린 마스터에서 다시 구우므로 QR 도 여기서 싣어야 한다. */
+      if (payload.qr_overlay !== undefined && payload.qr_overlay !== null && payload.qr_overlay !== '') {
+        so.qr_overlay = hubRenderQr_(payload.qr_overlay, bad);
       }
     }
     return so;
@@ -532,6 +572,11 @@ function hubRenderPayload_(payload) {
   /* 플랫폼 세이프존 · 어절 카라오케(2026-11-29) — 기본값(all · word)은 싣지 않는다(노트북 기본값과 같다).
      ⑤⑥ 마무리(stage:'finish')와 같은 함수를 쓴다 — 한쪽만 고치면 그 단계에서만 선택이 사라진다. */
   hubRenderSafezone_(payload, out, bad);
+  /* QR 오버레이(2026-11-30) — 허브 화면(productView 사진 숏폼 · produceView ④)이 실어 보낸 자리·크기·링크.
+     여기서 안 실으면 오더가 조용히 사라져 QR 없는 영상이 나간다(payload 를 고정 키로 다시 만드는 함수라). */
+  if (payload.qr_overlay !== undefined && payload.qr_overlay !== null && payload.qr_overlay !== '') {
+    out.qr_overlay = hubRenderQr_(payload.qr_overlay, bad);
+  }
   const captions = hubRenderCues_(payload.captions, 'captions', false);
   const narration = hubRenderCues_(payload.narration, 'narration', true);
   let source = 'inline';
