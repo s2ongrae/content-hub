@@ -13,7 +13,10 @@
   --line-soft: #1d2a3e;
   --tx: #e9eff9;
   --tx-2: #a3b3c9;
-  --tx-3: #6f829c;
+  /* 메타 글자(편 번호·날짜·목표값·힌트). 카드 배경까지 AA(4.5:1)를 넘긴다 —
+     대비: surface(#131d2f) 5.80:1 · surface-2(#19253a) 5.28:1 · bg(#0b1220) 6.44:1.
+     이전 #6f829c 는 4.30/3.91 로 카드 안에서 미달이었다. */
+  --tx-3: #8799b1;
   --accent: #ff7a1a;
   --accent-2: #ffb066;
   --accent-ink: #1a0e02;
@@ -234,6 +237,10 @@ main {
 }
 .panel h3 { font-size: 14px; margin-bottom: 10px; display: flex; align-items: center; gap: 7px; }
 .panel h3 .tag { font-size: 11px; font-weight: 700; color: var(--tx-3); border: 1px solid var(--line); border-radius: 999px; padding: 1px 7px; }
+/* 페이지 본문에 바로 놓인 카드의 제목은 h2(js/app.js promotePanelHeadings), 카드 안 하위 제목은 h3.
+   태그만 바뀌고 생김새는 같아야 하므로 두 규칙을 한 벌로 둔다. */
+.panel h2 { font-size: 14px; margin-bottom: 10px; display: flex; align-items: center; gap: 7px; }
+.panel h2 .tag { font-size: 11px; font-weight: 700; color: var(--tx-3); border: 1px solid var(--line); border-radius: 999px; padding: 1px 7px; }
 .panel .hint { font-size: 12px; color: var(--tx-3); line-height: 1.55; }
 .panel .hint + .hint { margin-top: 6px; }
 
@@ -818,13 +825,13 @@ dialog.sheet::backdrop { background: rgba(2, 6, 14, .66); backdrop-filter: blur(
 
 /* ==========================================================================
    v3.3 시인성 상향 — 대전 청년(기본 트랙) 전용 오버라이드
-   근거(WCAG 2.1, 직접 계산): --tx-3 #8799b1 → surface(#131d2f) 5.80:1 ·
-   surface-2(#19253a) 5.28:1 · bg(#0b1220) 6.44:1 (이전 #6f829c는 4.30/3.91로 AA 미달)
+   --tx-3(#8799b1)는 위 :root 에서 바로 정의한다(같은 값을 두 곳에 적어 두면
+   어느 쪽이 이기는지 읽기 어렵고, 감사 도구가 옛 값 #6f829c 를 보고했다).
+   대비(WCAG 2.1): --tx-3 → surface(#131d2f) 5.80:1 · surface-2(#19253a) 5.28:1 · bg 6.44:1
    --line #314361 → surface 1.69:1 (이전 1.32) · --line-soft #253349 → surface 1.32:1
    김메리 토큰은 이 블록의 영향을 받지 않는다(브랜드 블록이 같은 변수를 덮어쓴다).
    ========================================================================== */
 :root {
-  --tx-3: #8799b1;
   --line: #314361;
   --line-soft: #253349;
 }
@@ -1112,7 +1119,7 @@ dialog.sheet::backdrop { background: rgba(2, 6, 14, .66); backdrop-filter: blur(
 .insight-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 12px; }
 @media (min-width: 900px) { .insight-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
 .ingest-note.stale { border-color: color-mix(in srgb, var(--danger) 45%, var(--line)); }
-.ingest-note h3 { margin-bottom: 6px; }
+.ingest-note h3, .ingest-note h2 { margin-bottom: 6px; }
 
 /* ── 유튜브·인스타 자동 수집 (#/perf 상단) ───────────────────────────── */
 .an-panel { margin-bottom: 12px; }
@@ -1514,7 +1521,7 @@ a.cmp-card:hover { border-color: var(--accent); }
 .pr-credit { display: block; margin: 6px 0; padding: 6px 8px; border-radius: 6px; background: var(--surface-2); color: var(--tx); font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* ───────────── 오늘의 추천 제목 10 (#/blog, 2026-11-21) ───────────── */
-.seo-panel h3 { flex-wrap: wrap; gap: 6px; }
+.seo-panel h3, .seo-panel h2 { flex-wrap: wrap; gap: 6px; }
 .seo-list { gap: 6px; }
 .seo-row { align-items: flex-start; gap: 8px; }
 .seo-row .l-main { min-width: 0; }
