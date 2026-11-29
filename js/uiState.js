@@ -85,6 +85,7 @@ export const ERROR_SENTENCE = {
   ERR_NAVER_BAD_RESPONSE: '네이버가 예상과 다른 응답을 보냈어요. 조금 뒤 다시 시도해 주세요.',
   ERR_INSIGHT_BUDGET: '오늘 데이터랩 호출 한도를 다 썼어요. 내일 다시 시도해 주세요.',
   ERR_GEMINI_BUDGET: '오늘 무료 AI 호출 한도를 다 썼어요. 내일 다시 시도해 주세요.',
+  ERR_GEMINI_RATE: '무료 AI가 잠깐 몰려서 이번엔 못 만들었어요. 다음 실행에서 다시 시도합니다.',
   ERR_BGM_UNREACHABLE: '음원 사이트가 잠깐 응답하지 않았어요. 조금 뒤 다시 찾아 주세요.',
 
   /* 상품 링크 */

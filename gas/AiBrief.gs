@@ -18,6 +18,9 @@ const AI_BRIEF_SHEET_NAME_ = 'AI_Brief';
 const AI_BRIEF_SCOPE_ = 'content-hub';
 const AI_BRIEF_DEFAULT_KIND_ = 'daily_brief';
 
+// 무료 티어 허용목록의 원본은 gas/GeminiGuard.gs 의 GEMINI_FREE_TIER_MODELS_ 다.
+// (Apps Script 는 파일을 이름순으로 읽어 top-level const 참조가 이르게 걸릴 수 있어 값을 그대로 둔다.
+//  시험이 두 목록이 같은지 확인한다.) 상태 출력(allowed_models)에 실리므로 이름은 유지한다.
 const GEMINI_MODELS_ = ['gemini-4-hydrogen', 'gemini-3.8-flash'];
 const AI_BRIEF_DEFAULT_MODEL_ = 'gemini-4-hydrogen';
 
@@ -62,10 +65,13 @@ function handleAiBriefRun_(ssArg, payload) {
 
   const kind = cleanText_(req.kind || AI_BRIEF_DEFAULT_KIND_, 40) || AI_BRIEF_DEFAULT_KIND_;
   const model = cleanText_(req.model || AI_BRIEF_DEFAULT_MODEL_, 60) || AI_BRIEF_DEFAULT_MODEL_;
-  if (GEMINI_MODELS_.indexOf(model) === -1) {
-    throw createAppError_('ERR_MODEL_NOT_ALLOWED', '허용되지 않은 Gemini 모델입니다.', {
+  // 무료 티어 허용목록(gas/GeminiGuard.gs) — 유료 전용 모델은 호출 전에 여기서 끝난다.
+  const modelPolicy = geminiModelPolicy_(model);
+  if (!modelPolicy.ok) {
+    throw createAppError_(modelPolicy.code, modelPolicy.message, {
       model: model,
-      allowed: GEMINI_MODELS_
+      allowed: GEMINI_FREE_TIER_MODELS_,
+      paid_only: modelPolicy.paid_only
     });
   }
 
@@ -229,22 +235,24 @@ function handleAiBriefRun_(ssArg, payload) {
 
   if (!callRes.ok) {
     if (callRes.status === 'SKIPPED_429') {
-      props.setProperty('GEMINI_EXHAUSTED_' + dayCompact, '1');
+      // 2026-11-29 — 분당 한도(RATE)로 걸린 것이면 오늘 하루를 잠그지 않는다. 다음 실행이 다시 시도한다.
+      const daily = callRes.quota !== 'RATE';
+      if (daily) props.setProperty('GEMINI_EXHAUSTED_' + dayCompact, '1');
       aiBriefRefundBudget_(dayCompact);
-      const exhaustedRow = aiBriefBuildRecord_({
+      const limitRow = aiBriefBuildRecord_({
         day: day,
         scope: scope,
         kind: kind,
         model: model,
         items_in: collected.items_in,
         items_out: 0,
-        summaryObj: { headline: '', topics: [], highlights: [], action_needed: [] },
+        summaryObj: { headline: '', quota: callRes.quota || 'DAILY', retry_delay_sec: callRes.retryDelaySec || 0 },
         tokens_est: 0,
-        status: 'SKIPPED_429',
+        status: daily ? 'SKIPPED_429' : 'RATE_LIMITED',
         created_at: formatKstIso_(new Date())
       });
-      aiBriefLog_(ss, exhaustedRow);
-      return aiBriefEnrichResponse_(exhaustedRow, {});
+      aiBriefLog_(ss, limitRow);
+      return aiBriefEnrichResponse_(limitRow, { quota: callRes.quota || 'DAILY' });
     }
 
     // 통신/5xx 실패 시 차감한 1회 예산을 환불한다
@@ -850,6 +858,7 @@ function geminiCall_(model, prompt, apiKey) {
   for (let attempt = 1; attempt <= 2; attempt += 1) {
     let res = null;
     try {
+      geminiThrottle_(PropertiesService.getScriptProperties());   // 무료 티어 RPM 보호 — 호출 사이 최소 간격
       res = UrlFetchApp.fetch(url, options);
     } catch (netErr) {
       lastHttpCode = 0;
@@ -864,9 +873,11 @@ function geminiCall_(model, prompt, apiKey) {
     lastHttpCode = code;
     const bodyText = res.getContentText() || '';
 
-    // 429 또는 quota 초과 응답은 재시도 없이 즉시 SKIPPED_429 반환
+    // 429 또는 quota 초과 응답은 재시도 없이 즉시 SKIPPED_429 반환.
+    // 오늘 다 쓴 것(DAILY)인지 잠깐 몰린 것(RATE)인지 갈라서 알려 준다 — 잠금은 DAILY 일 때만.
     if (code === 429 || /RESOURCE_EXHAUSTED|quota/i.test(bodyText)) {
-      return { ok: false, status: 'SKIPPED_429', httpCode: 429 };
+      const kind = geminiClassify429_(bodyText);
+      return { ok: false, status: 'SKIPPED_429', httpCode: 429, quota: kind.kind, retryDelaySec: kind.retryDelaySec, quotaId: kind.quotaId };
     }
 
     if (code >= 200 && code < 300) {
@@ -1087,6 +1098,7 @@ function aiBriefSelfTest() {
     used_today: used,
     cap_today: AI_BRIEF_DAY_CAP_,
     exhausted_429: exhausted,
-    sheet_status: sheetStatus
+    sheet_status: sheetStatus,
+    guard: geminiGuardStatus_(dayCompact)
   };
 }

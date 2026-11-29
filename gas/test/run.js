@@ -129,7 +129,7 @@ function loadGas() {
   const env = makeEnv();
   // Apps Script 는 모든 파일을 한 스코프로 올리지만, vm 은 파일 단위로 평가한다 →
   // Code.gs 의 M1_HANDLERS 가 핸들러를 참조하므로 Orders.gs 를 먼저 올린다.
-  const files = ['Setup.gs', 'Auth.gs', 'Backup.gs', 'Notify.gs', 'Onboarding.gs', 'Orders.gs', 'Upload.gs', 'Bgm.gs', 'Result.gs', 'Blog.gs', 'BlogSeo.gs', 'Insight.gs', 'AiBrief.gs', 'IgCardDraft.gs', 'Analytics.gs', 'PostDetail.gs', 'Product.gs', 'Code.gs'];
+  const files = ['Setup.gs', 'Auth.gs', 'Backup.gs', 'Notify.gs', 'Onboarding.gs', 'Orders.gs', 'Upload.gs', 'Bgm.gs', 'Result.gs', 'Blog.gs', 'BlogSeo.gs', 'Insight.gs', 'GeminiGuard.gs', 'AiBrief.gs', 'IgCardDraft.gs', 'Analytics.gs', 'PostDetail.gs', 'Product.gs', 'Code.gs'];
   const sandbox = Object.assign({ console, Date: env.Date }, env.gas);
   vm.createContext(sandbox);
   for (const f of files) {
@@ -3037,6 +3037,38 @@ console.log('\n[BS] 오늘의 블로그 제목 10 (gas/BlogSeo.gs)');
     eq3(A.env.fetched.length, 1, '당일 잠금 후 추가 fetch 0회');
   }
 
+  {
+    // 2026-11-29 — 분당 한도(quotaId …PerMinute)로 걸린 것은 하루를 잠그지 않는다(다음 실행이 다시 시도).
+    const B = loadGas();
+    const today = B.ctx.kstDay_(new Date());
+    const ym = today.replace(/-/g, '').slice(0, 6);
+    B.env.props.set('GEMINI_API_KEY', 'test-key-123');
+    B.env.props.set('GEMINI_BILLING_ACK_' + ym, '1');
+    B.env.setFetchReply({ code: 429, body: JSON.stringify({ error: { status: 'RESOURCE_EXHAUSTED', details: [
+      { retryDelay: '17s' },
+      { '@type': 'type.googleapis.com/google.rpc.QuotaFailure', violations: [{ quotaId: 'GenerateRequestsPerMinutePerProjectPerModel-FreeTier' }] }
+    ] } }) });
+    const ssB = makeFakeSs({}, true);
+    const rateFirst = run(B.ctx, 'handleAiBriefRun_', ssB, { scope: 'content-hub' });
+    eq3(rateFirst.status, 'RATE_LIMITED', '분당 한도면 RATE_LIMITED');
+    eq3(B.env.props.get('GEMINI_EXHAUSTED_' + today.replace(/-/g, '')) == null, true, '분당 한도로는 당일 잠금을 세우지 않는다');
+    eq3(B.env.props.get('AI_BRIEF_CNT_' + today.replace(/-/g, '')), '0', '실패한 호출은 예산을 돌려준다');
+    run(B.ctx, 'handleAiBriefRun_', ssB, { scope: 'content-hub', force: true });
+    eq3(B.env.fetched.length, 2, '잠기지 않았으므로 다음 실행은 다시 부른다');
+  }
+
+  // 7-b. 유료 전용 모델은 호출 전에 막는다(무료 키로 돈이 나가지 않게)
+  {
+    const A = loadGas();
+    A.env.props.set('GEMINI_API_KEY', 'test-key-123');
+    A.env.props.set('GEMINI_BILLING_ACK_' + A.ctx.kstDay_(new Date()).replace(/-/g, '').slice(0, 6), '1');
+    let code = '';
+    const r = callHandler(A.ctx, 'handleAiBriefRun_', makeFakeSs({}, true), { scope: 'content-hub', model: 'gemini-4-neon' });
+    code = r.ok ? '' : r.code;
+    eq3(code, 'ERR_MODEL_NOT_ALLOWED', '유료 전용 모델(gemini-4-neon)은 거부');
+    eq3(A.env.fetched.length, 0, '유료 전용 모델 거부 시 fetch 0회');
+  }
+
   // 8. 일 80콜 상한 초과 -> ERR_GEMINI_BUDGET (fetch 0회)
   {
     const A = loadGas();
@@ -3598,6 +3630,26 @@ console.log('\n[IG] 인스타 카드뉴스 초안 (gas/IgCardDraft.gs) — 선�
     ok('실패한 카드는 Channel_Logs 에 ERROR 로 남는다', fx.logs._values.some((r) => r[2] === 'DY-1' && r[9] === 'ERROR'));
   }
 
+  /* 5-b. 분당 한도(429 per-minute) — 당일 잠금 없이 카드만 queued 로 두고 다음 실행에 다시 시도 */
+  {
+    const g = loadGas();
+    const world = makeWorld(g.ctx);
+    const fx = makeFixture(world);
+    g.env.props.set('GEMINI_API_KEY', 'test-key');
+    g.env.props.set('GEMINI_BILLING_ACK_' + YM, '1');
+    g.env.setFetchReply({ code: 429, body: JSON.stringify({ error: { status: 'RESOURCE_EXHAUSTED', details: [
+      { retryDelay: '9s' },
+      { '@type': 'type.googleapis.com/google.rpc.QuotaFailure', violations: [{ quotaId: 'GenerateRequestsPerMinutePerProjectPerModel-FreeTier' }] }
+    ] } }) });
+    const r1 = runDraft(g.ctx, fx.ss, { content_id: 'DY-1' });
+    eq('분당 한도면 ERR_GEMINI_RATE', r1.ok && r1.data.failed[0] && r1.data.failed[0].code, 'ERR_GEMINI_RATE');
+    eq('분당 한도로는 당일 잠금을 세우지 않는다', g.env.props.get('GEMINI_EXHAUSTED_' + DAYC) == null, true);
+    eq('카드는 queued 로 돌아간다', cellOf(fx, 'DY-1', 'ig_feed_status'), 'queued');
+    eq('분당 한도여도 재시도하지 않는다(1회 호출)', g.env.fetched.length, 1);
+    runDraft(g.ctx, fx.ss, { content_id: 'DY-1' });
+    eq('잠기지 않았으므로 다음 실행은 다시 부른다', g.env.fetched.length, 2);
+  }
+
   /* 6. 슬라이드가 모자란 응답 — 초안으로 쓰지 않고 queued 복구 */
   {
     const S = setUp({ slides: 2 });
@@ -3755,6 +3807,65 @@ console.log('\n[IG] 인스타 카드뉴스 초안 (gas/IgCardDraft.gs) — 선�
     ['photo_clip_status', 'photo_clip_url', 'photo_clip_count'].forEach((col) => {
       ok('editable 에 ' + col + ' 가 포함돼 있다', m[1].indexOf("'" + col + "'") >= 0);
     });
+  }
+}
+
+console.log('\n[G] 무료 티어 Gemini 가드 (gas/GeminiGuard.gs) — 모델·429 구분·호출 간격');
+{
+  const G = loadGas();
+  const policy = ev(G.ctx, 'geminiModelPolicy_');
+  const classify = ev(G.ctx, 'geminiClassify429_');
+  const throttle = ev(G.ctx, 'geminiThrottle_');
+
+  ok('무료 티어 모델 두 개는 통과', policy('gemini-4-hydrogen').ok && policy('gemini-3.8-flash').ok);
+  ok('유료 전용 모델은 paid_only 로 표시해 막는다', ['gemini-4-neon', 'gemini-4-carbon', 'gemini-4-argon', 'genie-4'].every((m) => policy(m).ok === false && policy(m).paid_only === true && policy(m).code === 'ERR_MODEL_NOT_ALLOWED'));
+  ok('모르는 모델도 막는다(허용목록 방식)', policy('gemini-9-unknown').ok === false && policy('gemini-9-unknown').paid_only === false);
+  ok('빈 모델·공백도 막는다', policy('').ok === false && policy('  ').ok === false);
+
+  const q = (id) => JSON.stringify({ error: { status: 'RESOURCE_EXHAUSTED', details: [{ violations: [{ quotaId: id }] }] } });
+  eq('일일 한도(PerDay)는 DAILY', classify(q('GenerateRequestsPerDayPerProjectPerModel-FreeTier')).kind, 'DAILY');
+  eq('분당 한도(PerMinute)는 RATE', classify(q('GenerateRequestsPerMinutePerProjectPerModel-FreeTier')).kind, 'RATE');
+  eq('초당 한도(PerSecond)도 RATE', classify(q('GenerateRequestsPerSecondPerProjectPerModel-FreeTier')).kind, 'RATE');
+  eq('모르는 quotaId 는 DAILY(할당량을 태우지 않는 쪽)', classify(q('SomethingElse')).kind, 'DAILY');
+  eq('quota 상세가 없고 retryDelay 만 있으면 RATE', classify(JSON.stringify({ error: { status: 'RESOURCE_EXHAUSTED', details: [{ retryDelay: '12s' }] } })).kind, 'RATE');
+  eq('아무 정보도 없으면 DAILY(예전 동작 유지)', classify('{"error":{"status":"RESOURCE_EXHAUSTED"}}').kind, 'DAILY');
+  eq('본문이 JSON 이 아니어도 DAILY 로 안전하게', classify('not json').kind, 'DAILY');
+  eq('retryDelay 초를 읽는다', classify(JSON.stringify({ error: { details: [{ retryDelay: '17s' }] } })).retryDelaySec, 17);
+
+  /* 호출 간격 — 마지막 호출에서 6초가 안 됐으면 그만큼 기다린다(실제 시계 기준, 여유 1초) */
+  {
+    const H = loadGas();
+    const props = H.ctx.PropertiesService.getScriptProperties();
+    eq('첫 호출은 기다리지 않는다', throttle(props), 0);
+    ok('마지막 호출 시각을 속성에 남긴다(두 파일이 같은 값을 본다)', Math.abs(Number(props.getProperty('GEMINI_LAST_CALL_MS')) - Date.now()) < 2000);
+    props.setProperty('GEMINI_LAST_CALL_MS', String(Date.now() - 2000));
+    const waited = throttle(props);
+    ok('2초 전에 불렀으면 4초쯤 더 기다린다', waited > 2500 && waited <= 4200, waited);
+    props.setProperty('GEMINI_LAST_CALL_MS', String(Date.now() - 6000));
+    eq('간격을 넘긴 뒤에는 기다리지 않는다', throttle(props), 0);
+    props.setProperty('GEMINI_MIN_GAP_MS', '500');
+    props.setProperty('GEMINI_LAST_CALL_MS', String(Date.now() - 300));
+    const shortWait = throttle(props);
+    ok('간격은 속성(GEMINI_MIN_GAP_MS)으로 바꿀 수 있다', shortWait > 0 && shortWait <= 300, shortWait);
+  }
+
+  /* 목록 드리프트 — AiBrief·IgCard 의 허용목록이 가드 목록과 같은지 */
+  {
+    const S = loadGas();
+    const free = ev(S.ctx, 'GEMINI_FREE_TIER_MODELS_');
+    eq('AiBrief 허용목록 = 가드 목록', ev(S.ctx, 'GEMINI_MODELS_').join(','), free.join(','));
+    eq('IgCard 허용목록 = 가드 목록', ev(S.ctx, 'IG_CARD_MODELS_').join(','), free.join(','));
+    eq('IgCard 기본 모델도 무료 목록 안', free.indexOf(ev(S.ctx, 'IG_CARD_MODEL_DEFAULT_')) >= 0, true);
+    eq('AiBrief 기본 모델도 무료 목록 안', free.indexOf(ev(S.ctx, 'AI_BRIEF_DEFAULT_MODEL_')) >= 0, true);
+  }
+
+  /* 자기진단에 가드 상태가 실린다(키 값은 절대 안 담는다) */
+  {
+    const S = loadGas();
+    S.env.props.set('GEMINI_API_KEY', 'super-secret-key');
+    const selfTest = S.ctx.aiBriefSelfTest();
+    ok('자기진단에 guard 블록이 있다', selfTest.guard && selfTest.guard.free_tier_models.length === 2 && selfTest.guard.min_gap_ms === 6000);
+    ok('자기진단 응답에 키 값이 없다', JSON.stringify(selfTest).indexOf('super-secret-key') === -1);
   }
 }
 
