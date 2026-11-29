@@ -19,10 +19,10 @@ import { getAnalytics } from './analyticsView.js?v=20261126c';
 import { channelRows, cardTotals, compact, daangnWarnings, daangnGoal } from './cardPerf.js?v=20261123k';
 import { renderCreateView } from './create-view.js?v=20261126c';
 import { renderCreateStudio } from './createStudio.js?v=20261129b';
-import { renderProductView } from './productView.js?v=20261129e';
+import { renderProductView } from './productView.js?v=20261129f';
 import { renderBlogView, loadBlogStats } from './blogView.js?v=20261127c';
 import { draftSection, draftPreview } from './draftView.js?v=20261127c';
-import { produceSection } from './produceView.js?v=20261129e';
+import { produceSection } from './produceView.js?v=20261129f';
 import {
   LINK_CHANNELS, LINK_LABEL, parseLinkText, identifyChannel, matchesChannel,
   auditLinks, auditSummary, linkPatch, publishGuard
@@ -248,6 +248,7 @@ function renderChannelRow(item) {
 async function boot() {
   try {
     wireChrome();
+    watchPanelHeadings();
     state.route = (location.hash.replace(/^#\/?/, '') || 'board').split('?')[0];
     applyBrand(loadConfig().activeBrand || 'daejeon_youth', { silent: true });
     loadDaangnSeed().then((s) => { state.daangnSeed = s; });
@@ -265,6 +266,7 @@ async function boot() {
       h('div', { class: 'row', style: 'margin-top:12px' },
         h('button', { class: 'btn sm', type: 'button', text: '설정 열기', onclick: openSettings }),
         h('button', { class: 'btn sm primary', type: 'button', text: '새로고침', onclick: () => location.reload() }))));
+    promotePanelHeadings(main);
     console.error('[contenthub] boot failed', err);
   }
 }
@@ -549,7 +551,45 @@ function renderRoute() {
   }[routeRoot] || renderBoard;
   const maybe = view(main);
   if (maybe && typeof maybe.catch === 'function') maybe.catch((err) => toast(friendlyError(err), 'err'));
+  promotePanelHeadings(main);
   window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
+}
+
+/* ── 제목 계층 (2026-11-29) ────────────────────────────────────────────────
+   스크린리더는 제목 단계로 문서 목차를 만든다 — h1 다음에 h3 가 오면 목차가 끊긴다
+   (impeccable `skipped-heading`: <h1> 다음 <h3>). 화면마다 쓰는 h('h3') 호출이
+   100곳이 넘어서, 그린 뒤에 한 번에 맞춘다:
+     · 페이지 본문(#main)에 바로 놓인 카드(.panel)의 **첫 제목** h3 → h2
+     · 카드 안에 또 놓인 카드(.panel 안 .panel)는 h3 그대로 — 그게 맞는 계층이다
+     · 시트·대화상자(dialog) 안 패널도 h3 그대로 — 시트 머리 h2 아래 h3 가 맞다
+   생김새는 css/style.css 의 `.panel h2` 규칙이 `.panel h3` 와 같게 맞춰 두었다(시각 변화 0).
+   화면을 늦게 채우는 곳(연재 시드·블로그 통계)이 있어서, 설치해 둔 MutationObserver 가
+   새로 붙은 카드도 같은 규칙으로 맞춘다(watchPanelHeadings). */
+function promotePanelHeadings(root) {
+  const scope = root || $('#main');
+  if (!scope || !scope.querySelectorAll) return 0;
+  let changed = 0;
+  scope.querySelectorAll('.panel').forEach((panel) => {
+    if (panel.closest('dialog,[role="dialog"]')) return;
+    if (panel.parentElement && panel.parentElement.closest('.panel')) return;
+    const title = Array.prototype.find.call(panel.children, (el) => /^H[1-6]$/.test(el.tagName));
+    if (!title || title.tagName !== 'H3') return;
+    const h2 = document.createElement('h2');
+    Array.prototype.forEach.call(title.attributes, (a) => h2.setAttribute(a.name, a.value));
+    while (title.firstChild) h2.appendChild(title.firstChild);
+    title.replaceWith(h2);
+    changed++;
+  });
+  return changed;
+}
+
+let headingsWatched = false;
+function watchPanelHeadings() {
+  const main = $('#main');
+  if (headingsWatched || !main || typeof MutationObserver === 'undefined') return;
+  headingsWatched = true;
+  new MutationObserver(() => promotePanelHeadings(main))
+    .observe(main, { childList: true, subtree: true });
 }
 
 function pageHead(title, sub, actions) {

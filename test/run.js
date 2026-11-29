@@ -3341,7 +3341,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('오프라인이면 30초를 기다리지 않고 바로 ERR_OFFLINE', /navigator\.onLine === false/.test(apiSrc) && /ERR_OFFLINE/.test(apiSrc));
     ok('서버가 준 retry_after_ms 를 먼저 존중한다(최대 8초)', /retry_after_ms/.test(apiSrc) && /retryDelayMs\(err, attempt\)/.test(apiSrc) && /Math\.min\(asked, 8000\)/.test(apiSrc));
     ok('기존 재시도 규칙(429/5xx·ERR_BUSY 3회)은 그대로', /RETRY_DELAYS = \[800, 1600, 3200\]/.test(apiSrc));
-    ok('index.html 이 app.js 새 버전을 부른다', /js\/app\.js\?v=20261129e/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
+    ok('index.html 이 app.js 새 버전을 부른다', /js\/app\.js\?v=20261129f/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
   } catch (err) {
     ok('공통 실패·기다림 안내 시험', false, (err && err.stack) || err);
   }
@@ -3546,7 +3546,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('화면: 설명란 해시태그가 운영 트랙 색을 따른다', /trackTagList\(brandTrack, f\)/.test(pvSrc));
     ok('화면: 상품명·사진·특징 3칸은 트랙 패널 밖(사실 카드)에 있다 — 전환해도 지우지 않는다', /const kpEls = slotValues\.map/.test(pvSrc) && pvSrc.indexOf('switchBrand') < pvSrc.indexOf('const kpEls'));
     ok('화면: 트랙을 바꿔도 스튜디오로 넘길 브랜드가 함께 바뀐다', /let brand = brandOfTrack\(brandTrack\)/.test(pvSrc) && /brand = plan\.brand/.test(pvSrc));
-    ok('index.html: 새 화면 캐시 버전(js/app.js · studio.css c)', /js\/app\.js\?v=20261129e/.test(idxSrc) && /css\/studio\.css\?v=20261128a/.test(idxSrc));
+    ok('index.html: 새 화면 캐시 버전(js/app.js · studio.css c)', /js\/app\.js\?v=20261129f/.test(idxSrc) && /css\/studio\.css\?v=20261128a/.test(idxSrc));
 
     /* ⑩ 화면을 실제로 그려 본다(가짜 DOM) — 트랙을 바꿔도 적은 값이 남는지, 실패하면 5단계가 뜨는지 */
     {
@@ -3952,7 +3952,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('api: ig_card_draft_run · ig_card_review 를 부른다', /ig_card_draft_run/.test(apiSrc2) && /ig_card_review/.test(apiSrc2) && /newIdempotencyKey\('igreview'\)/.test(apiSrc2));
     ok('api: 재시도 규칙은 그대로(429/5xx·ERR_BUSY 3회)', /RETRY_DELAYS = \[800, 1600, 3200\]/.test(apiSrc2));
     ok('index.html: studioCanvas 를 새 버전으로 부른다', /studioCanvas\.js\?v=20261128a/.test(fs.readFileSync(path.join(ROOT, 'js', 'createStudio.js'), 'utf8') + qaSrc2));
-    ok('index.html: 새 화면 캐시 버전(app.js · style.css m2-38 · v2-m72)', /js\/app\.js\?v=20261129e/.test(html2) && /css\/style\.css\?v=m2-38/.test(html2) && /v2-m72/.test(html2));
+    ok('index.html: 새 화면 캐시 버전(app.js · style.css m2-39 · v2-m73)', /js\/app\.js\?v=20261129f/.test(html2) && /css\/style\.css\?v=m2-39/.test(html2) && /v2-m73/.test(html2));
     ok('카드뉴스 카드도 innerHTML 을 쓰지 않는다', !/\.innerHTML\s*=|outerHTML|insertAdjacentHTML/.test(qaSrc2));
   } catch (err) {
     ok('인스타 카드뉴스 초안 화면 시험', false, (err && err.stack) || err);
@@ -4188,7 +4188,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     const cssT = fs.readFileSync(path.join(ROOT, 'css', 'style.css'), 'utf8');
     ok('폰 360px: 막대는 100% 폭 · 손가락 끌기는 브라우저 스크롤을 막는다', /\.tl-bar \{[^}]*width: 100%/.test(cssT) && /\.tl-bar \{[^}]*touch-action: none/.test(cssT));
     ok('폰 360px: 9:16 무대는 300px 까지 · 고정 px 폭을 쓰지 않는다', /\.tl-stage \{[^}]*max-width: 300px/.test(cssT) && !/\.tl-(bar|stage|lane)[^{]*\{[^}]*width: (3[7-9]\d|4\d\d)px/.test(cssT));
-    ok('index.html 캐시 버전·빌드 라벨을 올렸다(style m2-38 · v2-m72)', /css\/style\.css\?v=m2-38/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')) && /v2-m72/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
+    ok('index.html 캐시 버전·빌드 라벨을 올렸다(style m2-39 · v2-m73)', /css\/style\.css\?v=m2-39/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')) && /v2-m73/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
 
     /* ⑩ 화면을 실제로 그려 본다(가짜 DOM) — 영상 없이도 컷·자막 트랙이 그려지나 */
     {
@@ -4802,6 +4802,37 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('계약: 파라미터를 붙이지 않는다는 문장이 코드 주석에 남아 있다', /파라미터를 붙이지 않는다|파라미터 조합/.test(shSrc));
   } catch (err) {
     ok('쇼핑커넥트 4필드 시험', false, (err && err.stack) || err);
+  }
+
+  /* [25] 제목 계층 · 메타 글자 대비 (2026-11-29, impeccable skipped-heading · --tx-3) */
+  console.log('\n[25] 제목 계층(h1→h2) · 메타 글자 대비(AA)');
+  try {
+    const cssSrc = fs.readFileSync(path.join(ROOT, 'css', 'style.css'), 'utf8');
+    const appSrc = fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8');
+    const token = (name) => {
+      const m = cssSrc.match(new RegExp(name + ':\\s*(#[0-9a-fA-F]{6})'));
+      return m && m[1].toLowerCase();
+    };
+    const lumOf = (hex) => {
+      const c = [0, 2, 4].map((i) => parseInt(hex.substr(i + 1, 2), 16) / 255)
+        .map((v) => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)));
+      return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    };
+    const contrastOf = (a, b) => {
+      const la = lumOf(a), lb = lumOf(b);
+      return +(((Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05)).toFixed(2));
+    };
+    const tx3 = token('--tx-3');
+    const rSurface = contrastOf(tx3, token('--surface'));
+    const rSurface2 = contrastOf(tx3, token('--surface-2'));
+    const rBg = contrastOf(tx3, token('--bg'));
+    ok('--tx-3 가 카드 배경에서도 AA(4.5:1) 를 넘는다(surface · surface-2)', rSurface >= 4.5 && rSurface2 >= 4.5, { tx3, rSurface, rSurface2, rBg });
+    ok('--tx-3 를 파일 안에서 두 번만 정의한다(기본·김메리 브랜드, 옛 값 정의 없음)', (cssSrc.match(/--tx-3:/g) || []).length === 2 && !/--tx-3:\s*#6f829c/.test(cssSrc), (cssSrc.match(/--tx-3:[^;]*;/g) || []).join(' | '));
+    ok('페이지 카드 제목 h2 규칙이 h3 와 같은 생김새다', /\.panel h2 \{[^}]*font-size: 14px[^}]*display: flex/.test(cssSrc) && /\.panel h2 \.tag \{/.test(cssSrc));
+    ok('화면을 그린 뒤 카드 첫 제목을 h3→h2 로 맞춘다(늦게 채우는 화면도)', /promotePanelHeadings\(main\)/.test(appSrc) && /new MutationObserver/.test(appSrc));
+    ok('카드 안 카드·시트 안 카드는 h3 그대로 둔다', /closest\('dialog,\[role="dialog"\]'\)/.test(appSrc) && /parentElement\.closest\('\.panel'\)/.test(appSrc));
+  } catch (err) {
+    ok('제목 계층 · 대비 시험', false, (err && err.stack) || err);
   }
 
   console.log('\n' + (failed ? '❌ 실패 ' + failed + '건' : '✅ content-hub 시험 전부 통과'));
