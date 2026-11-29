@@ -21,8 +21,8 @@
 
 import { api } from './api.js';
 import { openSeriesTab } from './seriesView.js?v=20261126c';
-import { buildEDL } from './yt/edl.js?v=20261129a';
-import { uploadVideo, listUploads, deleteUpload, uploadVoice } from './uploadVideo.js?v=20261129a';
+import { buildEDL } from './yt/edl.js?v=20261129b';
+import { uploadVideo, listUploads, deleteUpload, uploadVoice } from './uploadVideo.js?v=20261129b';
 import {
   STEPS, PROFILES, MAX_INPUTS, MAX_CUTS, finishOf, reviewSteps, normalizeState, parseInputs, buildRenderPayload,
   parseReport, reportIsFresh, compareStandard, stepStatus, orderStatusLabel, normalizeCues, SUB_STYLES, MAX_CUES_INLINE,
@@ -31,16 +31,16 @@ import {
   buildStagePayload, ORDER_KEY_OF_STEP, BGM_NAME_RE, BGM_QUICK_TERMS, fmtDuration, cleanBgmQuery, RESULT_NAME_RE,
   MOTION_IDS, MOTION_LABELS, buildRecordingCard, checkVoiceFile, voiceLengthGap, VOICE_LONG_WARN_S,
   PACE_IDS, PACE_LABELS, PACE_NOTES, PLATFORM_CHIPS, platformOfChoice
-} from './produceLogic.js?v=20261129a';
+} from './produceLogic.js?v=20261129b';
 import { analyzeSrt, textHash } from './srtRules.js?v=20261127c';
-import { readStudio, mergeFormat } from './studioLogic.js?v=20261129a';
+import { readStudio, mergeFormat } from './studioLogic.js?v=20261129b';
 import { TEMPLATE_IDS, TEMPLATE_LABELS, templateHint, HOOK_POSITIONS, HOOK_HOLDS, DEFAULT_HOOK_POS, DEFAULT_HOOK_HOLD, checkHookForm, HOOK_QUESTION } from './videoTemplate.js?v=20261126c';
-import { designPanel } from './designView.js?v=20261129a';
-import { timelinePanel } from './timelineView.js?v=20261129a';
-import { PLATFORM_CHOICES, profile as safeProfile, caption as safeCaption } from './safezone.js?v=20261129a';
-import { KARAOKE_CHOICES } from './designModel.js?v=20261129a';
+import { designPanel } from './designView.js?v=20261129b';
+import { timelinePanel } from './timelineView.js?v=20261129b';
+import { PLATFORM_CHOICES, profile as safeProfile, caption as safeCaption } from './safezone.js?v=20261129b';
+import { KARAOKE_CHOICES } from './designModel.js?v=20261129b';
 import { clipNameOf } from './timeline.js?v=20261127a';
-import { hasCaptionDesign, normalizeDesign } from './designModel.js?v=20261129a';
+import { hasCaptionDesign, normalizeDesign } from './designModel.js?v=20261129b';
 import { copyText } from './clipboard.js?v=20261126a';
 import { errorInfo } from './uiState.js?v=20261126a';
 import { stepProgressText, stepLabel } from './orderProgress.js?v=20261128a';
@@ -1008,7 +1008,8 @@ export function produceSection(ctx) {
     // 워터마크는 기본값이라 늘 켜져 있다 — 카드에서 읽는다는 안내는 '자막 디자인·구간'을 실제로 건드렸을 때만.
     const designNow = normalizeDesign(state.design);
     if (hasCaptionDesign(designNow) || designNow.segments.length) {
-      box.append(h('span', { class: 'pr-check-s', text: '글자 디자인·구간이 켜져 있어요 — 오더는 카드에서 읽어요(큐에 디자인을 싣지 않아요). 카드 저장이 끝난 뒤 보내 주세요.' }));
+      // ④ 는 카드에서 읽고, ⑥ 마무리는 오더 값으로 싣는다(노트북 finish 는 카드를 읽지 않는다 — 2026-11-29).
+      box.append(h('span', { class: 'pr-check-s', text: '글자 디자인·구간이 켜져 있어요 — ④ 오더는 카드에서 읽어요(큐에 디자인을 싣지 않아요). 카드 저장이 끝난 뒤 보내 주세요.' }));
     }
 
     // 첫 프레임 잠금(2026-11-21) — AI 클립을 이어 붙일 때 얼굴·장면이 흔들리는 것을 막는다.

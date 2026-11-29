@@ -211,6 +211,10 @@ const RENDER_PLATFORMS = ['all', 'reels', 'shorts', 'tiktok', 'off'];
 const RENDER_KARAOKE = ['word', 'sweep', 'off'];
 const RENDER_KARAOKE_SCALE_MIN = 100;
 const RENDER_KARAOKE_SCALE_MAX = 120;
+/* 글자 디자인(2026-11-29 후속) — ⑤⑥ 마무리도 옮긴 자막 자리를 굽는다(design > 세이프존).
+   모양은 js/designModel.js ↔ 노트북 lib/design.js 한 쌍이 정한다. 허브 GAS 가 다시 만들면 세 번째 사본이
+   생겨 미리보기와 결과가 갈라지므로, 여기서는 객체인지·큐 한도 안인지만 보고 그대로 넘긴다. */
+const RENDER_DESIGN_MAX_CHARS = 3000;   // 큐 payload 4,000자 한도 — 디자인은 카드 하나라 실측 500~1,500자
 /* 채널 시그니처 템플릿(2026-11-21) — 허브 js/videoTemplate.js · 노트북 lib/template.js 와 같은 값. */
 const RENDER_TEMPLATES = ['auto', 'none', 'daejeon_youth', 'ppiyak_kimmary'];
 const RENDER_TEMPLATE_TEXT = { title: 40, badge: 14, hook: 16, hook_sub: 6, outro: 24 };
@@ -392,6 +396,43 @@ function hubRenderBgm_(raw, bad) {
   return out;
 }
 
+/**
+ * 플랫폼 세이프존 · 어절 카라오케 — 원스톱 렌더(④)와 ⑤⑥ 마무리(stage:'finish')가 같은 키·같은 기본값을 쓴다.
+ *   이 함수는 payload 를 고정 키로 다시 만드는 두 분기에서 같이 부른다(한쪽만 고치면 칩이 조용히 사라진다).
+ *   기본값(all · word)은 싣지 않는다 — 노트북 기본값과 같아 예년 오더는 글자까지 같다.
+ */
+function hubRenderSafezone_(payload, out, bad) {
+  if (payload.platform !== undefined && payload.platform !== null && payload.platform !== '') {
+    const pf = String(payload.platform).trim().toLowerCase();
+    if (RENDER_PLATFORMS.indexOf(pf) === -1) throw bad('platform 은 ' + RENDER_PLATFORMS.join(' · ') + ' 중 하나여야 합니다.');
+    if (pf !== 'all') out.platform = pf;
+  }
+  if (payload.karaoke !== undefined && payload.karaoke !== null && payload.karaoke !== '') {
+    const kr = String(payload.karaoke).trim().toLowerCase();
+    if (RENDER_KARAOKE.indexOf(kr) === -1) throw bad('karaoke 는 ' + RENDER_KARAOKE.join(' · ') + ' 중 하나여야 합니다.');
+    if (kr !== 'word') out.karaoke = kr;
+  }
+  if (payload.karaoke_scale !== undefined && payload.karaoke_scale !== null && payload.karaoke_scale !== '') {
+    const v = Number(payload.karaoke_scale);
+    if (!isFinite(v) || v < RENDER_KARAOKE_SCALE_MIN || v > RENDER_KARAOKE_SCALE_MAX) {
+      throw bad('karaoke_scale 은 ' + RENDER_KARAOKE_SCALE_MIN + '~' + RENDER_KARAOKE_SCALE_MAX + ' 사이 숫자여야 합니다.');
+    }
+    out.karaoke_scale = Math.round(v);
+  }
+  return out;
+}
+
+/**
+ * 글자 디자인 — 사용자가 옮긴 자막 자리가 세이프존보다 이긴다(노트북 captions.buildAss 규칙).
+ *   노트북 finish 는 카드에서 디자인을 읽지 않고 오더 값만 본다 — 여기서 실어야 옮긴 자리가 굽힌다.
+ *   값의 범위·기본값은 노트북 lib/design.js normalizeDesign 이 맞춘다(허브 GAS 는 사본을 만들지 않는다).
+ */
+function hubRenderDesign_(raw, bad) {
+  if (!raw || typeof raw !== 'object' || Object.prototype.toString.call(raw) === '[object Array]') throw bad('design 은 객체여야 합니다.');
+  if (JSON.stringify(raw).length > RENDER_DESIGN_MAX_CHARS) throw bad('design 이 너무 큽니다(' + RENDER_DESIGN_MAX_CHARS + '자 이내로 보내 주세요).');
+  return raw;
+}
+
 /** 렌더 오더 payload 를 검사해 큐에 보낼 모양(고정 키 5개 이하)으로 돌려준다. 어긋나면 ERR_VALIDATION_FAILED. */
 function hubRenderPayload_(payload) {
   const bad = function (msg) { return createAppError_('ERR_VALIDATION_FAILED', msg); };
@@ -420,6 +461,12 @@ function hubRenderPayload_(payload) {
         const ct = Number(payload.cover && payload.cover.t);
         if (!isFinite(ct) || ct < 0 || ct > 3600) throw bad('cover.t 는 0~3600 사이 초 단위 숫자여야 합니다.');
         so.cover = { t: Math.round(ct * 100) / 100 };
+      }
+      /* ⑤⑥ 마무리도 확정 자막을 다시 굽는다(2026-11-29 후속) — ④ 와 같은 키를 여기도 실어야
+         [올릴 곳]·[자막 연출]·옮긴 자막 자리가 기본값(all · word)으로 굽히지 않는다. */
+      hubRenderSafezone_(payload, so, bad);
+      if (payload.design !== undefined && payload.design !== null && payload.design !== '') {
+        so.design = hubRenderDesign_(payload.design, bad);
       }
     }
     return so;
@@ -482,24 +529,9 @@ function hubRenderPayload_(payload) {
     out.bgm = hubRenderBgm_(payload.bgm, bad);
   }
   // ── 완제품 옵션 — 자막 번인·내레이션(2026-11-20) ──
-  /* 플랫폼 세이프존 · 어절 카라오케(2026-11-29) — 기본값(all · word)은 싣지 않는다(노트북 기본값과 같다). */
-  if (payload.platform !== undefined && payload.platform !== null && payload.platform !== '') {
-    const pf = String(payload.platform).trim().toLowerCase();
-    if (RENDER_PLATFORMS.indexOf(pf) === -1) throw bad('platform 은 ' + RENDER_PLATFORMS.join(' · ') + ' 중 하나여야 합니다.');
-    if (pf !== 'all') out.platform = pf;
-  }
-  if (payload.karaoke !== undefined && payload.karaoke !== null && payload.karaoke !== '') {
-    const kr = String(payload.karaoke).trim().toLowerCase();
-    if (RENDER_KARAOKE.indexOf(kr) === -1) throw bad('karaoke 는 ' + RENDER_KARAOKE.join(' · ') + ' 중 하나여야 합니다.');
-    if (kr !== 'word') out.karaoke = kr;
-  }
-  if (payload.karaoke_scale !== undefined && payload.karaoke_scale !== null && payload.karaoke_scale !== '') {
-    const v = Number(payload.karaoke_scale);
-    if (!isFinite(v) || v < RENDER_KARAOKE_SCALE_MIN || v > RENDER_KARAOKE_SCALE_MAX) {
-      throw bad('karaoke_scale 은 ' + RENDER_KARAOKE_SCALE_MIN + '~' + RENDER_KARAOKE_SCALE_MAX + ' 사이 숫자여야 합니다.');
-    }
-    out.karaoke_scale = Math.round(v);
-  }
+  /* 플랫폼 세이프존 · 어절 카라오케(2026-11-29) — 기본값(all · word)은 싣지 않는다(노트북 기본값과 같다).
+     ⑤⑥ 마무리(stage:'finish')와 같은 함수를 쓴다 — 한쪽만 고치면 그 단계에서만 선택이 사라진다. */
+  hubRenderSafezone_(payload, out, bad);
   const captions = hubRenderCues_(payload.captions, 'captions', false);
   const narration = hubRenderCues_(payload.narration, 'narration', true);
   let source = 'inline';

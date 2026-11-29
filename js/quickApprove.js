@@ -21,7 +21,7 @@ import { api } from './api.js';
 import { friendlyError } from './uiState.js?v=20261126a';
 import { drawCard, canvasToPng, downloadBlob, cardFileName, cardsFromSlides, cardPreset, CARD_THEME, CARD_WATERMARK_DEFAULT, loadImage, warmCardFonts } from './studioCanvas.js?v=20261128a';
 import { saveCardsInOrder, exportHintText, exportProgressText, exportResultText, exportGapMs, isIosLike, CARD_EXPORT_GAP_MS } from './cardExport.js?v=20261127a';
-import { photopeaPlan, photopeaHintText } from './photopeaLink.js?v=20261129a';
+import { photopeaPlan, photopeaHintText } from './photopeaLink.js?v=20261129b';
 
 export const QA_CARD_PHOTO_MAX = 8;         // 카드에 자동으로 앉히는 사진 장수 상한
 const QA_UPLOAD_FETCH_MAX = 4 * 1024 * 1024;   // 한 장 4MB까지(브라우저가 올리기 전에 줄여 둔 사진)
