@@ -3341,7 +3341,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('오프라인이면 30초를 기다리지 않고 바로 ERR_OFFLINE', /navigator\.onLine === false/.test(apiSrc) && /ERR_OFFLINE/.test(apiSrc));
     ok('서버가 준 retry_after_ms 를 먼저 존중한다(최대 8초)', /retry_after_ms/.test(apiSrc) && /retryDelayMs\(err, attempt\)/.test(apiSrc) && /Math\.min\(asked, 8000\)/.test(apiSrc));
     ok('기존 재시도 규칙(429/5xx·ERR_BUSY 3회)은 그대로', /RETRY_DELAYS = \[800, 1600, 3200\]/.test(apiSrc));
-    ok('index.html 이 app.js 새 버전을 부른다', /js\/app\.js\?v=20261129d/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
+    ok('index.html 이 app.js 새 버전을 부른다', /js\/app\.js\?v=20261129e/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
   } catch (err) {
     ok('공통 실패·기다림 안내 시험', false, (err && err.stack) || err);
   }
@@ -3546,7 +3546,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('화면: 설명란 해시태그가 운영 트랙 색을 따른다', /trackTagList\(brandTrack, f\)/.test(pvSrc));
     ok('화면: 상품명·사진·특징 3칸은 트랙 패널 밖(사실 카드)에 있다 — 전환해도 지우지 않는다', /const kpEls = slotValues\.map/.test(pvSrc) && pvSrc.indexOf('switchBrand') < pvSrc.indexOf('const kpEls'));
     ok('화면: 트랙을 바꿔도 스튜디오로 넘길 브랜드가 함께 바뀐다', /let brand = brandOfTrack\(brandTrack\)/.test(pvSrc) && /brand = plan\.brand/.test(pvSrc));
-    ok('index.html: 새 화면 캐시 버전(js/app.js · studio.css c)', /js\/app\.js\?v=20261129d/.test(idxSrc) && /css\/studio\.css\?v=20261128a/.test(idxSrc));
+    ok('index.html: 새 화면 캐시 버전(js/app.js · studio.css c)', /js\/app\.js\?v=20261129e/.test(idxSrc) && /css\/studio\.css\?v=20261128a/.test(idxSrc));
 
     /* ⑩ 화면을 실제로 그려 본다(가짜 DOM) — 트랙을 바꿔도 적은 값이 남는지, 실패하면 5단계가 뜨는지 */
     {
@@ -3565,6 +3565,8 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
         addEventListener(t, f) { (this.listeners[t] = this.listeners[t] || []).push(f); }
         append(...kids) { kids.forEach((k) => { const n = (k !== null && typeof k === 'object') ? k : { textContent: String(k), tag: '#text', children: [] }; this.children.push(n); }); }
         appendChild(k) { this.append(k); return k; }
+        get firstChild() { return this.children.length ? this.children[0] : null; }
+        removeChild(k) { const i = this.children.indexOf(k); if (i >= 0) this.children.splice(i, 1); return k; }
         replaceChildren(...kids) { this.children = []; this.append(...kids); }
         focus() {}
         scrollIntoView() {}
@@ -3950,7 +3952,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('api: ig_card_draft_run · ig_card_review 를 부른다', /ig_card_draft_run/.test(apiSrc2) && /ig_card_review/.test(apiSrc2) && /newIdempotencyKey\('igreview'\)/.test(apiSrc2));
     ok('api: 재시도 규칙은 그대로(429/5xx·ERR_BUSY 3회)', /RETRY_DELAYS = \[800, 1600, 3200\]/.test(apiSrc2));
     ok('index.html: studioCanvas 를 새 버전으로 부른다', /studioCanvas\.js\?v=20261128a/.test(fs.readFileSync(path.join(ROOT, 'js', 'createStudio.js'), 'utf8') + qaSrc2));
-    ok('index.html: 새 화면 캐시 버전(app.js · style.css m2-37 · v2-m70)', /js\/app\.js\?v=20261129d/.test(html2) && /css\/style\.css\?v=m2-37/.test(html2) && /v2-m70/.test(html2));
+    ok('index.html: 새 화면 캐시 버전(app.js · style.css m2-37 · v2-m71)', /js\/app\.js\?v=20261129e/.test(html2) && /css\/style\.css\?v=m2-37/.test(html2) && /v2-m71/.test(html2));
     ok('카드뉴스 카드도 innerHTML 을 쓰지 않는다', !/\.innerHTML\s*=|outerHTML|insertAdjacentHTML/.test(qaSrc2));
   } catch (err) {
     ok('인스타 카드뉴스 초안 화면 시험', false, (err && err.stack) || err);
@@ -4186,7 +4188,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     const cssT = fs.readFileSync(path.join(ROOT, 'css', 'style.css'), 'utf8');
     ok('폰 360px: 막대는 100% 폭 · 손가락 끌기는 브라우저 스크롤을 막는다', /\.tl-bar \{[^}]*width: 100%/.test(cssT) && /\.tl-bar \{[^}]*touch-action: none/.test(cssT));
     ok('폰 360px: 9:16 무대는 300px 까지 · 고정 px 폭을 쓰지 않는다', /\.tl-stage \{[^}]*max-width: 300px/.test(cssT) && !/\.tl-(bar|stage|lane)[^{]*\{[^}]*width: (3[7-9]\d|4\d\d)px/.test(cssT));
-    ok('index.html 캐시 버전·빌드 라벨을 올렸다(style m2-37 · v2-m70)', /css\/style\.css\?v=m2-37/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')) && /v2-m70/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
+    ok('index.html 캐시 버전·빌드 라벨을 올렸다(style m2-37 · v2-m71)', /css\/style\.css\?v=m2-37/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')) && /v2-m71/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
 
     /* ⑩ 화면을 실제로 그려 본다(가짜 DOM) — 영상 없이도 컷·자막 트랙이 그려지나 */
     {
@@ -4736,6 +4738,8 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
         addEventListener(t, f) { (this.listeners[t] = this.listeners[t] || []).push(f); }
         append(...kids) { kids.forEach((k) => { const n = (k !== null && typeof k === 'object') ? k : { textContent: String(k), tag: '#text', children: [] }; this.children.push(n); }); }
         appendChild(k) { this.append(k); return k; }
+        get firstChild() { return this.children.length ? this.children[0] : null; }
+        removeChild(k) { const i = this.children.indexOf(k); if (i >= 0) this.children.splice(i, 1); return k; }
         replaceChildren(...kids) { this.children = []; this.append(...kids); }
         focus() {}
         scrollIntoView() {}
@@ -4779,6 +4783,15 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
       ok('화면: 대본 아래에 쇼핑커넥트(쇼츠) 패널이 뜬다', /쇼핑커넥트 · 유튜브 쇼츠/.test(bodyText3));
       ok('화면: 쇼츠 고정댓글에 링크와 고지문이 그대로 보인다', /상품 정보: https:\/\/naver\.me\/abc/.test(bodyText3) && bodyText3.indexOf(PS.AFFILIATE_NOTICE) >= 0);
       ok('화면: QR 오버레이 자리를 문장으로 알린다', /QR 오버레이/.test(bodyText3));
+      ok('화면: 올릴 곳이 쇼츠면 클립 공식 문구를 "클립용"이라고 밝히고 쓰지 말라고 알린다', /클립용 문구/.test(bodyText3) && /네이버 클립 전용/.test(bodyText3));
+      /* 올릴 곳을 클립으로 바꾸면 공식 문장은 한 번만(위 고정댓글) — 쇼핑커넥트 블록은 안내만 */
+      find(main, (n) => n.tag === 'button' && n.textContent === '네이버 클립').click();
+      find(main, (n) => n.tag === 'button' && n.textContent === '🎬 5비트 대본 만들기').click();
+      const clipBody = String(main.textContent);
+      const noticeCount = clipBody.split(PS.SC_NOTICE_CLIP).length - 1;
+      ok('화면: 클립이면 공식 문장이 한 번만 나온다(중복 복사 방지)', noticeCount === 1, noticeCount);
+      ok('화면: 클립이면 "클립용" 표시가 사라진다', !/클립용 문구/.test(clipBody));
+      find(main, (n) => n.tag === 'button' && n.textContent === '유튜브 쇼츠').click();
       scUrl.value = '';
       find(main, (n) => n.tag === 'button' && n.textContent === '🎬 5비트 대본 만들기').click();
       ok('화면: 링크를 비우면 링크 없는 CTA 를 만들지 않고 경고한다', /링크 없이 CTA/.test(String(main.textContent)));

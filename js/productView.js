@@ -346,7 +346,7 @@ export function renderProductView(main, ctx) {
     const preview = [
       h('p', { class: 'st-hint' }, h('strong', { text: 'CTA: ' }), h('span', { text: ctaLine(v.channel) })),
       h('p', { class: 'st-hint', text: linkPlace(v.channel) }),
-      pin.text ? h('pre', { class: 'st-pre' }, pin.text) : null,
+      pin.text && pin.mode !== 'notice_only' ? h('pre', { class: 'st-pre' }, pin.text) : null,
       pin.note ? h('p', { class: 'hint', text: pin.note }) : null,
       qr.note ? h('p', { class: 'hint', text: (qr.needed ? '▪ QR 오버레이: ' : (qr.optional ? '▪ QR(선택): ' : '▪ QR: ')) + qr.note }) : null
     ].filter(Boolean);
@@ -1079,28 +1079,34 @@ export function renderProductView(main, ctx) {
     descBox.appendChild(copyButton(h, desc.text, toast, '설명란 복사'));
     outHost.appendChild(descBox);
 
-    /* 고정댓글 문구 — 수익화 트랙의 공식 위치. 챌린지 트랙은 문구 없음(협찬이면 본문 상단 표기). */
-    if (rules.pinned_comment) {
-      const pinBox = h('div', { class: 'panel' }, h('h3', null, '첫 고정댓글 — 그대로 복사'),
-        h('pre', { class: 'st-pre' }, rules.pinned_comment));
-      pinBox.appendChild(copyButton(h, rules.pinned_comment, toast, '고정댓글 문구 복사'));
-      pinBox.appendChild(h('p', { class: 'hint', text: '본문 첫 부분 [광고]는 상품 태그를 붙이면 자동 표시됩니다. 안 보이면 [광고]를 직접 넣으세요.' }));
-      outHost.appendChild(pinBox);
-    }
-
     /* ── 쇼핑커넥트 — 링크를 어디에 두는가 · CTA · QR 자리 · 블로그 발행 전 확인 ── */
     const scv = scSt.value;
     const pin = pinnedPlan({ channel: scv.channel, url: scv.shopping_url, track: track });
     const qr = qrPlan({ url: scv.shopping_url, channel: scv.channel });
+    /* 올릴 곳이 클립이 아니면 아래 '클립 공식 문구'를 그 채널 고정댓글로 쓰면 안 된다 — 제목에 어느 채널용인지 밝힌다(2026-11-29 실화면 확인). */
+    const pinIsClipOnly = !!scv.channel && scv.channel !== 'clip';
+
+    /* 고정댓글 문구 — 수익화 트랙의 공식 위치. 챌린지 트랙은 문구 없음(협찬이면 본문 상단 표기). */
+    if (rules.pinned_comment) {
+      const pinBox = h('div', { class: 'panel' },
+        h('h3', null, '첫 고정댓글 — ' + (pinIsClipOnly ? '네이버 클립용 문구' : '그대로 복사')),
+        h('pre', { class: 'st-pre' }, rules.pinned_comment));
+      pinBox.appendChild(copyButton(h, rules.pinned_comment, toast, pinIsClipOnly ? '클립용 공식 문구 복사' : '고정댓글 문구 복사'));
+      if (pinIsClipOnly) {
+        pinBox.appendChild(h('p', { class: 'st-hint err', text: '올릴 곳이 ' + channelLabel(scv.channel) + '입니다 — 이 문장은 네이버 클립 전용이라 그대로 쓰면 위치·문구가 맞지 않습니다. 아래 🛍️ 쇼핑커넥트 블록의 고정댓글을 쓰세요.' }));
+      }
+      pinBox.appendChild(h('p', { class: 'hint', text: '본문 첫 부분 [광고]는 상품 태그를 붙이면 자동 표시됩니다. 안 보이면 [광고]를 직접 넣으세요.' }));
+      outHost.appendChild(pinBox);
+    }
     const scBoxOut = h('div', { class: 'panel' }, h('h3', null, '🛍️ 쇼핑커넥트 · ' + (channelLabel(scv.channel) || '올릴 곳 미정')));
     if (!scSt.link_ready) {
       scBoxOut.appendChild(h('p', { class: 'st-hint err', text: '⚠️ 쇼핑커넥트 링크가 없습니다 — 링크 없이 CTA·고정댓글을 만들지 않았습니다. [①-2 쇼핑커넥트 링크·추적]에 naver.me 링크를 넣어 주세요.' }));
     } else {
       scBoxOut.appendChild(h('p', { class: 'st-hint' }, h('strong', { text: '마지막 자막 CTA: ' }), h('span', { text: scCta || '(올릴 곳을 고르면 채널에 맞는 문장으로 바뀝니다)' })));
       scBoxOut.appendChild(h('p', { class: 'hint', text: linkPlace(scv.channel) }));
-      if (pin.text) {
+      if (pin.text && pin.mode !== 'notice_only') {
         scBoxOut.appendChild(h('pre', { class: 'st-pre' }, pin.text));
-        scBoxOut.appendChild(copyButton(h, pin.text, toast, pin.mode === 'notice_only' ? '공식 고지문 복사' : '고정댓글 복사'));
+        scBoxOut.appendChild(copyButton(h, pin.text, toast, '고정댓글 복사'));
       }
       if (pin.note) scBoxOut.appendChild(h('p', { class: 'hint', text: pin.note }));
       if (qr.note) scBoxOut.appendChild(h('p', { class: 'hint', text: (qr.needed ? '▪ QR 오버레이: ' : '▪ QR(선택): ') + qr.note }));
