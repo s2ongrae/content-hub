@@ -1047,7 +1047,7 @@ function integrityRememberSeen_(st, issues) {
     const key = integrityKey_(issues[i]);
     if (st.seen[key]) continue;
     size += key.length + 6;                 // "키":1, 콤마
-    if (size > 6000) { st.seenOverflow = true; return; }   // 속성 한도 9KB — 넘으면 이번엔 자동 정리를 안 한다
+    if (size > INTEGRITY_SEEN_MAX_BYTES_) { st.seenOverflow = true; return; }   // 속성 한도 9KB — 넘으면 이번엔 자동 정리를 안 한다
     st.seen[key] = 1;
   }
 }
