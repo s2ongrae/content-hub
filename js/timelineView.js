@@ -23,7 +23,7 @@ import {
   clipTotals, cueList, overlayAt, captionLines, formatTime, timeTicks,
   clipNameOf, clipOf, normalizeCut, cutsForLane, cutAwayAt, toOutputTime, toSourceTime
 } from './timeline.js?v=20261127a';
-import { normalizeDesign, captionLayout, watermarkPoint, canvasFontFamily, W, H } from './designModel.js?v=20261127a';
+import { normalizeDesign, captionLayout, watermarkPoint, canvasFontFamily, W, H } from './designModel.js?v=20261129a';
 import { parseSrt } from './srtRules.js?v=20261127c';
 
 const round2 = (n) => Math.round(Number(n) * 100) / 100;
@@ -539,7 +539,7 @@ export function timelinePanel(ctx) {
       const lines = captionLines(at.caption);
       const cap = design.roles.caption;
       if (lines.length) {
-        const layout = captionLayout(cap, { size, lines });
+        const layout = captionLayout(cap, { size, lines, platform: state.platform });
         if (layout.box) {
           g.save();
           g.fillStyle = 'rgba(0,0,0,' + (cap.box.alpha / 100) + ')';

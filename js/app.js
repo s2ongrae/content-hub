@@ -22,7 +22,7 @@ import { renderCreateStudio } from './createStudio.js?v=20261129a';
 import { renderProductView } from './productView.js?v=20261128a';
 import { renderBlogView, loadBlogStats } from './blogView.js?v=20261127c';
 import { draftSection, draftPreview } from './draftView.js?v=20261127c';
-import { produceSection } from './produceView.js?v=20261128b';
+import { produceSection } from './produceView.js?v=20261129a';
 import {
   LINK_CHANNELS, LINK_LABEL, parseLinkText, identifyChannel, matchesChannel,
   auditLinks, auditSummary, linkPatch, publishGuard

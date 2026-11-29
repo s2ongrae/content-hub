@@ -16,6 +16,8 @@ import { rhythmStats, lintRhythm, splitLongBlock } from './blogTone.js?v=2026112
 import { analyzeCompliance, withDisclosureNote, stripProfitLinks, nativeSteps, mergePasteSteps, DISCLOSURE_TEXT } from './blogCompliance.js?v=20261124b';
 import { buildStyleSkeleton, lintVoice as lintVoiceOf, lintQuality as lintQualityOf, kindOf as styleKindOf, titleOptions as styleTitleOptions, clipChars, clipLine, STYLE_DNA } from './blogStyle.js?v=20261127c';
 import { shortErrorText } from './uiState.js?v=20261126a';
+import { KARAOKE_DEFAULT, normalizeKaraoke } from './designModel.js?v=20261129a';
+import { MODES as PLATFORM_MODES, choicePlatform, PLATFORM_CHOICES } from './safezone.js?v=20261129a';
 
 /* ────────────────────────── 포맷 ────────────────────────── */
 
@@ -328,6 +330,14 @@ export function photoRenderOrder(input) {
   const captions = cueListOf(i.captions);
   if (captions.length) out.captions = captions;
 
+  // 올릴 곳 · 자막 연출(2026-11-29) — 노트북 lib/safezone.js · lib/karaoke.js 와 같은 키.
+  //   기본값(all · word)은 노트북 기본값과 같아 키를 만들지 않는다(칩을 안 건드린 카드의 오더는 글자까지 같다).
+  const karaoke = normalizeKaraoke(i.karaoke);
+  if (karaoke !== KARAOKE_DEFAULT) out.karaoke = karaoke;
+  const platRaw = String(i.platform == null ? '' : i.platform).trim().toLowerCase();
+  const platform = PLATFORM_MODES.indexOf(platRaw) >= 0 ? platRaw : (choicePlatform(i.platformChoice) || 'all');
+  if (platform !== 'all') out.platform = platform;
+
   const cues = cueListOf(i.narration);
   if (i.narrate === true && (cues.length || captions.length)) {
     // 대본 내레이션이 없으면 노트북이 자막 문장을 읽는다(render.js narrate:true + captions).
@@ -429,7 +439,7 @@ export function emptyMaterials() {
       tel: '', address: '', region_dong: '', category: ''
     },
     concept: defaultConcept(),
-    video: { length_sec: 30, mv: defaultMv() }
+    video: { length_sec: 30, mv: defaultMv(), karaoke: KARAOKE_DEFAULT, platform: 'all', platform_choice: 'all' }
   };
 }
 
@@ -447,6 +457,16 @@ export function normalizeMaterials(raw) {
   const len = Number(out.video.length_sec);
   out.video.length_sec = VIDEO_LENGTHS.indexOf(len) >= 0 ? len : 30;
   out.video.mv = normalizeMv(out.video.mv);
+  // 올릴 곳 · 자막 연출(2026-11-29) — 옛 저장값에는 없으므로 비면 기본(all · word).
+  //   platform_choice 는 칩 위치(클립은 오더 값이 all 이라 따로 둔다), platform 은 오더에 실릴 값.
+  //   옛 저장값이 platform 만 들고 있으면(칩이 없던 판) 그 값으로 칩 위치를 되살린다.
+  const rawVideo = (m.video && typeof m.video === 'object') ? m.video : {};
+  out.video.karaoke = normalizeKaraoke(out.video.karaoke);
+  const plch = String(rawVideo.platform_choice == null ? '' : rawVideo.platform_choice).trim().toLowerCase();
+  const plraw = String(rawVideo.platform == null ? '' : rawVideo.platform).trim().toLowerCase();
+  out.video.platform_choice = PLATFORM_CHOICES.map((c) => c.id).indexOf(plch) >= 0 ? plch
+    : (PLATFORM_MODES.indexOf(plraw) >= 0 && plraw !== 'off' ? plraw : 'all');
+  out.video.platform = choicePlatform(out.video.platform_choice);
   if (CONCEPT_KINDS.map((k) => k.id).indexOf(out.concept.kind) < 0) out.concept.kind = 'review';
   if (TONES.map((t) => t.id).indexOf(out.concept.tone) < 0) out.concept.tone = 'plain';
   Object.keys(out.content).forEach((k) => { out.content[k] = out.content[k] == null ? '' : String(out.content[k]); });

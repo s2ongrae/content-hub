@@ -14,8 +14,8 @@
  * 렌더링은 createElement/textContent 만(h()). 폰 360px 에서 가로 스크롤이 없어야 한다(css/studio.css).
  */
 
-import { produceSection } from './produceView.js?v=20261127f';
-import { uploadPhoto, deleteUpload, isPhotoFile, PHOTO_MAX_COUNT, bytesToBase64, uploadVideo, listUploads } from './uploadVideo.js?v=20261127b';
+import { produceSection } from './produceView.js?v=20261129a';
+import { uploadPhoto, deleteUpload, isPhotoFile, PHOTO_MAX_COUNT, bytesToBase64, uploadVideo, listUploads } from './uploadVideo.js?v=20261129a';
 import {
   FORMATS, TRACK_B_NOTE, formatsFor, formatLabel, CONCEPT_KINDS, TONES, VIDEO_LENGTHS,
   normalizeMaterials, materialSummary, hasMaterial, autoOrderPhotos, photoRole,
@@ -26,11 +26,12 @@ import {
   photoRenderOrder, photoRenderNotes, pickBgmName, toneLabel,
   MV_DENSITIES, MV_MOODS, MV_LYRIC_MODES, MV_LENGTHS, MV_AUDIO_MAX_BYTES, MV_CHUNK_BYTES, mvLyricLines, mvOrderPayload, mvAudioFileName,
   MV_MAX_CLIPS, MV_VIDEO_EXT_RE, mvClipNames, mvMediaPlan
-} from './studioLogic.js?v=20261128b';
+} from './studioLogic.js?v=20261129a';
 import { drawCard, canvasToPng, downloadBlob, cardFileName, FILTER_PRESETS, CARD_THEME, CARD_WATERMARK_DEFAULT, warmCardFonts } from './studioCanvas.js?v=20261128a';
 import { saveCardsInOrder, exportHintText, exportProgressText, exportResultText, exportGapMs, isIosLike, CARD_EXPORT_GAP_MS } from './cardExport.js?v=20261127a';
 import { photopeaPlan, photopeaHintText } from './photopeaLink.js?v=20261129a';
-import { WATERMARK_POSITIONS } from './designModel.js?v=20261127a';
+import { WATERMARK_POSITIONS, KARAOKE_CHOICES, normalizeKaraoke } from './designModel.js?v=20261129a';
+import { PLATFORM_CHOICES, profile as safeProfile, caption as safeCaption } from './safezone.js?v=20261129a';
 import { applyBlogRhythm, rhythmStats, lintRhythm, RHYTHM, PRESETS as TONE_PRESETS } from './blogTone.js?v=20261127c';
 import { DISCLOSURE_TEXT } from './blogCompliance.js?v=20261124b';
 import { lintAiTone } from './blogAiTone.js?v=20261127c';
@@ -1141,6 +1142,35 @@ function paintNormalVideo(host, out, ctx, ui) {
     paintAudio();
   })();
 
+  /* ── 올릴 곳 · 자막 연출 (2026-11-29) ──
+     허브 후속 PR — 노트북 lib/safezone.js(플랫폼 세이프존) · lib/karaoke.js(어절 카라오케)와 같은 키를 오더에 심는다.
+     칩을 건드리지 않으면 기본(전부 · 단어)입니다 — 오더에 키를 만들지 않아 예전 카드와 출력이 같습니다. */
+  const styleHost = h('div', { class: 'st-style' });
+  host.appendChild(styleHost);
+  function paintStyle() {
+    const chip = (label, on, fn) => {
+      const b = h('button', { class: 'st-chip' + (on ? ' on' : ''), type: 'button', text: label });
+      b.addEventListener('click', fn);
+      return b;
+    };
+    const karaokeId = normalizeKaraoke(vo.karaoke);
+    const karaoke = KARAOKE_CHOICES.filter((c) => c.id === karaokeId)[0] || KARAOKE_CHOICES[0];
+    const ids = PLATFORM_CHOICES.map((c) => c.id);
+    const rawChoice = String(vo.platform_choice || vo.platform || '').trim().toLowerCase();
+    const choiceId = ids.indexOf(rawChoice) >= 0 ? rawChoice : 'all';
+    const choice = PLATFORM_CHOICES.filter((c) => c.id === choiceId)[0] || PLATFORM_CHOICES[0];
+    const szp = safeProfile(choice.platform);
+    const sz = szp ? safeCaption(szp) : null;
+    styleHost.replaceChildren(
+      h('div', { class: 'st-field-row' }, h('span', { class: 'field-label', text: '자막 연출' }),
+        h('div', { class: 'st-chips' }, ...KARAOKE_CHOICES.map((c) => chip(c.label, karaoke.id === c.id, () => { vo.karaoke = c.id; saveMaterials(); paintStyle(); })))),
+      h('div', { class: 'st-field-row' }, h('span', { class: 'field-label', text: '올릴 곳' }),
+        h('div', { class: 'st-chips' }, ...PLATFORM_CHOICES.map((c) => chip(c.label, choiceId === c.id, () => { vo.platform_choice = c.id; vo.platform = c.platform; saveMaterials(); paintStyle(); })))),
+      h('p', { class: 'st-hint', text: karaoke.note + ' · ' + choice.note
+        + (sz ? ' — 자막 한 줄 ' + sz.cpl + '자 · 밑단 y' + sz.bottomY : '') }));
+  }
+  paintStyle();
+
 
   const stepsHost = h('div', { class: 'st-steps-host' });
   stepsHost.hidden = true;
@@ -1226,7 +1256,10 @@ function paintNormalVideo(host, out, ctx, ui) {
         narrate: wantNarrate,
         tone: m.concept.tone,
         bgm: wantBgm,
-        bgmVolumeDb: vo && vo.bgm_volume_db
+        bgmVolumeDb: vo && vo.bgm_volume_db,
+        // 올릴 곳 · 자막 연출(2026-11-29) — 기본(all · word)이면 오더에 키를 만들지 않는다.
+        karaoke: vo && vo.karaoke,
+        platform: vo && vo.platform
       });
       const notes = photoRenderNotes(payload, { bgm: vo && vo.bgm === 'none' ? 'none' : wantBgm, bgmLibrary: bgmLibrary || [] });
       const warnings = notes.filter((n) => n.level === 'warn');

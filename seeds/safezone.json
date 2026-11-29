@@ -1,0 +1,14 @@
+{
+  "version": "2026-11-29",
+  "note": "플랫폼 세이프존 표 — hub-agent notebook-agent/lib/safezone.js · docs/KARAOKE_SAFEZONE_VOICE_v1.md §3 · 허브 js/safezone.js 가 같은 값을 본다(test/run.js [15c]). 1080×1920 픽셀.",
+  "w": 1080,
+  "h": 1920,
+  "caption_pad_bottom": 24,
+  "modes": ["all", "reels", "shorts", "tiktok", "off"],
+  "profiles": [
+    { "id": "all", "label": "전부(3사 교집합)", "x0": 65, "x1": 888, "y0": 288, "y1": 1248, "cpl": 12, "size": 68, "posX": 476, "badgeY": 308, "hookMinSize": 60 },
+    { "id": "reels", "label": "릴스", "x0": 65, "x1": 1015, "y0": 269, "y1": 1248, "cpl": 13, "size": 68, "posX": 540, "badgeY": 292, "hookMinSize": 60 },
+    { "id": "shorts", "label": "쇼츠", "x0": 48, "x1": 888, "y0": 288, "y1": 1248, "cpl": 12, "size": 68, "posX": 468, "badgeY": 308, "hookMinSize": 60 },
+    { "id": "tiktok", "label": "틱톡", "x0": 120, "x1": 780, "y0": 240, "y1": 1260, "cpl": 10, "size": 62, "posX": 450, "badgeY": 244, "hookMinSize": 48 }
+  ]
+}
