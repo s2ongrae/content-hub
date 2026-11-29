@@ -8,7 +8,7 @@
 
 import { api, ApiError, loadConfig, saveConfig, clearToken } from './api.js';
 import { friendlyError, errorPanel, withBusy } from './uiState.js?v=20261126a';
-import { QuickApproveView } from './quickApprove.js?v=20261128c';
+import { QuickApproveView } from './quickApprove.js?v=20261129a';
 import { renderSeriesView } from './seriesView.js?v=20261126c';
 import { renderPerfView, loadMetrics, kstToday } from './perfView.js?v=20261127c';
 import { renderPostView } from './postView.js?v=20261127c';
@@ -18,7 +18,7 @@ import { loadDaangnSeed } from './daangnView.js?v=20261123k';
 import { getAnalytics } from './analyticsView.js?v=20261126c';
 import { channelRows, cardTotals, compact, daangnWarnings, daangnGoal } from './cardPerf.js?v=20261123k';
 import { renderCreateView } from './create-view.js?v=20261126c';
-import { renderCreateStudio } from './createStudio.js?v=20261128a';
+import { renderCreateStudio } from './createStudio.js?v=20261129a';
 import { renderProductView } from './productView.js?v=20261128a';
 import { renderBlogView, loadBlogStats } from './blogView.js?v=20261127c';
 import { draftSection, draftPreview } from './draftView.js?v=20261127c';

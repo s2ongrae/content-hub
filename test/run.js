@@ -4187,7 +4187,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     eq('자리가 숫자가 아니면 0', QA3.saveIndexOf({ _saveIndex: 'x' }, 3), 0);
     const qaSaveSrc = fs.readFileSync(path.join(ROOT, 'js', 'quickApprove.js'), 'utf8');
     ok('전체 저장이 복제본을 indexOf 로 찾지 않는다', !/cards\.indexOf\(c\)/.test(qaSaveSrc) && /saveIndexOf\(c, cards\.length\)/.test(qaSaveSrc));
-    ok('app.js 가 quickApprove 새 버전을 부른다(캐시)', /quickApprove\.js\?v=20261128c/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8')));
+    ok('app.js 가 quickApprove 새 버전을 부른다(캐시)', /quickApprove\.js\?v=20261129a/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8')));
 
     const realPost3 = apimod3.api.post;
     const asked3 = [];
@@ -4234,6 +4234,142 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('카드를 그리기 전에 폰트를 기다린다', /await warmCardFonts\(\)/.test(csS3));
   } catch (err) {
     ok('결과물 품질 1차 개선 시험', false, (err && err.stack) || err);
+  }
+
+  /* ═══════════════════════════════════════════════════════════════════
+     [19] 포토피아 열기 링크 (js/photopeaLink.js) — Photopea P1 (2026-11-29)
+     ═══════════════════════════════════════════════════════════════════ */
+  console.log('[19] 포토피아 열기 링크 (js/photopeaLink.js)');
+  try {
+    const vm = require('vm');
+    const PP = await import('file://' + path.join(ROOT, 'js', 'photopeaLink.js'));
+    const SC = await import('file://' + path.join(ROOT, 'js', 'studioCanvas.js'));
+
+    /* ① 규격·브랜드 — 허브 카드 미리보기(studioCanvas)와 같은 값이어야 한다 */
+    const p45 = PP.photopeaPreset('4:5');
+    const p916 = PP.photopeaPreset('9:16');
+    ok('규격: 카드뉴스 4:5 = 1080×1350', p45.width === 1080 && p45.height === 1350, [p45.width, p45.height]);
+    ok('규격: 숏폼 썸네일 9:16 = 1080×1920', p916.width === 1080 && p916.height === 1920, [p916.width, p916.height]);
+    ok('규격: 모르는 값은 4:5 로 돌아간다(터지지 않게)', PP.photopeaPreset('16:9').id === '4:5' && PP.photopeaPreset(null).id === '4:5');
+    ok('브랜드 색이 허브 카드 테마와 같다(미리보기와 손에 드는 색이 다르면 안 된다)',
+      ['daejeon_youth', 'ppiyak_kimmary'].every((b) => {
+        const a = PP.PHOTOPEA_BRANDS[b]; const t = SC.CARD_THEME[b];
+        return a && t && a.bg === t.bg && a.panel === t.panel && a.ink === t.ink && a.sub === t.sub && a.accent === t.accent;
+      }));
+    ok('브랜드: 모르는 값은 대전 청년', PP.photopeaBrand('nope').id === 'daejeon_youth');
+    eq('색: #ff7a1a 를 rgb 로', PP.hexToRgb('#ff7a1a').r + ',' + PP.hexToRgb('#ff7a1a').g + ',' + PP.hexToRgb('#ff7a1a').b, '255,122,26');
+    eq('색: 3자리 색도 편다', PP.hexToRgb('#fff').r + ',' + PP.hexToRgb('#fff').g + ',' + PP.hexToRgb('#fff').b, '255,255,255');
+    eq('색: 모르는 값은 검정(글자를 색으로 읽지 않는다)', PP.hexToRgb('rgb(1,2,3)').r + ',' + PP.hexToRgb('').g, '0,0');
+    ok('무료 경로만 쓴다 — 주소가 photopea.com 이고 키·결제 파라미터가 없다',
+      PP.PHOTOPEA_URL.indexOf('https://www.photopea.com/') === 0
+      && PP.PHOTOPEA_RESOURCES.every((u) => u.indexOf('https://www.photopea.com/') === 0)
+      && PP.PHOTOPEA_RESOURCES.length > 0);
+
+    /* ② 글자 접기 — 캔버스를 못 재므로 어림값으로 넘치지 않게 자른다 */
+    const w1 = PP.wrapToWidth('삼겹살 16,000원, 회식보다 혼밥이 편한 집', 72, 888, 3);
+    ok('접기: 긴 제목을 여러 줄로 나눈다', w1.lines.length >= 2 && w1.lines.join('').replace(/\s/g, '').indexOf('삼겹살') === 0, w1.lines);
+    ok('접기: 자르지 않았으면 truncated=false', w1.truncated === false);
+    const w2 = PP.wrapToWidth('가'.repeat(60), 36, 300, 2);
+    ok('접기: 한 줄에 못 들어가는 단어는 글자로 끊는다', w2.lines.length === 2 && Array.from(w2.lines[1]).pop() === '…' && w2.truncated === true, w2.lines);
+    ok('접기: 줄 수를 넘으면 마지막 줄을 …로 줄인다', Array.from(w2.lines[1]).every((ch) => PP.charEm(ch) === 1 || ch === '…'));
+    eq('접기: 원래 줄바꿈은 그대로 살린다', PP.wrapToWidth('첫줄\n둘째줄', 36, 900, 5).lines.join('|'), '첫줄|둘째줄');
+    ok('접기: 빈 글자는 빈 줄 하나(레이어가 사라지지 않게)', PP.wrapToWidth('', 36, 300, 2).lines.length === 1);
+    ok('접기: 폭이 좁으면 글자 수가 줄어든다', PP.wrapToWidth('가나다라마바사아자차', 30, 120, 9).lines.length > PP.wrapToWidth('가나다라마바사아자차', 30, 600, 9).lines.length);
+
+    /* ③ 레이아웃 — 카드 한 장이 레이어 목록이 된다 */
+    const card = { no: 2, kicker: '대전 유성구 · 점심', headline: '삼겹살 16,000원', body: '12시 넘으면 줄이 깁니다.', source: '영업 11:00~21:00', type: 'body' };
+    const lay = PP.cardLayout(card, { preset: '4:5', brand: 'daejeon_youth' });
+    const names = lay.layers.map((l) => l.name);
+    ok('레이아웃: 사진 자리·제목·본문·출처 레이어가 있다', ['사진 자리', '제목', '본문', '출처'].every((n) => names.indexOf(n) >= 0), names);
+    ok('레이아웃: 워터마크 기본값은 @s2ongrae · 45%', (() => { const w = lay.layers.find((l) => l.name === '워터마크'); return w && w.text === '@s2ongrae' && w.opacity === 45; })());
+    ok('레이아웃: 사진 자리는 규격의 frame 자리', (() => { const f = lay.layers.find((l) => l.name === '사진 자리'); return f && f.x === p45.frame.x && f.w === p45.frame.w && f.y === p45.frame.y; })());
+    ok('레이아웃: 글자는 모두 캔버스 안에 있다', lay.layers.filter((l) => l.kind === 'text').every((l) => l.x >= 0 && l.x < lay.width && l.y > 0 && l.y < lay.height));
+    ok('레이아웃: 문서 이름에 브랜드·카드 번호·규격이 들어간다', /대전 청년/.test(lay.docName) && /카드 2/.test(lay.docName) && /4:5/.test(lay.docName), lay.docName);
+    ok('레이아웃: 워터마크를 끌 수 있다', PP.cardLayout(card, { preset: '4:5', watermark: false }).layers.every((l) => l.name !== '워터마크'));
+    ok('레이아웃: 제목이 없으면 안내 글자가 들어간다(빈 레이어를 만들지 않는다)', (() => { const l = PP.cardLayout({}, { preset: '4:5' }); const t = l.layers.find((x) => x.name === '제목'); return t && t.text.length > 0; })());
+    ok('레이아웃: 본문이 없으면 본문 레이어를 만들지 않는다', PP.cardLayout({ headline: '제목만' }, { preset: '4:5' }).layers.every((l) => l.name !== '본문'));
+    ok('레이아웃: 숏폼 9:16 은 세로가 1920', PP.cardLayout(card, { preset: '9:16' }).height === 1920);
+
+    /* ④ 링크 — photopea.com/# 뒤에 JSON(script + resources) */
+    const plan1 = PP.photopeaPlan([card], { preset: '4:5', brand: 'daejeon_youth' });
+    ok('링크: photopea.com/# 로 시작한다', plan1.url.indexOf('https://www.photopea.com/#') === 0);
+    ok('링크: 주소가 상한(8,000자) 안', plan1.url.length <= PP.PHOTOPEA_MAX_URL && plan1.url.length > 500, plan1.url.length);
+    const cfg = JSON.parse(decodeURIComponent(plan1.url.slice('https://www.photopea.com/#'.length)));
+    ok('링크: hash 를 풀면 resources + script JSON', Array.isArray(cfg.resources) && typeof cfg.script === 'string' && cfg.resources.length > 0);
+    ok('링크: 한국어 폰트를 resources 로 넘긴다(안 넘기면 글자가 □ 로 나온다)', cfg.resources.some((u) => /NotoSansKR/.test(u)) && cfg.resources.some((u) => /NanumGothic/.test(u)));
+    ok('링크: 스크립트가 1080×1350 새 문서를 만든다', /app\.documents\.add\(1080,1350,72,/.test(cfg.script));
+    ok('링크: 스크립트에 카드 글자가 그대로 들어간다', cfg.script.indexOf('삼겹살 16,000원') >= 0 && cfg.script.indexOf('12시 넘으면 줄이 깁니다.') >= 0);
+    ok('링크: 스크립트에 undefined/null 글자가 새지 않는다', !/undefined/.test(cfg.script) && !/"null"/.test(cfg.script));
+
+    /* ⑤ 모형 Photopea 에서 스크립트를 실제로 돌린다 — 문법·호출 순서를 여기서 잡는다 */
+    const made = [];
+    function makeDoc(w, h, name) {
+      const layers = [];
+      const d = {
+        width: w, height: h, name: name, layers: layers,
+        artLayers: {
+          add() { const L = { name: '', kind: null, opacity: 100, textItem: {} }; layers.push(L); return L; },
+          get 0() { return layers[0]; }
+        },
+        selection: {
+          fills: [],
+          selectAll() {}, deselect() {},
+          select(pts) { this.last = pts; },
+          fill(c) { this.fills.push({ color: c, points: this.last }); }
+        }
+      };
+      layers.push({ name: 'Layer 1', kind: null, opacity: 100, textItem: {} });
+      made.push(d);
+      return d;
+    }
+    const sandbox = {
+      app: { documents: { add: (w, h, res, name) => makeDoc(w, h, name) }, activeDocument: null },
+      LayerKind: { TEXT: 'TEXT' },
+      Justification: { LEFT: 'L', CENTER: 'C', RIGHT: 'R' },
+      SolidColor: class { constructor() { this.rgb = { red: 0, green: 0, blue: 0 }; } }
+    };
+    vm.runInNewContext(cfg.script, sandbox);
+    eq('모형 실행: 문서 1개를 만든다', made.length, 1);
+    ok('모형 실행: 크기·이름이 그대로', made[0].width === 1080 && made[0].height === 1350 && /카드 2/.test(made[0].name), made[0].name);
+    ok('모형 실행: 배경을 브랜드 색으로 채운다', made[0].selection.fills.length >= 1 && made[0].selection.fills[0].color.rgb.red === 14, made[0].selection.fills.length);
+    const textLayers = made[0].layers.filter((l) => l.kind === 'TEXT');
+    ok('모형 실행: 글자 레이어가 제목·본문·출처·브랜드·워터마크', ['제목', '본문', '출처', '브랜드', '워터마크'].every((n) => textLayers.some((l) => l.name === n)), textLayers.map((l) => l.name));
+    const titleL = textLayers.find((l) => l.name === '제목');
+    ok('모형 실행: 제목 글자·크기·위치가 들어간다', titleL.textItem.contents === '삼겹살 16,000원' && titleL.textItem.size === 72 && titleL.textItem.position[0] === 96, titleL.textItem);
+    ok('모형 실행: 글꼴은 Photopea 가 가진 한국어 폰트 이름', titleL.textItem.font === 'NotoSansKRBold', titleL.textItem.font);
+    ok('모형 실행: 워터마크는 45% 불투명도', textLayers.find((l) => l.name === '워터마크').opacity === 45);
+    ok('모형 실행: 사진 자리를 사각형으로 채운다(레인지 4점)', (() => { const f = made[0].selection.fills.find((x) => x.points && x.points.length === 4); return !!f && f.color.rgb.green === 29; })());
+
+    /* ⑥ 줄바꿈 글자는 Photopea 가 읽는 \r 로 넘긴다 */
+    const multi = PP.cardLayout({ headline: '첫 줄 그리고 아주 긴 둘째 줄이 들어가는 제목입니다' }, { preset: '4:5' });
+    const multiScript = PP.buildPhotopeaScript(multi);
+    ok('스크립트: 여러 줄 제목은 \\r 로 이어 넘긴다(Photopea 의 줄바꿈)', /\\r/.test(multiScript) && !/\\n/.test(multiScript));
+    made.length = 0;
+    vm.runInNewContext(multiScript, sandbox);
+    ok('모형 실행: 여러 줄 제목이 한 레이어에 들어간다', made[0].layers.filter((l) => l.kind === 'TEXT' && l.name === '제목').length === 1);
+
+    /* ⑦ 링크 길이 — 길면 뒤 카드부터 빼고 그 사실을 말한다 */
+    const many = Array.from({ length: 8 }, (_, i) => ({ no: i + 1, kicker: '대전 유성구', headline: '카드 ' + (i + 1) + ' 제목입니다', body: '본문 세 줄 정도 들어갑니다. 두 번째 줄. 세 번째 줄.', source: '출처' }));
+    const plan8 = PP.photopeaPlan(many, { preset: '4:5' });
+    ok('길이: 8장이면 상한 안으로 줄인다', plan8.url.length <= PP.PHOTOPEA_MAX_URL && plan8.count < 8 && plan8.dropped > 0, [plan8.count, plan8.dropped, plan8.url.length]);
+    ok('길이: 뺀 장수를 문장으로 말한다', /카드 \d+장은 뺐어요/.test(plan8.note), plan8.note);
+    ok('길이: 한 장은 어떤 경우에도 남는다', (() => { const p = PP.photopeaPlan(many.slice(0, 1), { preset: '4:5', maxUrl: 500 }); return p.count === 1 && p.url.length > 500; })());
+    ok('길이: 카드 한 장 링크는 폰에서도 열리는 크기(4,000자 이하)', PP.photopeaPlan([card], { preset: '4:5' }).url.length <= 4000, PP.photopeaPlan([card], { preset: '4:5' }).url.length);
+    ok('길이: 기본 상한은 8,000자', PP.PHOTOPEA_MAX_URL === 8000);
+
+    /* ⑧ 화면 배선 — 승인 탭 카드뉴스 미리보기 · 제작 스튜디오 피드 */
+    const qaSrc2 = fs.readFileSync(path.join(ROOT, 'js', 'quickApprove.js'), 'utf8');
+    const csSrc2 = fs.readFileSync(path.join(ROOT, 'js', 'createStudio.js'), 'utf8');
+    ok('화면: 승인 탭에 [포토피아로 열기] 와 카드마다 [포토피아]', /포토피아로 열기/.test(qaSrc2) && /'포토피아'/.test(qaSrc2));
+    ok('화면: 링크는 새 탭 + noopener 로 연다(팝업 차단에 걸리지 않게)', /target: '_blank'|a\.target = '_blank'/.test(qaSrc2) && /noopener/.test(qaSrc2));
+    ok('화면: 스튜디오 피드 카드에도 포토피아 링크가 붙는다', /photopeaCardLink\(card, ctx\)/.test(csSrc2) && /포토피아/.test(csSrc2));
+    ok('화면: 잘렸으면 누를 때 알린다(조용히 잘리지 않게)', /plan\.note/.test(qaSrc2) && /plan\.note/.test(csSrc2));
+    ok('app.js 가 새 버전을 부른다(캐시): quickApprove · createStudio',
+      /quickApprove\.js\?v=20261129a/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8'))
+      && /createStudio\.js\?v=20261129a/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8')));
+    ok('설계 문서가 저장소에 있다', fs.existsSync(path.join(ROOT, 'docs', 'PHOTOPEA_P1_v1.md')));
+  } catch (err) {
+    ok('포토피아 열기 링크 시험', false, (err && err.stack) || err);
   }
 
   console.log('\n' + (failed ? '❌ 실패 ' + failed + '건' : '✅ content-hub 시험 전부 통과'));
