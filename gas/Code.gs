@@ -678,7 +678,24 @@ function handleGetSystemHealth_(ss, payload) {
     }) },
     partial_fail_count: partial.length,
     pending_ops: ops.length,
-    open_integrity_issues: { count: openIssues.length, by_type: countBy_(openIssues, 'issue_type') },
+    open_integrity_issues: {
+      count: openIssues.length,
+      by_type: countBy_(openIssues, 'issue_type'),
+      // 2026-11-29 — 숫자만으로는 무엇이 남았는지 알 수 없어 목록도 같이 준다(많아도 20건).
+      items: openIssues.slice().sort(function (a, b) {
+        const sev = String(b.severity || '').toUpperCase() === 'CRITICAL' ? 1 : 0;
+        const sev2 = String(a.severity || '').toUpperCase() === 'CRITICAL' ? 1 : 0;
+        if (sev !== sev2) return sev - sev2;
+        return String(b.detected_at || '').localeCompare(String(a.detected_at || ''));
+      }).slice(0, 20).map(function (r) {
+        return {
+          issue_id: String(r.check_id || ''), severity: String(r.severity || ''),
+          issue_type: String(r.issue_type || ''), brand: String(r.brand || ''),
+          target: String(r.target_ref || ''), detail: String(r.detail || ''),
+          detected_at: String(r.detected_at || '')
+        };
+      })
+    },
     sheets_total: ss.getSheets().length,
     alert_channels: {
       slack: !!PropertiesService.getScriptProperties().getProperty('SLACK_WEBHOOK_URL'),

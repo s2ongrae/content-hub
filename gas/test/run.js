@@ -2215,8 +2215,45 @@ console.log('\n[B] 백업 버그 3종 (gas/Backup.gs) — 보존 정리 · 시�
     getLastColumn() { return this.cols; }
     isSheetHidden() { return this.hidden; }
     hideSheet() { this.hidden = true; return this; }
-    getRange(r, c, nr, nc) { return { getValues: () => (this.values ? this.values.slice(r - 1, r - 1 + (nr || 1)).map((x) => x.slice(c - 1)) : [Array(nc || 1).fill('')]), setValues: (v) => { this.appended = (this.appended || []).concat(v); this.rows += v.length; } }; }
-    appendRow(row) { (this.appended = this.appended || []).push(row); this.rows++; }
+    /* 셀 쓰기를 실제 값으로 반영한다(2026-11-29) — resolved 같은 제자리 갱신을 시험하려면 필요하다. */
+    _cell(r, c, v) {
+      if (!this.values) this.values = [];
+      while (this.values.length < r) this.values.push([]);
+      const row = this.values[r - 1];
+      while (row.length < c) row.push('');
+      row[c - 1] = v;
+    }
+    _read(r, c, nr, nc) {
+      const out = [];
+      for (let i = 0; i < (nr || 1); i++) {
+        const src = (this.values && this.values[r - 1 + i]) || [];
+        const row = [];
+        for (let j = 0; j < (nc || 1); j++) row.push(c - 1 + j < src.length ? src[c - 1 + j] : '');
+        out.push(row);
+      }
+      return out;
+    }
+    getRange(r, c, nr, nc) {
+      const self = this;
+      return {
+        getValues: () => self._read(r, c, nr, nc),
+        setValues: (v) => {
+          const before = (self.values && self.values.length) || 0;
+          v.forEach((row, i) => {
+            row.forEach((val, j) => self._cell(r + i, c + j, val));
+            if (r + i > before) self.appended = (self.appended || []).concat([row]);   // 시트 끝에 새로 붙는 줄만 기록
+          });
+          self.rows = Math.max(self.rows, r + v.length - 1);
+        },
+        setValue: (val) => { self._cell(r, c, val); }
+      };
+    }
+    appendRow(row) {
+      (this.appended = this.appended || []).push(row);
+      const r = (this.values && this.values.length ? this.values.length : this.rows) + 1;
+      row.forEach((val, j) => this._cell(r, j + 1, val));
+      this.rows = Math.max(this.rows + 1, r);
+    }
     copyTo(target) { if (this.owner && this.owner.failAt && target.copyCount >= this.owner.failAt) throw new Error('copyTo 실패(시험)'); target.copyCount = (target.copyCount || 0) + 1; const c = new BSheet('Copy of ' + this.name, this.rows, this.cols, { hidden: false, formulas: this.formulas }); c.owner = target; target.sheets.push(c); return c; }
   }
   class BSS {
@@ -2487,6 +2524,70 @@ console.log('\n[B] 백업 버그 3종 (gas/Backup.gs) — 보존 정리 · 시�
     const r2 = w.W.ctx.runIntegrityCheck_('x');
     ok('12시간 넘은 저장 상태는 버리고 처음부터(옛 문제 수가 섞이지 않는다)', r2.total_issues === 0 && r2.critical === 0, JSON.stringify(r2));
     ok('백업 상태 요약에 점검 대기 여부가 나온다', typeof w.W.ctx.getBackupStatus_().pending_integrity === 'boolean');
+  }
+
+  /* ── 2026-11-29 · 무결성 기록 정리: 같은 문제를 매일 새 줄로 쌓지 않고, 사라진 문제는 닫는다 ── */
+  {
+    const w = integrityWorld({ rows: 5, stepMs: 0, broken: [3] });
+    const first = w.W.ctx.runIntegrityCheck_('trigger');
+    const firstRows = logRows(w).filter((x) => x[3] === 'BROKEN_FILE_ID');
+    ok('처음 걸린 문제는 새 줄로 적는다(자동 정리 대상 없음)', firstRows.length === 1 && firstRows[0][7] === false && first.resolved_stale === 0, JSON.stringify(first));
+    const rowCount = w.logs.values.length;
+    const at1 = w.logs.values[1][8];
+    w.advance(60000);
+    const second = w.W.ctx.runIntegrityCheck_('trigger');
+    ok('같은 문제가 또 걸려도 줄이 늘지 않는다', w.logs.values.length === rowCount && logRows(w).filter((x) => x[3] === 'BROKEN_FILE_ID').length === 1, [w.logs.values.length, logRows(w).length]);
+    ok('그 줄은 이번 점검에서도 열린 채로 남는다(새 줄 없음)', String(w.logs.values[1][7]).toUpperCase() !== 'TRUE' && second.total_issues >= 1, JSON.stringify(second));
+
+    // 문제를 고친 뒤 다시 돌리면 그 줄은 스스로 닫힌다
+    const contents = w.W.ctx.SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Contents');
+    const fileCol = contents.values[0].indexOf('payload_file_id');
+    contents.values[3][fileCol] = contents.values[1][fileCol];
+    const third = w.W.ctx.runIntegrityCheck_('trigger');
+    ok('고친 문제는 전수 점검 뒤 자동으로 닫힌다(resolved=TRUE)', third.resolved_stale === 1 && w.logs.values[1][7] === true, JSON.stringify([third, w.logs.values[1]]));
+    ok('닫힌 줄에는 이유가 남고 마지막 발견 시각은 그대로 둔다', /자동 정리/.test(String(w.logs.values[1][6])) && String(w.logs.values[1][8]) === String(at1), String(w.logs.values[1]));
+  }
+
+  {
+    // 같은 문제가 여러 날 여러 줄로 쌓여 있으면 최신 한 줄만 남기고 옛 줄을 접는다
+    const w = integrityWorld({ rows: 3, stepMs: 0, broken: [2] });
+    const schema = w.logs.values[0];
+    const mk = (id, at) => ['INT-' + id, at.slice(0, 10), 'CRITICAL', 'BROKEN_FILE_ID', 'daejeon_youth', 'C-2', 'file_id 접근 실패', false, at];
+    w.logs.values = [schema, mk('a', '2026-11-21T05:21:03+09:00'), mk('b', '2026-11-22T05:20:53+09:00'), mk('c', '2026-11-23T05:20:56+09:00')];
+    w.logs.rows = 4;
+    const r = w.W.ctx.runIntegrityCheck_('trigger');
+    const open = w.logs.values.slice(1).filter((x) => x[3] === 'BROKEN_FILE_ID' && String(x[7]).toUpperCase() !== 'TRUE');
+    ok('중복으로 쌓인 옛 줄은 최신 한 줄로 접는다', r.merged_duplicates === 2 && open.length === 1, JSON.stringify([r.merged_duplicates, open.length]));
+    ok('접힌 줄에는 접었다는 이유가 남는다', w.logs.values.slice(1).filter((x) => String(x[7]).toUpperCase() === 'TRUE').length === 2 && w.logs.values.slice(1).filter((x) => String(x[7]).toUpperCase() === 'TRUE').every((x) => /접음/.test(String(x[6]))));
+    ok('남긴 한 줄은 이번 점검 시각으로 새로 고쳐진다', open[0][8] !== '2026-11-23T05:20:56+09:00', open[0][8]);
+  }
+
+  {
+    // 고아 파일은 폴더당 400개까지만 훑으므로 자동 정리하지 않는다(안 훑은 것을 닫으면 안 된다)
+    const w = integrityWorld({ rows: 2, stepMs: 0 });
+    w.logs.values = [w.logs.values[0], ['INT-o1', '2026-11-20', 'WARN', 'ORPHAN_DRIVE_FILE', '', 'payload_old.json', 'Contents 미참조 payload', false, '2026-11-20T05:00:00+09:00']];
+    w.logs.rows = 2;
+    const r = w.W.ctx.runIntegrityCheck_('trigger');
+    ok('고아 파일 기록은 자동 정리 대상에서 뺐다', r.resolved_stale === 0 && String(w.logs.values[1][7]).toUpperCase() !== 'TRUE');
+  }
+
+  {
+    // 관리 탭 상태에 '무엇이 남았는지' 목록이 실린다(심각 먼저)
+    const w = integrityWorld({ rows: 2, stepMs: 0 });
+    w.logs.values = [w.logs.values[0],
+      ['INT-x1', '2026-11-29', 'WARN', 'SCHEMA_MISMATCH', '', 'Contents', '헤더가 스키마와 다릅니다', false, '2026-11-29T05:21:08+09:00'],
+      ['INT-x2', '2026-11-28', 'CRITICAL', 'PUBLIC_SHARING_EXPOSED', '', 'ROOT_FOLDER_ID', 'Drive 폴더가 ANYONE 로 공개', false, '2026-11-28T05:21:08+09:00']];
+    w.logs.rows = 3;
+    const health = callHandler(w.W.ctx, 'handleGetSystemHealth_', w.W.ctx.SpreadsheetApp.getActiveSpreadsheet(), {});
+    const box = health.ok ? health.data.open_integrity_issues : {};
+    ok('상태 응답에 열린 점검 항목 목록이 실린다(심각 먼저)', box.count === 2 && (box.items || []).length === 2 && box.items[0].issue_type === 'PUBLIC_SHARING_EXPOSED' && box.items[0].target === 'ROOT_FOLDER_ID' && box.items[1].issue_type === 'SCHEMA_MISMATCH', JSON.stringify(box));
+  }
+
+  {
+    // 스키마: 실제 시트에 붙어 있던 media_id 열을 등재해 매일 밤 헤더 경고가 다시 쌓이지 않게 한다
+    const S = loadGas();
+    const header = ev(S.ctx, 'SHEET_SCHEMAS').Contents;
+    ok('Contents 스키마에 media_id 가 등재돼 있다(41칸, 맨 뒤)', header.length === 41 && header[40] === 'media_id' && header[39] === 'photo_clip_uploaded_at');
   }
 }
 
@@ -3246,7 +3347,8 @@ console.log('\n[IG] 인스타 카드뉴스 초안 (gas/IgCardDraft.gs) — 선�
     ok('ig_card_draft_run 은 쓰기·라우터 락 없음(외부 Gemini 호출)', wl.ig_card_draft_run && wl.ig_card_draft_run.mode === 'WRITE' && wl.ig_card_draft_run.longRunning === true);
     ok('ig_card_review 는 쓰기·라우터 락 없이 자체 락(드라이브 메모가 락 밖)', wl.ig_card_review && wl.ig_card_review.mode === 'WRITE' && wl.ig_card_review.longRunning === true);
     ok('핸들러 2개가 라우터에 등록됨', typeof HM.ig_card_draft_run === 'function' && typeof HM.ig_card_review === 'function');
-    ok('Contents 스키마는 40칸 그대로(새 열 없음)', HEADER.length === 40 && ['ig_feed_status', 'ig_carousel_count', 'media_drive_url', 'payload_file_id'].every((c) => HEADER.indexOf(c) >= 0), HEADER.length);
+    // 2026-11-29 — 실제 시트 1행에 41번째 'media_id' 열이 이미 붙어 있어 스키마에 등재했다(기능이 새로 붙인 열은 없다).
+    ok('Contents 스키마는 41칸(기존 40칸 + 시트에 있던 media_id), 기능이 새 열을 붙이지 않는다', HEADER.length === 41 && HEADER[40] === 'media_id' && ['ig_feed_status', 'ig_carousel_count', 'media_drive_url', 'payload_file_id'].every((c) => HEADER.indexOf(c) >= 0), HEADER.length);
     ok('트랙 A 만 피드를 운영한다(트랙 B 는 초안을 만들지 않음)', ev(S.ctx, 'igCardTrackAllows_')('daejeon_youth') === true && ev(S.ctx, 'igCardTrackAllows_')('ppiyak_kimmary') === false && ev(S.ctx, 'igCardTrackAllows_')('nope') === false);
     ok('트리거 대상 함수 이름이 igCardDraftNightly_', typeof S.ctx.igCardDraftNightly_ === 'function' && ev(S.ctx, 'IG_CARD_TRIGGER_HANDLER_') === 'igCardDraftNightly_');
     ok('초안은 무료 모델 두 개만 쓴다(유료 금지)', ev(S.ctx, 'IG_CARD_MODELS_').join(',') === 'gemini-4-hydrogen,gemini-3.8-flash');
@@ -3462,7 +3564,7 @@ console.log('\n[IG] 인스타 카드뉴스 초안 (gas/IgCardDraft.gs) — 선�
       return !!cardFolder && cardFolder.live().some((f) => f.name === 'ig_card_draft.json');
     })());
     ok('Channel_Logs 에 초안 기록을 남긴다', S.fx.logs._values.some((r) => r[4] === 'ig_card_draft' && r[2] === 'DY-1' && r[9] === 'OK' && r[3] === 'feed'));
-    eq('Contents 40칸을 유지한다(열을 붙이지 않음)', S.fx.contents._values.every((r) => r.length <= 40), true);
+    eq('Contents 는 41칸(기존 40칸 + 시트에 있던 media_id)을 넘기지 않는다(열을 붙이지 않음)', S.fx.contents._values.every((r) => r.length <= 41), true);
   }
 
   /* 4. 개인정보는 전송 전에 가린다 */

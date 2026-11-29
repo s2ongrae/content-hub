@@ -21,7 +21,10 @@ const SHEET_SCHEMAS = {
     // 당근 스토리 — 대전 청년 5번째 채널(2026-11-18). 기존 35칸 순서·이름 불변, 뒤에만 덧붙임
     'daangn_status', 'daangn_url',
     // 사진 카드 클립 — 실제 Contents 시트 1행 헤더(40칸)와 일치시킨다(2026-11-25). 앞 37칸 순서·이름 불변
-    'photo_clip_status', 'photo_clip_url', 'photo_clip_uploaded_at'
+    'photo_clip_status', 'photo_clip_url', 'photo_clip_uploaded_at',
+    // 2026-11-29 — 실제 시트에 41번째로 붙어 있는 열(코드에서 아직 읽지 않는다).
+    // 스키마에 없으면 무결성 점검이 매일 밤 '헤더가 스키마와 다릅니다' WARN 을 새로 쌓는다.
+    'media_id'
   ],
   Channel_Logs: [
     'log_id', 'brand', 'content_id', 'channel', 'task_type', 'idempotency_key', 'client_id',

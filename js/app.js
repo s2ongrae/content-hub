@@ -1165,6 +1165,28 @@ function renderOps(main) {
         h('div', { class: 'v', text: String(c.v) }),
         c.sub ? h('div', { class: 'k', text: c.sub }) : null));
     });
+    fillIssues();
+  };
+  /* 2026-11-29 — '시트 점검에서 걸린 것 20' 처럼 숫자만 보여 주면 무엇이 남았는지 알 수 없다.
+     전수 점검에서 다시 걸리지 않은 줄은 서버가 스스로 닫으므로, 여기 남은 것이 지금 실제로 열려 있는 항목이다. */
+  const issueHost = h('div', { style: 'margin-top:12px' });
+  healthPanel.appendChild(issueHost);
+  const fillIssues = () => {
+    clear(issueHost);
+    const box = state.sysHealth && state.sysHealth.open_integrity_issues;
+    const items = (box && box.items) || [];
+    if (!items.length) return;
+    issueHost.appendChild(h('p', { class: 'hint', text: '아직 안 고친 점검 항목' }));
+    items.slice(0, 6).forEach((it) => {
+      const critical = String(it.severity).toUpperCase() === 'CRITICAL';
+      issueHost.appendChild(h('div', { class: 'result' + (critical ? ' err' : ''), style: 'margin:6px 0 0' },
+        h('strong', { text: (critical ? '심각 · ' : '주의 · ') + (it.issue_type || '') }),
+        h('div', { class: 'hint', text: (it.target ? it.target + ' — ' : '') + (it.detail || '') }),
+        h('div', { class: 'hint', text: it.detected_at ? '마지막 발견 ' + it.detected_at.slice(0, 16).replace('T', ' ') : '' })));
+    });
+    if ((box.count || 0) > items.length) {
+      issueHost.appendChild(h('p', { class: 'hint', text: '외 ' + (box.count - items.length) + '건' }));
+    }
   };
   fillStats();
   healthPanel.appendChild(h('div', { class: 'row', style: 'margin-top:10px' },
