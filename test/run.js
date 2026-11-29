@@ -3794,7 +3794,8 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     const notifyS = fs.readFileSync(path.join(ROOT, 'gas', 'Notify.gs'), 'utf8');
     const setupS = fs.readFileSync(path.join(ROOT, 'gas', 'Setup.gs'), 'utf8');
     ok('GAS 경보는 아직 3종 그대로(새 경보는 문서만)', ['ALERT_BACKUP_FAIL', 'ALERT_QUOTA_80', 'ALERT_NEEDS_HUMAN_STALE'].every((a) => notifyS.indexOf(a) >= 0) && notifyS.indexOf('STATS_STALE') < 0);
-    ok('Contents 스키마는 40칸 그대로(새 열 없음)', /'photo_clip_status', 'photo_clip_url', 'photo_clip_uploaded_at'\s*\]/.test(setupS) && setupS.indexOf('alerts_') < 0);
+    // 2026-11-29 — 시트 1행에 이미 있던 media_id 한 칸을 스키마에 등재했다(기능이 붙인 열은 없다).
+    ok('Contents 스키마는 photo_clip 3칸 뒤 media_id 한 칸만 더 있다(새 기능 열 없음)', /'photo_clip_uploaded_at',/.test(setupS) && /'media_id'\s*\]/.test(setupS) && setupS.indexOf('alerts_') < 0);
   } catch (err) {
     ok('카드뉴스 2단계 · 발행/경보 규정 시험', false, (err && err.stack) || err);
   }
