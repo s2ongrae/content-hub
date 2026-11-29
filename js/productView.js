@@ -45,7 +45,7 @@ import {
 import {
   SC_FIELDS, SC_CHANNELS, channelLabel, shoppingConnectOf, ctaLine, linkPlace, pinnedPlan, blogGate, qrPlan,
   cardRecord, cardRecordLine, blogBody
-} from './shoppingConnect.js?v=20261129a';
+} from './shoppingConnect.js?v=20261129b';
 import {
   failureReason, fallbackPanel, retryQueuePanel, enqueueRetry, dequeueRetry, markRetry,
   loadRetryQueue, saveRetryQueue, draftOf, saveDraft, loadDraft, draftNotice,
@@ -348,7 +348,7 @@ export function renderProductView(main, ctx) {
       h('p', { class: 'st-hint', text: linkPlace(v.channel) }),
       pin.text ? h('pre', { class: 'st-pre' }, pin.text) : null,
       pin.note ? h('p', { class: 'hint', text: pin.note }) : null,
-      qr.note ? h('p', { class: 'hint', text: (qr.needed ? '▪ QR: ' : '▪ QR(선택): ') + qr.note }) : null
+      qr.note ? h('p', { class: 'hint', text: (qr.needed ? '▪ QR 오버레이: ' : (qr.optional ? '▪ QR(선택): ' : '▪ QR: ')) + qr.note }) : null
     ].filter(Boolean);
     scPreview.replaceChildren(...preview);
   }
