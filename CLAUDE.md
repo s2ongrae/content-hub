@@ -171,3 +171,9 @@
 
 - `affaan-m/ECC` v2.2.3에서 기존 `yt-*` 12종·`daejeon-content`와 겹치지 않는 4개만 골라 `.claude/skills/ecc-*/`에 넣었다 — `ecc-seo`(블로그 노출) · `ecc-article-writing`(장문 초안) · `ecc-brand-voice`(트랙별 목소리 프로필) · `ecc-short-video-distribution`(쇼츠·릴스·클립 배포).
 - 본문은 영어 원문 그대로, 앞머리에 이 레포 기준 한국어 메모. 고른 이유·갱신은 `.claude/skills/ECC.md`. **부딪히면 이 CLAUDE.md §2·§3이 우선한다.**
+
+## marketingskills 스킬 (2026-11-29)
+
+- `coreyhaines31/marketingskills`(53종, MIT, `2bf95ed`)에서 4개만 골라 `.claude/skills/mkt-*/`에 넣었다 — `mkt-product-marketing`(트랙별 포지셔닝·타깃) · `mkt-copywriting`(블로그·숏폼·상품 상세 카피) · `mkt-cro`(화면·상품 페이지 전환) · `mkt-pricing`(묘한살림 가격·묶음).
+- 본문은 영어 원문 그대로, 앞머리에 이 레포 기준 한국어 메모. 고른 이유·갱신은 `.claude/skills/MKT.md`. **부딪히면 이 CLAUDE.md §2·§3이 우선한다.**
+- `product-marketing`이 쓰는 `.agents/product-marketing.md`는 **공개 저장소에 커밋하지 않는다**(gitignore). 트랙별로 따로 만들고, 미공개 포지셔닝·가격·고객 언어는 로컬이나 비공개 저장소에 둔다.

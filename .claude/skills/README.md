@@ -48,3 +48,15 @@ bash tools/yt/install_skills.sh          # content-hub 저장소 안에서 실�
 | `ecc-article-writing` | 블로그 장문 초안 — 근거 먼저, AI 상투어 제거 |
 | `ecc-brand-voice` | 트랙별 VOICE PROFILE(대전 청년 / 삐약 김메리) |
 | `ecc-short-video-distribution` | 쇼츠·릴스·클립 발행 직전 캡션·공개범위·광고표시·승인 |
+
+## marketingskills 스킬 (2026-11-29)
+
+`coreyhaines31/marketingskills`(53종, MIT)에서 이 앱에 필요한 4개만 골랐다(위 `yt-*`·`ecc-*`와 겹치지 않게).
+목록·고른 이유·갱신 방법: [`MKT.md`](MKT.md).
+
+| 스킬 | 쓰는 자리 |
+|---|---|
+| `mkt-product-marketing` | 트랙별 포지셔닝·타깃·고객 언어 한 장(공개 저장소에 커밋 금지) |
+| `mkt-copywriting` | 블로그 제목·도입부, 쇼츠 첫 문장, 인스타 캡션, 상품 상세 |
+| `mkt-cro` | 허브 화면 완료율·상품 페이지 전환 진단(실험은 한 번에 하나) |
+| `mkt-pricing` | 묘한살림 가격·묶음·배송비, 디지털 상품·제안(반영은 승인 뒤) |
