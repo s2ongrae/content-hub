@@ -3341,7 +3341,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('오프라인이면 30초를 기다리지 않고 바로 ERR_OFFLINE', /navigator\.onLine === false/.test(apiSrc) && /ERR_OFFLINE/.test(apiSrc));
     ok('서버가 준 retry_after_ms 를 먼저 존중한다(최대 8초)', /retry_after_ms/.test(apiSrc) && /retryDelayMs\(err, attempt\)/.test(apiSrc) && /Math\.min\(asked, 8000\)/.test(apiSrc));
     ok('기존 재시도 규칙(429/5xx·ERR_BUSY 3회)은 그대로', /RETRY_DELAYS = \[800, 1600, 3200\]/.test(apiSrc));
-    ok('index.html 이 app.js 새 버전을 부른다', /js\/app\.js\?v=20261129b/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
+    ok('index.html 이 app.js 새 버전을 부른다', /js\/app\.js\?v=20261129c/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
   } catch (err) {
     ok('공통 실패·기다림 안내 시험', false, (err && err.stack) || err);
   }
@@ -3546,7 +3546,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('화면: 설명란 해시태그가 운영 트랙 색을 따른다', /trackTagList\(brandTrack, f\)/.test(pvSrc));
     ok('화면: 상품명·사진·특징 3칸은 트랙 패널 밖(사실 카드)에 있다 — 전환해도 지우지 않는다', /const kpEls = slotValues\.map/.test(pvSrc) && pvSrc.indexOf('switchBrand') < pvSrc.indexOf('const kpEls'));
     ok('화면: 트랙을 바꿔도 스튜디오로 넘길 브랜드가 함께 바뀐다', /let brand = brandOfTrack\(brandTrack\)/.test(pvSrc) && /brand = plan\.brand/.test(pvSrc));
-    ok('index.html: 새 화면 캐시 버전(js/app.js · studio.css c)', /js\/app\.js\?v=20261129b/.test(idxSrc) && /css\/studio\.css\?v=20261128a/.test(idxSrc));
+    ok('index.html: 새 화면 캐시 버전(js/app.js · studio.css c)', /js\/app\.js\?v=20261129c/.test(idxSrc) && /css\/studio\.css\?v=20261128a/.test(idxSrc));
 
     /* ⑩ 화면을 실제로 그려 본다(가짜 DOM) — 트랙을 바꿔도 적은 값이 남는지, 실패하면 5단계가 뜨는지 */
     {
@@ -3950,7 +3950,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('api: ig_card_draft_run · ig_card_review 를 부른다', /ig_card_draft_run/.test(apiSrc2) && /ig_card_review/.test(apiSrc2) && /newIdempotencyKey\('igreview'\)/.test(apiSrc2));
     ok('api: 재시도 규칙은 그대로(429/5xx·ERR_BUSY 3회)', /RETRY_DELAYS = \[800, 1600, 3200\]/.test(apiSrc2));
     ok('index.html: studioCanvas 를 새 버전으로 부른다', /studioCanvas\.js\?v=20261128a/.test(fs.readFileSync(path.join(ROOT, 'js', 'createStudio.js'), 'utf8') + qaSrc2));
-    ok('index.html: 새 화면 캐시 버전(app.js · style.css m2-37 · v2-m68)', /js\/app\.js\?v=20261129b/.test(html2) && /css\/style\.css\?v=m2-37/.test(html2) && /v2-m68/.test(html2));
+    ok('index.html: 새 화면 캐시 버전(app.js · style.css m2-37 · v2-m69)', /js\/app\.js\?v=20261129c/.test(html2) && /css\/style\.css\?v=m2-37/.test(html2) && /v2-m69/.test(html2));
     ok('카드뉴스 카드도 innerHTML 을 쓰지 않는다', !/\.innerHTML\s*=|outerHTML|insertAdjacentHTML/.test(qaSrc2));
   } catch (err) {
     ok('인스타 카드뉴스 초안 화면 시험', false, (err && err.stack) || err);
@@ -4186,7 +4186,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     const cssT = fs.readFileSync(path.join(ROOT, 'css', 'style.css'), 'utf8');
     ok('폰 360px: 막대는 100% 폭 · 손가락 끌기는 브라우저 스크롤을 막는다', /\.tl-bar \{[^}]*width: 100%/.test(cssT) && /\.tl-bar \{[^}]*touch-action: none/.test(cssT));
     ok('폰 360px: 9:16 무대는 300px 까지 · 고정 px 폭을 쓰지 않는다', /\.tl-stage \{[^}]*max-width: 300px/.test(cssT) && !/\.tl-(bar|stage|lane)[^{]*\{[^}]*width: (3[7-9]\d|4\d\d)px/.test(cssT));
-    ok('index.html 캐시 버전·빌드 라벨을 올렸다(style m2-37 · v2-m68)', /css\/style\.css\?v=m2-37/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')) && /v2-m68/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
+    ok('index.html 캐시 버전·빌드 라벨을 올렸다(style m2-37 · v2-m69)', /css\/style\.css\?v=m2-37/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')) && /v2-m69/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
 
     /* ⑩ 화면을 실제로 그려 본다(가짜 DOM) — 영상 없이도 컷·자막 트랙이 그려지나 */
     {
@@ -4637,6 +4637,157 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('설계 문서가 저장소에 있다', fs.existsSync(path.join(ROOT, 'docs', 'PHOTOPEA_P1_v1.md')));
   } catch (err) {
     ok('포토피아 열기 링크 시험', false, (err && err.stack) || err);
+  }
+
+  /* ═══════════════════════════════════════════════════════════════
+     [24] 쇼핑커넥트 링크·추적 4필드 (js/shoppingConnect.js) — 2026-11-29
+     근거: 포털 Q-20261129-131148-x25d(키링2 회신) · Q-20261129-131711-pizf(피투 채택)
+     - 공식 추적 링크(naver.me)만 유효 · 파라미터를 붙이지 않는다(클릭은 공식 집계)
+     - 채널마다 링크 자리가 다르다(클립=정보태그 · 쇼츠=고정댓글 · 릴스=프로필 · 블로그=본문)
+     - 링크가 없으면 CTA·고정댓글에 링크를 넣지 않는다(빈 링크 금지)
+     - QR 은 세이프존 안에만 · 블로그는 링크+고지문 발행 전 확인
+     ═══════════════════════════════════════════════════════════════ */
+  console.log('\n[24] 쇼핑커넥트 링크·추적 4필드');
+  try {
+    const SC = await import('file://' + path.join(ROOT, 'js', 'shoppingConnect.js'));
+    const PS = await import('file://' + path.join(ROOT, 'js', 'productShorts.js'));
+    const SZ = await import('file://' + path.join(ROOT, 'js', 'safezone.js'));
+
+    /* ① 링크 검사 — 공식 추적 링크 / 상품 주소 / 오류 */
+    const offi = SC.normalizeShoppingUrl('https://naver.me/G7x2abcd');
+    ok('링크: naver.me 는 공식 추적 링크(official)', offi.ok && offi.official === true && offi.warning === '', offi);
+    ok('링크: 공식 링크에 우리가 파라미터를 붙이지 않는다', offi.url === 'https://naver.me/G7x2abcd', offi.url);
+    const prod = SC.normalizeShoppingUrl('https://smartstore.naver.com/myo/products/9?x=1');
+    ok('링크: 쇼핑몰 상품 주소는 통과하되 "추적 링크 아님" 경고', prod.ok && prod.official === false && /추적 링크/.test(prod.warning), prod);
+    ok('링크: 모르는 쇼핑몰은 오류', SC.normalizeShoppingUrl('https://example.com/a').ok === false);
+    ok('링크: http 는 오류', SC.normalizeShoppingUrl('http://naver.me/x').ok === false);
+    ok('링크: 빈 값은 사람 말 오류', /링크를 넣어/.test(SC.normalizeShoppingUrl('').error));
+
+    /* ② 캠페인 태그 · 채널 */
+    const tag = SC.normalizeCampaignTag('MotsanTem EP1');
+    ok('태그: 공백·대문자를 영문 소문자·밑줄로 맞춘다', tag.tag === 'motsantem_ep1' && tag.changed === true, tag);
+    ok('태그: 한글만 있으면 무엇이 문제인지 말한다', !!SC.normalizeCampaignTag('겨울특가').error);
+    ok('태그: 40자 상한', SC.normalizeCampaignTag('a'.repeat(80)).tag.length === 40);
+    eq('채널: 쇼츠', SC.normalizeScChannel('쇼츠'), 'shorts');
+    eq('채널: 유튜브', SC.normalizeScChannel('YouTube'), 'shorts');
+    eq('채널: 릴스', SC.normalizeScChannel('인스타'), 'reels');
+    eq('채널: 클립', SC.normalizeScChannel('네이버클립'), 'clip');
+    eq('채널: 블로그', SC.normalizeScChannel('blog'), 'blog');
+    eq('채널: 모르는 값은 비운다', SC.normalizeScChannel('틱톡'), '');
+
+    /* ③ 4필드 한 번에 */
+    const bad = SC.shoppingConnectOf({ shopping_url: '', channel: 'shorts' });
+    ok('4필드: 링크가 없으면 ok=false · 링크 삽입 차단', bad.ok === false && bad.link_ready === false, bad);
+    const good = SC.shoppingConnectOf({ shopping_url: 'https://naver.me/abc', campaign_tag: 'Winter EP2', channel: 'shorts' }, { fallback_name: '겨울 방석' });
+    ok('4필드: 값이 맞으면 ok · 상품명은 위 칸 값으로 채운다', good.ok === true && good.value.product_name === '겨울 방석' && good.value.campaign_tag === 'winter_ep2' && good.value.channel === 'shorts', good);
+
+    /* ④ 채널별 CTA · 고정댓글 자리 */
+    const ctas = ['blog', 'clip', 'shorts', 'reels'].map((c) => SC.ctaLine(c));
+    ok('CTA: 채널마다 다른 한 줄이고 빈 값이 없다', ctas.every((t) => t.length > 5) && new Set(ctas).size === 4, ctas);
+    const pinClip = SC.pinnedPlan({ channel: 'clip', url: 'https://naver.me/abc', track: 'commerce' });
+    ok('고정댓글: 클립은 공식 문장 그대로 · 링크를 넣지 않는다', pinClip.mode === 'notice_only' && pinClip.text === PS.SC_NOTICE_CLIP && pinClip.text.indexOf('naver.me') < 0, pinClip);
+    const pinShorts = SC.pinnedPlan({ channel: 'shorts', url: 'https://naver.me/abc' });
+    ok('고정댓글: 쇼츠는 링크 + 고지문', pinShorts.text.indexOf('https://naver.me/abc') >= 0 && pinShorts.text.indexOf(PS.AFFILIATE_NOTICE) >= 0, pinShorts);
+    const pinReels = SC.pinnedPlan({ channel: 'reels', url: 'https://naver.me/abc' });
+    ok('고정댓글: 릴스는 댓글 링크가 안 눌리므로 프로필로 보낸다', pinReels.mode === 'profile_link' && pinReels.text.indexOf('https://naver.me') < 0 && /프로필/.test(pinReels.text), pinReels);
+    ok('고정댓글: 링크가 없으면 문구를 만들지 않는다', SC.pinnedPlan({ channel: 'shorts', url: '' }).mode === 'none');
+
+    /* ⑤ 블로그 발행 전 확인 */
+    const gateEmpty = SC.blogGate({ url: '', text: '' });
+    ok('블로그: 링크·본문이 없으면 막는다', gateEmpty.ok === false && gateEmpty.blockers.length >= 2, gateEmpty);
+    const gateNoNotice = SC.blogGate({ url: 'https://naver.me/abc', text: '본문 https://naver.me/abc' });
+    ok('블로그: 고지문이 없으면 막는다', gateNoNotice.ok === false && /고지문/.test(gateNoNotice.blockers.join(' ')), gateNoNotice);
+    const body = SC.blogBody('겨울 방석 후기', { url: 'https://naver.me/abc' });
+    ok('블로그: 링크 줄·고지문을 자동으로 채운다', body.indexOf('https://naver.me/abc') >= 0 && body.indexOf(PS.AFFILIATE_NOTICE) >= 0, body);
+    ok('블로그: 채운 본문은 발행 전 확인을 통과한다', SC.blogGate({ url: 'https://naver.me/abc', text: body }).ok === true);
+
+    /* ⑥ QR 자리 — 세이프존 안에만 */
+    const qrShorts = SC.qrPlan({ url: 'https://naver.me/abc', channel: 'shorts' });
+    const prof = SZ.PROFILES.all;
+    ok('QR: 쇼츠는 필요하고 자리를 잡는다', qrShorts.needed === true && !!qrShorts.box, qrShorts);
+    ok('QR: 상자가 세이프존 안에 들어간다', qrShorts.box.x0 >= prof.x0 && qrShorts.box.x1 <= prof.x1 && qrShorts.box.y0 >= prof.y0 && qrShorts.box.y1 <= prof.y1, [qrShorts.box, prof]);
+    ok('QR: 블로그는 만들지 않는다', SC.qrPlan({ url: 'https://naver.me/abc', channel: 'blog' }).needed === false);
+    ok('QR: 클립은 선택(정보태그가 링크 역할)', SC.qrPlan({ url: 'https://naver.me/abc', channel: 'clip' }).optional === true);
+
+    /* ⑦ 카드 기록 · 대본 CTA */
+    const rec = SC.cardRecord(good);
+    ok('카드: 4필드가 그대로 남고 ready 표시', rec.shopping_url === 'https://naver.me/abc' && rec.campaign_tag === 'winter_ep2' && rec.channel === 'shorts' && rec.ready === true, rec);
+    ok('카드: 한 줄 요약에 캠페인·채널·공식 여부', /캠페인 winter_ep2/.test(SC.cardRecordLine(rec)) && /유튜브 쇼츠/.test(SC.cardRecordLine(rec)), SC.cardRecordLine(rec));
+    const scScript = PS.productScript({ name: '겨울 방석', price: 19900 }, { track: 'commerce', cta: SC.ctaLine('shorts') });
+    eq('대본: 마지막 비트가 채널 CTA 로 바뀐다', scScript.beats[4].text, '고정댓글의 링크에서 확인하세요');
+    const noCta = PS.productScript({ name: '겨울 방석' }, { track: 'commerce' });
+    eq('대본: CTA 를 넘기지 않으면 예전 문장 그대로', noCta.beats[4].text, '상품 태그 확인');
+
+    /* ⑧ 화면 — 가짜 DOM 으로 그려 4필드를 넣고 대본까지 */
+    {
+      class D {
+        constructor(tag) {
+          this.tag = tag; this.attrs = {}; this.children = []; this.listeners = {}; this.className = ''; this._text = '';
+          this.value = ''; this.disabled = false; this.isConnected = true; this.style = {}; this.dataset = {}; this.files = [];
+          const set = new Set();
+          this.classList = { add: (c) => set.add(c), remove: (c) => set.delete(c), contains: (c) => set.has(c), toggle: (c) => (set.has(c) ? (set.delete(c), false) : (set.add(c), true)) };
+        }
+        set textContent(v) { this._text = String(v); this.children = []; }
+        get textContent() { return this._text + this.children.map((c) => (c && c.textContent) || '').join(''); }
+        setAttribute(k, v) { this.attrs[k] = String(v); if (k === 'value') this.value = String(v); }
+        removeAttribute(k) { delete this.attrs[k]; }
+        getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }
+        addEventListener(t, f) { (this.listeners[t] = this.listeners[t] || []).push(f); }
+        append(...kids) { kids.forEach((k) => { const n = (k !== null && typeof k === 'object') ? k : { textContent: String(k), tag: '#text', children: [] }; this.children.push(n); }); }
+        appendChild(k) { this.append(k); return k; }
+        replaceChildren(...kids) { this.children = []; this.append(...kids); }
+        focus() {}
+        scrollIntoView() {}
+        click() { if (this.disabled) return; (this.listeners.click || []).forEach((f) => f({ target: this, currentTarget: this })); }
+      }
+      const dh = (tag, attrs, ...kids) => {
+        const n = new D(tag);
+        if (attrs) for (const [k, v] of Object.entries(attrs)) {
+          if (v == null || v === false) continue;
+          if (k === 'class') n.className = v; else if (k === 'text') n.textContent = v; else if (k === 'value') n.value = String(v);
+          else if (k.startsWith('on') && typeof v === 'function') n.addEventListener(k.slice(2).toLowerCase(), v);
+          else if (v === true) n.setAttribute(k, ''); else n.setAttribute(k, String(v));
+        }
+        n.append(...kids.flat(5).filter((k) => k != null && k !== false)); return n;
+      };
+      const walk = (n, fn) => { if (!n || !n.tag) return; fn(n); (n.children || []).forEach((c) => walk(c, fn)); };
+      const find = (n, pred) => { let hit = null; walk(n, (x) => { if (!hit && pred(x)) hit = x; }); return hit; };
+      const apiStub = {
+        configured: true,
+        post: () => Promise.reject(Object.assign(new Error('테스트'), { code: 'ERR_PRODUCT_FETCH' })),
+        createContent: () => Promise.reject(new Error('안 부름')),
+        getContentDetail: () => Promise.reject(new Error('안 부름')),
+        updateContent: () => Promise.reject(new Error('안 부름')),
+        hubOrderStatus: () => Promise.reject(new Error('안 부름'))
+      };
+      const PV3 = await import('file://' + path.join(ROOT, 'js', 'productView.js'));
+      const main = dh('div');
+      PV3.renderProductView(main, {
+        h: dh, state: { brand: 'daejeon_youth' }, api: apiStub,
+        pageHead: (title, sub) => dh('div', { class: 'page-head' }, dh('h1', { text: title }), dh('p', { text: sub || '' })),
+        toast: () => {}, friendlyError: (e) => String((e && e.message) || e), banner: () => null
+      });
+      const scUrl = find(main, (n) => n.tag === 'input' && n.attrs['aria-label'] === '쇼핑커넥트 링크');
+      ok('화면: 쇼핑커넥트 링크 칸이 있다(필수)', !!scUrl && /필수/.test(String(main.textContent)));
+      scUrl.value = 'https://naver.me/abc';
+      find(main, (n) => n.tag === 'button' && n.textContent === '유튜브 쇼츠').click();
+      const nameInput3 = find(main, (n) => n.tag === 'input' && n.attrs.placeholder === '상품명');
+      nameInput3.value = '겨울 방석';
+      find(main, (n) => n.tag === 'button' && n.textContent === '🎬 5비트 대본 만들기').click();
+      const bodyText3 = String(main.textContent);
+      ok('화면: 대본 아래에 쇼핑커넥트(쇼츠) 패널이 뜬다', /쇼핑커넥트 · 유튜브 쇼츠/.test(bodyText3));
+      ok('화면: 쇼츠 고정댓글에 링크와 고지문이 그대로 보인다', /상품 정보: https:\/\/naver\.me\/abc/.test(bodyText3) && bodyText3.indexOf(PS.AFFILIATE_NOTICE) >= 0);
+      ok('화면: QR 오버레이 자리를 문장으로 알린다', /QR 오버레이/.test(bodyText3));
+      scUrl.value = '';
+      find(main, (n) => n.tag === 'button' && n.textContent === '🎬 5비트 대본 만들기').click();
+      ok('화면: 링크를 비우면 링크 없는 CTA 를 만들지 않고 경고한다', /링크 없이 CTA/.test(String(main.textContent)));
+    }
+
+    const shSrc = fs.readFileSync(path.join(ROOT, 'js', 'shoppingConnect.js'), 'utf8');
+    ok('설계 문서가 저장소에 있다(쇼핑커넥트)', fs.existsSync(path.join(ROOT, 'docs', 'SHOPPING_CONNECT_4FIELDS_v1.md')));
+    ok('계약: 파라미터를 붙이지 않는다는 문장이 코드 주석에 남아 있다', /파라미터를 붙이지 않는다|파라미터 조합/.test(shSrc));
+  } catch (err) {
+    ok('쇼핑커넥트 4필드 시험', false, (err && err.stack) || err);
   }
 
   console.log('\n' + (failed ? '❌ 실패 ' + failed + '건' : '✅ content-hub 시험 전부 통과'));

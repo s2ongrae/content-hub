@@ -151,7 +151,7 @@ function cleanFacts(raw) {
 /**
  * 지금 화면 상태 → 저장할 초안.
  * @param {object} facts 상품 사실
- * @param {{url?:string, brand_track?:string, clip_track?:string, channels?:string[], uploaded?:string[], card_id?:string, at?:string}} opts
+ * @param {{url?:string, brand_track?:string, clip_track?:string, channels?:string[], uploaded?:string[], card_id?:string, at?:string, shopping?:object}} opts
  */
 export function draftOf(facts, opts) {
   const o = opts || {};
@@ -164,7 +164,14 @@ export function draftOf(facts, opts) {
     clip_track: String(o.clip_track || 'commerce').toLowerCase() === 'challenge' ? 'challenge' : 'commerce',
     channels: (Array.isArray(o.channels) ? o.channels : []).map(String).slice(0, 6),
     uploaded: (Array.isArray(o.uploaded) ? o.uploaded : []).map(String).filter(Boolean).slice(0, 25),
-    card_id: String(o.card_id || '')
+    card_id: String(o.card_id || ''),
+    /* 쇼핑커넥트 4필드(2026-11-29) — 새로고침해도 다시 적지 않게 함께 저장한다. */
+    shopping: {
+      shopping_url: String((o.shopping && o.shopping.shopping_url) || '').slice(0, 500),
+      product_name: String((o.shopping && o.shopping.product_name) || '').slice(0, 120),
+      campaign_tag: String((o.shopping && o.shopping.campaign_tag) || '').slice(0, 40),
+      channel: String((o.shopping && o.shopping.channel) || '').slice(0, 10)
+    }
   };
 }
 
@@ -188,7 +195,13 @@ export function normalizeDraft(raw, nowMs) {
     clip_track: String(raw.clip_track || 'commerce').toLowerCase() === 'challenge' ? 'challenge' : 'commerce',
     channels: (Array.isArray(raw.channels) ? raw.channels : []).map(String).slice(0, 6),
     uploaded: (Array.isArray(raw.uploaded) ? raw.uploaded : []).map(String).filter(Boolean).slice(0, 25),
-    card_id: String(raw.card_id || '')
+    card_id: String(raw.card_id || ''),
+    shopping: {
+      shopping_url: String((raw.shopping && raw.shopping.shopping_url) || '').slice(0, 500),
+      product_name: String((raw.shopping && raw.shopping.product_name) || '').slice(0, 120),
+      campaign_tag: String((raw.shopping && raw.shopping.campaign_tag) || '').slice(0, 40),
+      channel: String((raw.shopping && raw.shopping.channel) || '').slice(0, 10)
+    }
   };
 }
 

@@ -18,6 +18,13 @@
  *     탭을 바꿔도 상품명·사진·핵심 특징 3개는 그대로, 채널 목록·비율·문구만 바뀐다.
  *     (클립 방식 A/B — 챌린지·쇼핑커넥트 — 는 productShorts.js 몫으로 그대로 둔다.)
  *
+ * 2026-11-29 (키링2 회신 Q-20261129-131148-x25d · 피투 채택 Q-20261129-131711-pizf)
+ *   · 쇼핑커넥트 링크·추적 4필드(js/shoppingConnect.js): shopping_url(필수) · product_name · campaign_tag · channel.
+ *     공식 추적 링크(naver.me)만 유효 — 우리가 파라미터를 붙여 캠페인을 나누지 않는다.
+ *   · 채널마다 링크 자리가 다르다(클립=정보태그·쇼츠=고정댓글·릴스=프로필). 숏폼은 세이프존 QR 자리를 함께 잡는다.
+ *     블로그는 링크+대가성 고지문이 본문에 없으면 발행 전 확인에서 막는다.
+ *     값은 카드(studio.product.shopping_connect)에만 남긴다 — Contents 40칸 무변경.
+ *
  * 왜 화면이 카드를 먼저 만드나: 노트북이 사진을 넣을 자리(드라이브 ContentHubOS_Uploads/<content_id>/)와
  *   카드가 먼저 있어야 하기 때문이다. 카드 번호는 브라우저에 남겨 다시 눌러도 같은 카드에 덮어쓴다.
  */
@@ -27,7 +34,7 @@ import {
   productExtractRequest, imageFilesOf, PRODUCT_HOSTS,
   SC_NOTICE_CLIP, CLIP_CHALLENGE_TAG, PRODUCT_TRACKS, normalizeTrack, trackRules, trackWarnings,
   dedupState, dedupKey, urlHash, readSourceLabel, verifyChips, renderGate
-} from './productShorts.js?v=20261128a';
+} from './productShorts.js?v=20261129a';
 import { stepProgressText, isOrderDone } from './orderProgress.js?v=20261128a';
 import { copyButton } from './clipboard.js?v=20261126a';
 import { uploadPhoto, isPhotoFile, PHOTO_MAX_COUNT } from './uploadVideo.js?v=20261129b';
@@ -36,10 +43,14 @@ import {
   channelPlan, trackSwitchPlan, trackTagList, readBrandTrack, writeBrandTrack
 } from './productTracks.js?v=20261126a';
 import {
+  SC_FIELDS, SC_CHANNELS, channelLabel, shoppingConnectOf, ctaLine, linkPlace, pinnedPlan, blogGate, qrPlan,
+  cardRecord, cardRecordLine, blogBody
+} from './shoppingConnect.js?v=20261129a';
+import {
   failureReason, fallbackPanel, retryQueuePanel, enqueueRetry, dequeueRetry, markRetry,
   loadRetryQueue, saveRetryQueue, draftOf, saveDraft, loadDraft, draftNotice,
   keyPointSlots, mergeKeyPoints, basicTemplateGate, KEY_POINT_SLOTS
-} from './productFallback.js?v=20261126a';
+} from './productFallback.js?v=20261129a';
 
 const LS_MAT = 'contenthub.studio.v1.';
 const LS_FACTS = 'contenthub.product.facts.v1';
@@ -117,6 +128,15 @@ export function renderProductView(main, ctx) {
   let readInfo = { source: '', name_match: null, image_count: null };
   let busy = false;
   let draftTimer = null;
+  /* 쇼핑커넥트 4필드(2026-11-29) — 초안에 있으면 그 값부터. 카드에 저장된 값은 loadFromCard 가 덮는다. */
+  const scDraft = (draft && draft.shopping && typeof draft.shopping === 'object') ? draft.shopping : {};
+  let sc = {
+    shopping_url: String(scDraft.shopping_url || ''),
+    product_name: String(scDraft.product_name || ''),
+    campaign_tag: String(scDraft.campaign_tag || ''),
+    channel: String(scDraft.channel || '')
+  };
+  let scRecord = null;          // 카드에 저장된 쇼핑커넥트 기록(studio.product.shopping_connect)
 
   main.appendChild(pageHead('🛍️ 상품 링크 → 숏폼',
     '링크만 넣으면 상품 사실 → 이미지 자동 수집(1~6장) → 5비트 대본 → 렌더까지'));
@@ -262,6 +282,100 @@ export function renderProductView(main, ctx) {
       + '쇼핑몰이 서버 수집을 막으면(429·403) 자동 수집이 그 몰을 대신 읽습니다.' }));
   main.appendChild(form);
 
+  /* ── ①-2 쇼핑커넥트 링크·추적 4필드 (2026-11-29) ──
+     키링2 회신 규격: shopping_url(필수) · product_name · campaign_tag · channel.
+     링크를 비우면 '링크 삽입 차단' — 공식 추적 링크 없이 CTA 만 나가는 일을 막는다. */
+  const scInputs = {};
+  const scBox = h('div', { class: 'st-chips', role: 'status', 'aria-live': 'polite' });
+  const scNote = h('div', { class: 'st-track-note' });
+  const scPreview = h('div', { class: 'st-track-note' });
+  const scChannelBox = h('div', { class: 'st-chips' });
+
+  function scValue() {
+    return {
+      shopping_url: scInputs.shopping_url ? scInputs.shopping_url.value : sc.shopping_url,
+      product_name: scInputs.product_name ? scInputs.product_name.value : sc.product_name,
+      campaign_tag: scInputs.campaign_tag ? scInputs.campaign_tag.value : sc.campaign_tag,
+      channel: sc.channel
+    };
+  }
+
+  function scState() {
+    return shoppingConnectOf(scValue(), { fallback_name: nameEl.value });
+  }
+
+  function paintScChannel() {
+    scChannelBox.replaceChildren();
+    SC_CHANNELS.forEach((ch) => {
+      const id = ch.id;
+      const b = h('button', { class: 'st-chip' + (sc.channel === id ? ' on' : ''), type: 'button', text: ch.label, 'data-sc-channel': id });
+      b.addEventListener('click', () => {
+        sc.channel = sc.channel === id ? '' : id;
+        paintScChannel();
+        paintSc();
+        saveDraftNow();
+      });
+      scChannelBox.appendChild(b);
+    });
+  }
+
+  function paintSc() {
+    const st = scState();
+    const v = st.value;
+    const chips = [
+      { key: 'link', text: !v.shopping_url ? '링크 없음' : (st.official ? '공식 추적 링크' : '상품 주소(추적 링크 아님)'), tone: !v.shopping_url ? 'dim' : (st.official ? 'ok' : 'warn') },
+      { key: 'campaign', text: v.campaign_tag ? '캠페인 ' + v.campaign_tag : '캠페인 태그 없음', tone: v.campaign_tag ? 'ok' : 'dim' },
+      { key: 'channel', text: v.channel ? channelLabel(v.channel) : '올릴 곳 미정', tone: v.channel ? 'ok' : 'dim' }
+    ];
+    scBox.replaceChildren(...chips.map((c) => h('span', {
+      class: 'st-chip' + (c.tone === 'ok' ? ' on' : ''),
+      'data-sc-chip': c.key, 'data-tone': c.tone,
+      style: c.tone === 'warn' ? 'border-color:#c62828;color:#c62828' : ''
+    }, c.text)));
+
+    const lines = [];
+    const recLine = cardRecordLine(scRecord);
+    if (recLine) lines.push(h('p', { class: 'hint', text: recLine }));
+    st.errors.forEach((m) => lines.push(h('p', { class: 'st-hint err', text: '⚠️ ' + m })));
+    st.warnings.forEach((m) => lines.push(h('p', { class: 'st-hint', text: '· ' + m })));
+    if (!st.link_ready) lines.push(h('p', { class: 'st-hint', text: '링크가 없으면 CTA·고정댓글에 링크를 넣지 않습니다(빈 링크로 나가는 것을 막습니다).' }));
+    scNote.replaceChildren(...lines);
+
+    const pin = pinnedPlan({ channel: v.channel, url: v.shopping_url, track: track });
+    const qr = qrPlan({ url: v.shopping_url, channel: v.channel });
+    const preview = [
+      h('p', { class: 'st-hint' }, h('strong', { text: 'CTA: ' }), h('span', { text: ctaLine(v.channel) })),
+      h('p', { class: 'st-hint', text: linkPlace(v.channel) }),
+      pin.text ? h('pre', { class: 'st-pre' }, pin.text) : null,
+      pin.note ? h('p', { class: 'hint', text: pin.note }) : null,
+      qr.note ? h('p', { class: 'hint', text: (qr.needed ? '▪ QR: ' : '▪ QR(선택): ') + qr.note }) : null
+    ].filter(Boolean);
+    scPreview.replaceChildren(...preview);
+  }
+
+  const scFields = SC_FIELDS.map((f) => {
+    const el = h('input', {
+      type: 'text', value: sc[f.key] || '', placeholder: f.placeholder, autocomplete: 'off',
+      'aria-label': f.label, 'data-sc-field': f.key
+    });
+    el.addEventListener('input', () => { sc[f.key] = el.value; paintSc(); saveDraftNow(); });
+    el.addEventListener('change', () => { sc[f.key] = el.value; paintSc(); saveDraftNow(); });
+    scInputs[f.key] = el;
+    return h('label', { class: 'field' },
+      h('span', { class: 'field-label', text: f.label + (f.required ? ' (필수)' : '') }),
+      el, h('span', { class: 'hint', text: f.help }));
+  });
+
+  main.appendChild(h('div', { class: 'panel' },
+    h('h3', null, '①-2 쇼핑커넥트 링크·추적'),
+    h('p', { class: 'hint', text: '쇼핑커넥트 링크는 직접 만들 수 없습니다 — 크리에이터 [상품 찾기] › [링크 발급]으로 받은 추적 링크를 넣으세요. 캠페인 태그는 우리 기록용이고, 클릭·전환은 공식 집계로만 봅니다.' }),
+    h('div', { class: 'form-grid two' }, scFields[0], scFields[1]),
+    h('div', { class: 'form-grid two' }, scFields[2]),
+    h('div', { class: 'st-track-row' }, h('span', { class: 'st-dim', text: '올릴 곳' }), scChannelBox),
+    scBox,
+    scNote,
+    scPreview));
+
   /* 실패 안내(5단계)와 다시 시도 목록이 들어갈 자리 — 링크 칸 바로 아래 */
   const failureHost = h('div');
   main.appendChild(failureHost);
@@ -359,7 +473,8 @@ export function renderProductView(main, ctx) {
       clip_track: track,
       channels: selectedChannels,
       uploaded: uploadedNames,
-      card_id: cardId
+      card_id: cardId,
+      shopping: scValue()
     });
     const r = saveDraft(safeStorage(), d);
     if (!r.ok) draftLine.textContent = '이 브라우저에서는 자동 저장이 막혀 있어요 — 새로고침하면 적은 값이 사라집니다.';
@@ -463,6 +578,7 @@ export function renderProductView(main, ctx) {
       const det = await api.getContentDetail(cardId);
       const cur = (((det || {}).data || {}).payload || {}).studio || {};
       const prev = cur.product || {};
+      const scRec = cardRecord(scState());
       const prod = Object.assign({}, prev, {
         name: f.name, price: f.price, original_price: f.original_price, category: f.category,
         key_points: f.key_points, track: track, brand_track: brandTrack,
@@ -470,7 +586,7 @@ export function renderProductView(main, ctx) {
         url_hash: norm.url ? urlHash(norm.url) : (prev.url_hash || ''),
         image_files: uploadedNames.slice(),
         uploaded_at: new Date().toISOString()
-      });
+      }, scRec.shopping_url ? { shopping_connect: scRec } : {});
       await api.updateContent({
         content_id: cardId, expected_version: ((det || {}).data || {}).version || null,
         patch: {
@@ -682,12 +798,12 @@ export function renderProductView(main, ctx) {
           patch: {
             studio: {
               place: { name: f.name || '' },
-              product: {
+              product: Object.assign({
                 name: f.name, price: f.price, original_price: f.original_price, category: f.category,
                 key_points: f.key_points, url: norm.url, track: track, brand_track: brandTrack, url_hash: urlHash(norm.url),
                 requested_at: new Date().toISOString(),
                 image_files: uploadedNames.slice()
-              }
+              }, (() => { const r = cardRecord(scState()); return r.shopping_url ? { shopping_connect: r } : {}; })())
             }
           }, patch_mode: 'deep'
         });
@@ -777,6 +893,20 @@ export function renderProductView(main, ctx) {
         if (t !== track) { track = t; writeTrack(t); paintClipTrack(); }
       }
       if (product && product.image_files) uploadedNames = imageFiles.slice();
+      /* 쇼핑커넥트 기록 — 카드에 남아 있으면 입력 칸을 그 값으로 되살린다( 다시 적지 않게). */
+      if (product && product.shopping_connect && typeof product.shopping_connect === 'object') {
+        scRecord = product.shopping_connect;
+        const rec = scRecord;
+        const next = {
+          shopping_url: String(rec.shopping_url || ''),
+          product_name: String(rec.product_name || ''),
+          campaign_tag: String(rec.campaign_tag || ''),
+          channel: String(rec.channel || '')
+        };
+        let changed = false;
+        Object.keys(next).forEach((k) => { if (next[k] && next[k] !== sc[k]) { sc[k] = next[k]; if (scInputs[k]) scInputs[k].value = next[k]; changed = true; } });
+        if (changed) { paintScChannel(); paintSc(); }
+      }
       /* 매칭 검증 칩 — 카드에 남은 세 값만 쓴다(없으면 null 그대로 = '미확인') */
       setReadInfo({
         source: product ? product.source : '',
@@ -921,7 +1051,10 @@ export function renderProductView(main, ctx) {
     }
     const gate = basicTemplateGate(f);
     fill(f);
-    script = productScript(f, { seconds: 20, track: track });
+    /* 쇼핑커넥트 링크가 있고 올릴 곳을 골랐을 때만 채널 CTA 를 마지막 비트에 쓴다. */
+    const scSt = scState();
+    const scCta = scSt.link_ready && scSt.value.channel ? ctaLine(scSt.value.channel) : '';
+    script = productScript(f, { seconds: 20, track: track, cta: scCta });
     while (outHost.firstChild) outHost.removeChild(outHost.firstChild);
 
     if (o.basic) {
@@ -954,6 +1087,36 @@ export function renderProductView(main, ctx) {
       pinBox.appendChild(h('p', { class: 'hint', text: '본문 첫 부분 [광고]는 상품 태그를 붙이면 자동 표시됩니다. 안 보이면 [광고]를 직접 넣으세요.' }));
       outHost.appendChild(pinBox);
     }
+
+    /* ── 쇼핑커넥트 — 링크를 어디에 두는가 · CTA · QR 자리 · 블로그 발행 전 확인 ── */
+    const scv = scSt.value;
+    const pin = pinnedPlan({ channel: scv.channel, url: scv.shopping_url, track: track });
+    const qr = qrPlan({ url: scv.shopping_url, channel: scv.channel });
+    const scBoxOut = h('div', { class: 'panel' }, h('h3', null, '🛍️ 쇼핑커넥트 · ' + (channelLabel(scv.channel) || '올릴 곳 미정')));
+    if (!scSt.link_ready) {
+      scBoxOut.appendChild(h('p', { class: 'st-hint err', text: '⚠️ 쇼핑커넥트 링크가 없습니다 — 링크 없이 CTA·고정댓글을 만들지 않았습니다. [①-2 쇼핑커넥트 링크·추적]에 naver.me 링크를 넣어 주세요.' }));
+    } else {
+      scBoxOut.appendChild(h('p', { class: 'st-hint' }, h('strong', { text: '마지막 자막 CTA: ' }), h('span', { text: scCta || '(올릴 곳을 고르면 채널에 맞는 문장으로 바뀝니다)' })));
+      scBoxOut.appendChild(h('p', { class: 'hint', text: linkPlace(scv.channel) }));
+      if (pin.text) {
+        scBoxOut.appendChild(h('pre', { class: 'st-pre' }, pin.text));
+        scBoxOut.appendChild(copyButton(h, pin.text, toast, pin.mode === 'notice_only' ? '공식 고지문 복사' : '고정댓글 복사'));
+      }
+      if (pin.note) scBoxOut.appendChild(h('p', { class: 'hint', text: pin.note }));
+      if (qr.note) scBoxOut.appendChild(h('p', { class: 'hint', text: (qr.needed ? '▪ QR 오버레이: ' : '▪ QR(선택): ') + qr.note }));
+      if (scv.channel === 'blog') {
+        /* 블로그는 고지문이 본문에 있어야 한다 — 링크 줄·고지문을 자동으로 채운 본문을 만든다. */
+        const body = blogBody(desc.text, { url: scv.shopping_url });
+        const gateBlog = blogGate({ url: scv.shopping_url, text: body });
+        scBoxOut.appendChild(h('p', { class: 'hint', text: '블로그 본문 (링크·고지문 자동 첨부)' }));
+        scBoxOut.appendChild(h('pre', { class: 'st-pre' }, body));
+        scBoxOut.appendChild(copyButton(h, body, toast, '블로그 본문 복사'));
+        scBoxOut.appendChild(h('p', { class: gateBlog.ok ? 'st-hint' : 'st-hint err', text: gateBlog.ok
+          ? '✅ 발행 전 확인 통과 — 본문에 링크와 대가성 고지문이 있습니다.'
+          : '⚠️ 발행 전 확인: ' + gateBlog.blockers.join(' / ') }));
+      }
+    }
+    outHost.appendChild(scBoxOut);
 
     const issues = trackWarnings({ track: track, text: desc.text, pinned: rules.pinned_comment });
     if (issues.length) {
@@ -994,6 +1157,8 @@ export function renderProductView(main, ctx) {
   paintChannels();
   paintUploads();
   paintVerify();
+  paintScChannel();
+  paintSc();
   paintRetry();
   if (draft && !status.textContent) status.textContent = draftNotice(draft);
 

@@ -361,7 +361,12 @@ export function productScript(facts, opts) {
   /* 수익화 트랙의 마지막 자막은 인사가 아니라 **행동 한 줄**이다(§5-1). 트랙을 안 주면 예전 문장 그대로. */
   const hasTrack = o.track !== undefined && o.track !== null && String(o.track).trim() !== '';
   const trackId = hasTrack ? normalizeTrack(o.track) : '';
-  const payoffText = trackId === 'commerce'
+  /* 쇼핑커넥트 CTA(2026-11-29) — 채널별 링크 자리에 맞는 마지막 한 줄(js/shoppingConnect.js ctaLine).
+     링크가 없으면 넘기지 않는다(빈 링크 CTA 금지) — 그때는 예전 문장 그대로. */
+  const cta = String(o.cta == null ? '' : o.cta).trim().slice(0, 30);
+  const payoffText = cta
+    ? cta
+    : trackId === 'commerce'
     ? '상품 태그 확인'
     : (f.price
       ? (f.discount_pct ? '이 값이면 한 번쯤 써 볼 만합니다' : '값보다 쓸 일이 많은지가 관건입니다')
