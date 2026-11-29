@@ -189,9 +189,11 @@ function igCardRun_(req, ss) {
   const props = PropertiesService.getScriptProperties();
 
   const model = cleanText_(options.model || IG_CARD_MODEL_DEFAULT_, 60) || IG_CARD_MODEL_DEFAULT_;
-  if (IG_CARD_MODELS_.indexOf(model) === -1) {
-    throw createAppError_('ERR_MODEL_NOT_ALLOWED', '허용되지 않은 Gemini 모델입니다.', {
-      model: model, allowed: IG_CARD_MODELS_
+  // 무료 티어 허용목록(gas/GeminiGuard.gs) — 유료 전용 모델은 카드를 건드리기 전에 끝난다.
+  const modelPolicy = geminiModelPolicy_(model);
+  if (!modelPolicy.ok) {
+    throw createAppError_(modelPolicy.code, modelPolicy.message, {
+      model: model, allowed: GEMINI_FREE_TIER_MODELS_, paid_only: modelPolicy.paid_only
     });
   }
   const scope = cleanText_(options.scope || IG_CARD_SCOPE_, 40) || IG_CARD_SCOPE_;
@@ -320,10 +322,14 @@ function igCardRun_(req, ss) {
       const callRes = igCardGeminiCall_(model, igCardPrompt_(row, scrubbed.text), apiKey);
       if (!callRes.ok) {
         if (callRes.status === 'SKIPPED_429') {
-          props.setProperty('GEMINI_EXHAUSTED_' + dayCompact, '1');
+          // 2026-11-29 — 분당 한도(RATE)면 당일 잠금을 세우지 않는다. 카드는 queued 로 돌아가 다음 실행이 다시 만든다.
+          const daily = callRes.quota !== 'RATE';
+          if (daily) props.setProperty('GEMINI_EXHAUSTED_' + dayCompact, '1');
           igCardRefundBudget_(dayCompact);
-          result.status = 'SKIPPED_429';
-          throw createAppError_('ERR_GEMINI_QUOTA', '무료 한도를 다 써서 초안을 만들지 못했습니다.', {});
+          result.status = daily ? 'SKIPPED_429' : 'RATE_LIMITED';
+          throw createAppError_(daily ? 'ERR_GEMINI_QUOTA' : 'ERR_GEMINI_RATE',
+            daily ? '무료 한도를 다 써서 초안을 만들지 못했습니다.' : '무료 한도가 잠깐 몰려 초안을 만들지 못했습니다. 다음 실행에서 다시 시도합니다.',
+            { quota: callRes.quota || 'DAILY', retry_delay_sec: callRes.retryDelaySec || 0 });
         }
         igCardRefundBudget_(dayCompact);
         throw createAppError_('ERR_GEMINI_CALL', '초안 생성 호출이 실패했습니다.', { http_code: callRes.httpCode || 0 });
@@ -631,6 +637,7 @@ function igCardGeminiCall_(model, prompt, apiKey) {
   for (let attempt = 1; attempt <= 2; attempt += 1) {
     let res = null;
     try {
+      geminiThrottle_(PropertiesService.getScriptProperties());   // 무료 티어 RPM 보호 — 호출 사이 최소 간격
       res = UrlFetchApp.fetch(url, options);
     } catch (netErr) {
       lastHttpCode = 0;
@@ -643,7 +650,8 @@ function igCardGeminiCall_(model, prompt, apiKey) {
     const bodyText = res.getContentText() || '';
 
     if (code === 429 || /RESOURCE_EXHAUSTED|quota/i.test(bodyText)) {
-      return { ok: false, status: 'SKIPPED_429', httpCode: 429 };
+      const kind = geminiClassify429_(bodyText);
+      return { ok: false, status: 'SKIPPED_429', httpCode: 429, quota: kind.kind, retryDelaySec: kind.retryDelaySec, quotaId: kind.quotaId };
     }
     if (code >= 200 && code < 300) {
       const parsed = aiBriefSafeJsonParse_(bodyText, null);
