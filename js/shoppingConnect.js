@@ -283,7 +283,9 @@ export function qrPlan(input) {
       ? 'QR 은 ' + prof.label + ' 세이프존 우측 위(' + (box ? box.x0 + ',' + box.y0 : '-') + ') ' + size + 'px — 플랫폼 버튼·자막과 겹치지 않는 자리입니다.'
       : optional
         ? '클립은 정보태그가 링크 역할이라 QR 은 선택입니다 — 켜면 같은 자리에 앉힙니다.'
-        : '블로그는 본문 링크로 충분합니다 — QR 을 만들지 않습니다.';
+        : id === 'blog'
+          ? '블로그는 본문 링크로 충분합니다 — QR 을 만들지 않습니다.'
+          : '올릴 곳을 고르면 QR 이 필요한지 정해 드립니다(쇼츠·릴스만 필요).';
   return {
     needed: needed, optional: optional, profile: prof.id,
     box: url && (needed || optional) ? box : null, size: size, payload: url, note: note
