@@ -204,6 +204,13 @@ const RENDER_MAX_CUE_TEXT = 200;
 const RENDER_CUES_INLINE = 40;
 const RENDER_MAX_PAYLOAD_CHARS = 3500;   // 큐 4,000자 한도 — 넘으면 payload_source:'drive' 로 바꿔 보낸다(설계 §7.2)
 const RENDER_SUB_STYLES = ['auto', 'shorts', 'long'];
+/* 플랫폼 세이프존 · 어절 카라오케(2026-11-29) — 노트북 lib/safezone.js MODES · lib/karaoke.js MODES,
+   허브 js/safezone.js MODES · js/designModel.js KARAOKE_CHOICES 와 같은 값.
+   이 함수는 payload 를 고정 키로 다시 만든다 — 여기서 안 실으면 화면의 칩이 조용히 사라진다(템포·BGM 이 그랬다). */
+const RENDER_PLATFORMS = ['all', 'reels', 'shorts', 'tiktok', 'off'];
+const RENDER_KARAOKE = ['word', 'sweep', 'off'];
+const RENDER_KARAOKE_SCALE_MIN = 100;
+const RENDER_KARAOKE_SCALE_MAX = 120;
 /* 채널 시그니처 템플릿(2026-11-21) — 허브 js/videoTemplate.js · 노트북 lib/template.js 와 같은 값. */
 const RENDER_TEMPLATES = ['auto', 'none', 'daejeon_youth', 'ppiyak_kimmary'];
 const RENDER_TEMPLATE_TEXT = { title: 40, badge: 14, hook: 16, hook_sub: 6, outro: 24 };
@@ -475,6 +482,24 @@ function hubRenderPayload_(payload) {
     out.bgm = hubRenderBgm_(payload.bgm, bad);
   }
   // ── 완제품 옵션 — 자막 번인·내레이션(2026-11-20) ──
+  /* 플랫폼 세이프존 · 어절 카라오케(2026-11-29) — 기본값(all · word)은 싣지 않는다(노트북 기본값과 같다). */
+  if (payload.platform !== undefined && payload.platform !== null && payload.platform !== '') {
+    const pf = String(payload.platform).trim().toLowerCase();
+    if (RENDER_PLATFORMS.indexOf(pf) === -1) throw bad('platform 은 ' + RENDER_PLATFORMS.join(' · ') + ' 중 하나여야 합니다.');
+    if (pf !== 'all') out.platform = pf;
+  }
+  if (payload.karaoke !== undefined && payload.karaoke !== null && payload.karaoke !== '') {
+    const kr = String(payload.karaoke).trim().toLowerCase();
+    if (RENDER_KARAOKE.indexOf(kr) === -1) throw bad('karaoke 는 ' + RENDER_KARAOKE.join(' · ') + ' 중 하나여야 합니다.');
+    if (kr !== 'word') out.karaoke = kr;
+  }
+  if (payload.karaoke_scale !== undefined && payload.karaoke_scale !== null && payload.karaoke_scale !== '') {
+    const v = Number(payload.karaoke_scale);
+    if (!isFinite(v) || v < RENDER_KARAOKE_SCALE_MIN || v > RENDER_KARAOKE_SCALE_MAX) {
+      throw bad('karaoke_scale 은 ' + RENDER_KARAOKE_SCALE_MIN + '~' + RENDER_KARAOKE_SCALE_MAX + ' 사이 숫자여야 합니다.');
+    }
+    out.karaoke_scale = Math.round(v);
+  }
   const captions = hubRenderCues_(payload.captions, 'captions', false);
   const narration = hubRenderCues_(payload.narration, 'narration', true);
   let source = 'inline';

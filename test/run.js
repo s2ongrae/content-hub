@@ -2052,7 +2052,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     const dm = await import('file://' + path.join(ROOT, 'js', 'designModel.js'));
     const PL = await import('file://' + path.join(ROOT, 'js', 'produceLogic.js'));
     const seed = JSON.parse(fs.readFileSync(path.join(ROOT, 'seeds', 'video_template.json'), 'utf8'));
-    ok('프리셋 5종 = seeds/video_template.json', JSON.stringify(dm.PRESETS.map((p) => ({ id: p.id, label: p.label, caption: p.caption }))) === JSON.stringify(seed.design.presets));
+    ok('프리셋 앞 5종(노트북 lib/design.js 와 공유) = seeds/video_template.json', JSON.stringify(dm.PRESETS.slice(0, 5).map((p) => ({ id: p.id, label: p.label, caption: p.caption }))) === JSON.stringify(seed.design.presets) && dm.PRESET_IDS.indexOf('karaoke') >= 0 && dm.PRESET_IDS.indexOf('karaoke_calm') >= 0);
     ok('기본값 = 현행 자막(Y1419 · base) + 워터마크 ON', dm.isDefaultDesign(dm.defaultDesign()) && dm.defaultDesign().roles.caption.pos.y === 1419 && dm.defaultDesign().watermark.enabled === true && dm.defaultDesign().watermark.text === '@s2ongrae');
     ok('워터마크가 기본이라 값이 없어도 design 을 적용한다', dm.hasDesign(null) === true && dm.hasDesign(dm.defaultDesign()) === true && dm.hasCaptionDesign(dm.defaultDesign()) === false);
     ok('워터마크를 끄고 자막도 안 건드리면 예전과 같다(hasDesign false)', dm.hasDesign({ watermark: { enabled: false } }) === false);
@@ -2139,7 +2139,15 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     const nbPath = path.join(ROOT, '..', 'hub-agent', 'notebook-agent', 'lib', 'design.js');
     if (fs.existsSync(nbPath)) {
       const nb = require(nbPath);
-      ok('노트북과 프리셋이 같다', JSON.stringify(nb.PRESETS.map((p) => ({ id: p.id, label: p.label, caption: p.caption }))) === JSON.stringify(dm.PRESETS.map((p) => ({ id: p.id, label: p.label, caption: p.caption }))));
+      // 2026-11-29 — 허브에만 카라오케 프리셋 2종(karaoke·karaoke_calm)을 더했다. 앞 5종은 노트북과 같은 값이고,
+      //   허브 전용 id 는 노트북이 'custom' 으로 읽지만 색·외곽선·박스 값을 그대로 쓰므로 결과는 같다.
+      ok('노트북과 프리셋이 같다(앞 5종 · 허브 전용 카라오케 2종은 값만)', JSON.stringify(nb.PRESETS.map((p) => ({ id: p.id, label: p.label, caption: p.caption }))) === JSON.stringify(dm.PRESETS.slice(0, 5).map((p) => ({ id: p.id, label: p.label, caption: p.caption }))));
+      ok('허브 전용 카라오케 프리셋도 노트북이 같은 색·외곽선으로 읽는다(결과가 달라지지 않는다)', (() => {
+        const h = dm.normalizeDesign({ roles: { caption: dm.applyPreset(dm.defaultCaption(), 'karaoke') } });
+        const n = nb.normalizeDesign({ roles: { caption: h.roles.caption } });
+        const flat = (c) => JSON.stringify([c.color, c.outline, c.shadow, c.box]);
+        return flat(h.roles.caption) === flat(n.roles.caption);
+      })());
       ok('노트북과 상한·기본값이 같다', nb.MAX_SEGMENTS === dm.MAX_SEGMENTS && nb.MAX_SEG_TITLE === dm.MAX_SEG_TITLE && nb.MAX_SEG_BADGE === dm.MAX_SEG_BADGE && nb.CAPTION_DEFAULT_Y === dm.CAPTION_DEFAULT_Y);
       ok('노트북과 정규화 결과가 같다(표본 3)', [
         { roles: { caption: { preset: 'neon', pos: { x: 20, y: 1300 } } }, segments: [{ start: 0, end: 5.6, title: '돈키호테 쇼핑리스트 2단', badge: '이번엔 일본 약국템만' }] },
@@ -2307,6 +2315,236 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     }
   } catch (err) {
     ok('커스텀 폰트·MV 영상 컷 시험', false, (err && err.stack) || err);
+  }
+
+  /* ═══════════════════════════════════════════════════════════════════
+     [15c] 플랫폼 세이프존 · 어절 카라오케 — 허브 후속 (2026-11-29)
+     - js/safezone.js 가 노트북 lib/safezone.js · seeds/safezone.json 과 같은 표인가
+     - [올릴 곳] · [자막 연출] 칩이 오더(payload)에 platform · karaoke 로 실리는가
+     - 미리보기 좌표(captionLayout)가 그 표를 쓰는가 — 미리보기 = 결과
+     - GAS 가 그 두 키를 버리지 않는가(허용 목록) — payload 를 고정 키로 다시 만드는 구조라서
+     ═══════════════════════════════════════════════════════════════════ */
+  console.log('\n[15c] 플랫폼 세이프존 · 어절 카라오케 (허브 후속)');
+  try {
+    const SZ = await import('file://' + path.join(ROOT, 'js', 'safezone.js') + '?v=sz1');
+    const dm = await import('file://' + path.join(ROOT, 'js', 'designModel.js') + '?v=sz1');
+    const SL = await import('file://' + path.join(ROOT, 'js', 'studioLogic.js') + '?v=sz1');
+    const PL = await import('file://' + path.join(ROOT, 'js', 'produceLogic.js') + '?v=sz1');
+    const seed = JSON.parse(fs.readFileSync(path.join(ROOT, 'seeds', 'safezone.json'), 'utf8'));
+
+    /* ① 표 — 노트북과 같은 값(하나라도 다르면 미리보기가 결과와 어긋난다) */
+    ok('세이프존: 1080×1920 · 자막 밑단 여백 24px', SZ.W === 1080 && SZ.H === 1920 && SZ.CAPTION_PAD_BOTTOM === 24);
+    eq('세이프존: 프로필 4종 = seeds/safezone.json',
+      JSON.stringify(SZ.PROFILE_IDS.map((id) => SZ.PROFILES[id])),
+      JSON.stringify(seed.profiles));
+    eq('세이프존: 오더 값 5종(all·reels·shorts·tiktok·off)', SZ.MODES.join(), seed.modes.join());
+    eq('세이프존: 전부(all)의 밑단·중심·cpl', SZ.caption(SZ.PROFILES.all).marginV + ',' + SZ.caption(SZ.PROFILES.all).bottomY + ',' + SZ.caption(SZ.PROFILES.all).cpl, '696,1224,12');
+    eq('세이프존: 틱톡만 62px·10자·밑단 y1236', SZ.caption(SZ.PROFILES.tiktok).size + ',' + SZ.caption(SZ.PROFILES.tiktok).cpl + ',' + SZ.caption(SZ.PROFILES.tiktok).bottomY, '62,10,1236');
+    ok('세이프존: 모르는 값은 가장 엄격한 교집합(all), off 는 null(되돌리기)', SZ.profile('nope').id === 'all' && SZ.profile('REELS').id === 'reels' && SZ.profile('off') === null && SZ.profile('') === null && SZ.profile(null) === null);
+    eq('세이프존: modeOf 는 빈 값을 all 로 읽는다', SZ.modeOf('') + ',' + SZ.modeOf(' OFF '), 'all,off');
+    ok('세이프존: 넘친 상자만 안으로 민다(크기는 유지)', (() => {
+      const b = SZ.clampBox({ x0: -40, x1: 400, y0: 1200, y1: 1300 }, SZ.PROFILES.all);
+      return b.x0 === 65 && b.w === 440 && b.y1 === 1248 && b.moved === true;
+    })());
+    ok('세이프존: 안에 있으면 그대로(움직임 없음)', (() => { const b = SZ.clampBox({ x0: 100, x1: 500, y0: 400, y1: 600 }, SZ.PROFILES.all); return b.x0 === 100 && b.y1 === 600 && b.moved === false; })());
+    ok('세이프존: 벗어난 요소를 이름·방향·픽셀로 알린다', (() => {
+      const v = SZ.check([{ name: '자막', x0: 100, x1: 900, y0: 300, y1: 1300 }], SZ.PROFILES.all);
+      return v.length === 2 && v[0].name === '자막' && v[0].edge === 'right' && v[0].px === 12 && v[1].edge === 'bottom' && v[1].px === 52;
+    })());
+    ok('세이프존: 상자 폭 안에 드는가(cpl 자 판)', SZ.fits('가'.repeat(12), 68, SZ.PROFILES.all) && !SZ.fits('가'.repeat(13), 68, SZ.PROFILES.all));
+
+    /* ② [올릴 곳] 칩 — 클립은 공식 수치가 없어 all 로 굽는다(화면에 '확인 필요') */
+    eq('[올릴 곳] 칩 5종(전부·릴스·쇼츠·틱톡·클립)', SZ.PLATFORM_CHOICES.map((c) => c.id).join(), 'all,reels,shorts,tiktok,clip');
+    ok('[올릴 곳] 칩은 모두 오더 값이 된다(all·reels·shorts·tiktok — off 는 칩에 없다)', SZ.PLATFORM_CHOICES.every((c) => SZ.MODES.indexOf(c.platform) >= 0 && c.platform !== 'off'));
+    ok('클립 칩은 전부(all)로 굽고 "확인 필요"를 알린다', SZ.choicePlatform('clip') === 'all' && /확인 필요/.test(SZ.PLATFORM_CHOICES.filter((c) => c.id === 'clip')[0].note));
+    eq('모르는 칩은 기본(전부)', SZ.choicePlatform('nope') + ',' + SZ.choicePlatform(''), 'all,all');
+    eq('릴스 칩은 릴스로', SZ.choicePlatform(' REELS '), 'reels');
+
+    /* ③ [자막 연출] 칩 — 노트북 lib/karaoke.js MODES 와 같은 값, 기본 단어 */
+    eq('[자막 연출] 칩 3종(단어·스윕·꺼짐) · 기본 단어', dm.KARAOKE_CHOICES.map((c) => c.id).join() + ',' + dm.KARAOKE_DEFAULT, 'word,sweep,off,word');
+    eq('모르는 값은 기본(단어)로 돌린다', dm.normalizeKaraoke('SWEEP') + ',' + dm.normalizeKaraoke('nope') + ',' + dm.normalizeKaraoke(''), 'sweep,word,word');
+    eq('칩 이름은 화면 말(단어·스윕·꺼짐)', dm.KARAOKE_CHOICES.map((c) => c.label).join(), '단어,스윕,꺼짐');
+    eq('어절 확대율 기본 112%(노트북과 같은 값)', dm.KARAOKE_SCALE_DEFAULT, 112);
+
+    /* ④ 카라오케 프리셋 2종 — 앞의 5종은 노트북과 같은 표(seed) 그대로 */
+    eq('프리셋 앞 5종은 seeds/video_template.json 그대로', JSON.stringify(dm.PRESETS.slice(0, 5).map((p) => ({ id: p.id, label: p.label, caption: p.caption }))), JSON.stringify(JSON.parse(fs.readFileSync(path.join(ROOT, 'seeds', 'video_template.json'), 'utf8')).design.presets));
+    ok('카라오케 프리셋 2종이 있다(허브 전용 · 값은 색·외곽선으로 그대로 실린다)', ['karaoke', 'karaoke_calm'].every((id) => dm.PRESET_IDS.indexOf(id) >= 0));
+    ok('카라오케 프리셋은 가독성 하한을 넘는다(외곽선 2px 이상)', ['karaoke', 'karaoke_calm'].every((id) => dm.readabilityOk(dm.applyPreset(dm.defaultCaption(), id))));
+    ok('프리셋을 적용해도 자막 위치는 지킨다', (() => { const a = dm.applyPreset(dm.normalizeCaption({ pos: { x: 30, y: 1350 } }), 'karaoke'); return a.pos.y === 1350 && a.pos.x === 30 && a.preset === 'karaoke' && a.outline.px === 4; })());
+
+    /* ⑤ 미리보기 좌표 — 플랫폼을 주면 안전 상자 밑단·중심으로 앉는다(미리보기 = 결과) */
+    const layOf = (platform, pos) => dm.captionLayout({ pos: pos || { x: 0, y: dm.CAPTION_DEFAULT_Y } }, { size: 68, lines: ['첫 줄입니다'], platform: platform });
+    eq('미리보기: 전부(all) — 중심 x476 · 밑단 y1224', layOf('all').text.x + ',' + layOf('all').text.y, '476,1224');
+    eq('미리보기: 릴스 — 중심 540 · 밑단 1224', layOf('reels').text.x + ',' + layOf('reels').text.y, '540,1224');
+    eq('미리보기: 쇼츠 — 중심 468 · 밑단 1224', layOf('shorts').text.x + ',' + layOf('shorts').text.y, '468,1224');
+    eq('미리보기: 틱톡 — 중심 450 · 밑단 1236', layOf('tiktok').text.x + ',' + layOf('tiktok').text.y, '450,1236');
+    eq('미리보기: off(되돌리기)는 예전 좌표 그대로', layOf('off').text.x + ',' + layOf('off').text.y, '540,' + dm.CAPTION_DEFAULT_Y);
+    eq('미리보기: 플랫폼을 안 주면 예전 좌표(기존 호출 회귀 0)', dm.captionLayout({ pos: { x: 0, y: 1419 } }, { size: 68, lines: ['한 줄'] }).text.y, 1419);
+    eq('미리보기: 내가 옮긴 자리가 이긴다(안전 상자보다 우선)', layOf('all', { x: 30, y: 1350 }).text.x + ',' + layOf('all', { x: 30, y: 1350 }).text.y, '570,1350');
+    ok('미리보기: 안전 상자를 그릴 값(safe)을 함께 돌려준다', layOf('tiktok').safe && layOf('tiktok').safe.x0 === 120 && layOf('tiktok').safe.cpl === 10 && layOf('off').safe === null);
+    ok('미리보기: 박스는 안전 상자 안의 자막에 맞춰 앉는다', (() => { const l = dm.captionLayout({ box: { on: true, alpha: 70, radius: 18 } }, { size: 68, lines: ['짧은 줄'], platform: 'all' }); return l.box && Math.abs((l.box.x + l.box.w / 2) - 476) <= 1 && l.box.y < l.text.y; })());
+
+    /* ⑥ 사진 렌더 오더(studioLogic.photoRenderOrder) — 기본값이면 키를 만들지 않는다 */
+    const ordBase = { contentId: 'DY-1', brand: 'daejeon_youth', images: ['a.jpg'], captions: [[0, 2, '한 문장']] };
+    const ordDef = SL.photoRenderOrder(ordBase);
+    ok('사진 오더: 칩을 안 건드리면 platform·karaoke 키가 없다(예전 카드와 같은 payload)', !('platform' in ordDef) && !('karaoke' in ordDef));
+    eq('사진 오더: 스윕을 고르면 karaoke:sweep', SL.photoRenderOrder(Object.assign({}, ordBase, { karaoke: 'sweep' })).karaoke, 'sweep');
+    ok('사진 오더: 꺼짐도 그대로 실는다(되돌리기 값)', SL.photoRenderOrder(Object.assign({}, ordBase, { karaoke: 'off' })).karaoke === 'off');
+    eq('사진 오더: 릴스를 고르면 platform:reels', SL.photoRenderOrder(Object.assign({}, ordBase, { platform: 'reels' })).platform, 'reels');
+    ok('사진 오더: 클립 칩은 platform:all → 키를 만들지 않는다', !('platform' in SL.photoRenderOrder(Object.assign({}, ordBase, { platformChoice: 'clip' }))));
+    ok('사진 오더: 모르는 platform 값은 싣지 않는다(노트북이 거절할 값이 큐에 가지 않게)', !('platform' in SL.photoRenderOrder(Object.assign({}, ordBase, { platform: 'vue' }))));
+    ok('사진 오더: 재료에 남은 옛 값도 기본값으로 정리된다', (() => {
+      const m1 = SL.normalizeMaterials({ video: { platform: 'reels' } });
+      const m2 = SL.normalizeMaterials({ video: { platform_choice: 'clip' } });
+      const m3 = SL.normalizeMaterials({ video: { karaoke: 'SWEEP' } });
+      return m1.video.platform_choice === 'reels' && m1.video.platform === 'reels' && m2.video.platform_choice === 'clip' && m2.video.platform === 'all' && m3.video.karaoke === 'sweep';
+    })());
+
+    /* ⑦ ④ 오더(produceLogic.buildRenderPayload) — 같은 키, 기본값은 생략 */
+    const base4 = { contentId: 'C-DG', brand: 'daejeon_youth', inputs: ['a.mp4'], profile: 'captions', captions: [{ start: 0, end: 3, text: '가' }], template: 'daejeon_youth' };
+    const plDef = PL.buildRenderPayload(Object.assign({}, base4));
+    ok('④ 오더: 기본(all·word)이면 platform·karaoke 키가 없다', plDef.ok && !('platform' in plDef.payload) && !('karaoke' in plDef.payload) && plDef.notes.platform === 'all' && plDef.notes.karaoke === 'word');
+    const plSz = PL.buildRenderPayload(Object.assign({}, base4, { platform: 'shorts', karaoke: 'sweep' }));
+    ok('④ 오더: 고른 [올릴 곳]·[자막 연출]이 그대로 실린다', plSz.ok && plSz.payload.platform === 'shorts' && plSz.payload.karaoke === 'sweep', plSz.payload);
+    ok('④ 오더: 자막을 구우면(burn) 값이 살아 있다', plSz.ok && plSz.notes.burn === true);
+    ok('④ 오더: 모르는 [올릴 곳]은 보내기 전에 막는다', (() => { const r = PL.buildRenderPayload(Object.assign({}, base4, { platform: 'vue' })); return r.ok === false && r.errors.some((e) => /올릴 곳/.test(e)); })());
+    ok('④ 오더: 모르는 [자막 연출]도 막는다', (() => { const r = PL.buildRenderPayload(Object.assign({}, base4, { karaoke: 'boom' })); return r.ok === false && r.errors.some((e) => /자막 연출/.test(e)); })());
+    ok('④ 상태: 옛 카드는 기본(all·word)로 읽고, off 는 되돌리기 값으로 보존', (() => { const a = PL.normalizeState(null); const b = PL.normalizeState({ platform: 'off' }); return a.platform === 'all' && a.karaoke === 'word' && b.platform === 'off' && b.platform_choice === 'all'; })());
+    ok('④ 상태: 클립 칩은 화면 위치(clip)와 오더 값(all)을 따로 기억한다', (() => { const s = PL.normalizeState({ platform: 'all', platform_choice: 'clip' }); return s.platform_choice === 'clip' && s.platform === 'all'; })());
+    eq('④ 칩 → 오더 값 변환 함수', PL.platformOfChoice('clip') + ',' + PL.platformOfChoice('tiktok'), 'all,tiktok');
+
+    /* ⑧ 화면 배선 — 칩이 있고, 그 값이 오더·미리보기로 간다 */
+    const csS = fs.readFileSync(path.join(ROOT, 'js', 'createStudio.js'), 'utf8');
+    const pvS = fs.readFileSync(path.join(ROOT, 'js', 'produceView.js'), 'utf8');
+    const dvS = fs.readFileSync(path.join(ROOT, 'js', 'designView.js'), 'utf8');
+    const tvS = fs.readFileSync(path.join(ROOT, 'js', 'timelineView.js'), 'utf8');
+    ok('스튜디오: [자막 연출]·[올릴 곳] 칩이 있고 재료에 남는다', /자막 연출/.test(csS) && /올릴 곳/.test(csS) && /vo\.karaoke = c\.id/.test(csS) && /vo\.platform_choice = c\.id/.test(csS));
+    ok('스튜디오: 그 값을 사진 렌더 오더에 싣는다', /karaoke: vo && vo\.karaoke/.test(csS) && /platform: vo && vo\.platform/.test(csS));
+    ok('④ 화면: [올릴 곳]·[자막 연출] 라디오가 있고 값이 상태로 간다', /올릴 곳 \(플랫폼 세이프존\)/.test(pvS) && /자막 연출 \(어절 카라오케\)/.test(pvS) && /s\.platform_choice = c\.id/.test(pvS) && /s\.karaoke = c\.id/.test(pvS));
+    ok('④ 화면: 그 값을 오더에 싣고 미리보기에 넘긴다', /platform: state\.platform, karaoke: state\.karaoke/.test(pvS) && /platform: platformNow/.test(pvS));
+    ok('미리보기 캔버스가 플랫폼 좌표를 쓴다(글자 디자인·타임라인)', /captionLayout\(cap, \{ size: styleSize, lines, platform: platform \}\)/.test(dvS) && /captionLayout\(cap, \{ size, lines, platform: state\.platform \}\)/.test(tvS));
+    ok('글자 디자인 캔버스가 안전 상자를 그린다', /szProfile\.x0, szProfile\.y0/.test(dvS));
+
+    /* ⑨ GAS — 오더 payload 를 고정 키로 다시 만들므로 허용 목록에 없으면 칩이 조용히 사라진다 */
+    const gasSrc = fs.readFileSync(path.join(ROOT, 'gas', 'Orders.gs'), 'utf8');
+    ok('GAS: platform·karaoke 허용 값이 노트북과 같다', /RENDER_PLATFORMS = \['all', 'reels', 'shorts', 'tiktok', 'off'\]/.test(gasSrc) && /RENDER_KARAOKE = \['word', 'sweep', 'off'\]/.test(gasSrc));
+    ok('GAS: payload 의 platform·karaoke 를 큐로 넘긴다(고정 키 재생성에서 살아남게)', /out\.platform = pf/.test(gasSrc) && /out\.karaoke = kr/.test(gasSrc) && /out\.karaoke_scale = Math\.round\(v\)/.test(gasSrc));
+    ok('설계 문서가 저장소에 있다(세이프존·카라오케 허브 연동)', fs.existsSync(path.join(ROOT, 'docs', 'SHORTS_SUBTITLE_SAFEZONE_v1.md')));
+
+    /* ⑩ 가짜 DOM 으로 실제 그리기 — 칩이 화면에 뜨고, 누르면 재료에 남고, 미리보기 캔버스가 그 좌표로 그리는가 */
+    {
+      const prevWindow = global.window; const prevDoc = global.document; const prevLocal = global.localStorage;
+      const store = {};
+      class FD {
+        constructor(tag) {
+          this.tag = tag; this.attrs = {}; this.children = []; this.listeners = {}; this.className = ''; this._text = '';
+          this.value = ''; this.disabled = false; this.isConnected = true; this.style = {}; this.dataset = {}; this.files = [];
+          this.width = 0; this.height = 0; this.hidden = false;
+          const set = new Set();
+          this.classList = { add: (c) => set.add(c), remove: (c) => set.delete(c), contains: (c) => set.has(c), toggle: (c) => (set.has(c) ? (set.delete(c), false) : (set.add(c), true)) };
+          if (tag === 'canvas') this.getContext = () => new Proxy({}, {
+            get: (t, k) => {
+              if (k === 'measureText') return (s) => ({ width: Array.from(String(s)).length * 60 });
+              if (k === 'fillText') return (s, x, y) => FD.drawn.push({ s: String(s), x: x, y: y });
+              if (k === 'createLinearGradient') return () => ({ addColorStop() {} });
+              return () => {};
+            },
+            set: () => true
+          });
+        }
+        set textContent(v) { this._text = String(v); this.children = []; }
+        get textContent() { return this._text + this.children.map((c) => (c && c.textContent) || '').join(''); }
+        setAttribute(k, v) { this.attrs[k] = String(v); if (k === 'value') this.value = String(v); }
+        removeAttribute(k) { delete this.attrs[k]; }
+        getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }
+        addEventListener(t, f) { (this.listeners[t] = this.listeners[t] || []).push(f); }
+        append(...kids) { kids.forEach((k) => { const n = (k !== null && typeof k === 'object') ? k : { textContent: String(k), tag: '#text', children: [] }; this.children.push(n); }); }
+        appendChild(k) { this.append(k); return k; }
+        prepend(k) { this.children.unshift(k); }
+        replaceChildren(...kids) { this.children = []; this.append(...kids); }
+        getBoundingClientRect() { return { left: 0, top: 0, width: 360, height: 640 }; }
+        focus() {} scrollIntoView() {} remove() {}
+        click() { if (this.disabled) return; (this.listeners.click || []).forEach((f) => f({ target: this, currentTarget: this })); }
+        querySelectorAll(sel) {
+          const all = fdWalk(this);
+          if (sel.charAt(0) === '.') { const c = sel.slice(1); return all.filter((n) => n.className && String(n.className).split(/\s+/).indexOf(c) >= 0); }
+          return all.filter((n) => n.tag === sel);
+        }
+        querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+        closest() { return null; }
+      }
+      FD.drawn = [];
+      const fdWalk = (n, out) => { const acc = out || []; if (!n) return acc; acc.push(n); (n.children || []).forEach((c) => fdWalk(c, acc)); return acc; };
+      const fh = (tag, attrs, ...kids) => {
+        const n = new FD(tag);
+        if (attrs) for (const [k, v] of Object.entries(attrs)) {
+          if (v == null || v === false) continue;
+          if (k === 'class') n.className = v; else if (k === 'text') n.textContent = v; else if (k === 'value') n.value = String(v);
+          else if (k === 'width' || k === 'height') n[k] = Number(v);
+          else if (k.startsWith('on') && typeof v === 'function') n.addEventListener(k.slice(2).toLowerCase(), v);
+          else if (v === true) n.setAttribute(k, ''); else n.setAttribute(k, String(v));
+        }
+        n.append(...kids.flat(5).filter((k) => k != null && k !== false));
+        return n;
+      };
+      global.window = { localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } }, addEventListener: () => {}, removeEventListener: () => {}, matchMedia: () => ({ matches: false, addEventListener: () => {} }) };
+      global.localStorage = global.window.localStorage;
+      global.document = { createElement: () => new FD('div'), addEventListener: () => {}, body: new FD('body') };
+      global.location = { hash: '#/create/video' };
+      if (!global.URL || typeof global.URL.createObjectURL !== 'function') global.URL = { createObjectURL: () => 'blob:x', revokeObjectURL: () => {} };
+      if (!global.Image) global.Image = class { set src(v) { /* 미리보기 배경 없이 돈다 */ } };
+      try {
+        const CS = await import('file://' + path.join(ROOT, 'js', 'createStudio.js') + '?v=szdom');
+        const DV = await import('file://' + path.join(ROOT, 'js', 'designView.js') + '?v=szdom');
+        const PV = await import('file://' + path.join(ROOT, 'js', 'produceView.js') + '?v=szdom');
+
+        /* (a) 스튜디오 영상 화면 — 칩이 뜨고, 누르면 재료(localStorage)에 남는다 */
+        const main = new FD('main');
+        CS.renderCreateStudio(main, { h: fh, state: { brand: 'daejeon_youth' }, toast: () => {}, api: { post: async () => ({ data: {} }), getContentDetail: async () => ({ data: { payload: {} } }) }, change: (f) => f() }, { format: 'video' });
+        await new Promise((r) => setTimeout(r, 5));
+        const chipOf = (label) => fdWalk(main).filter((n) => n.className && /^st-chip/.test(n.className) && String(n.textContent) === label)[0];
+        ok('스튜디오 화면: [자막 연출]·[올릴 곳] 칩이 그려지고 기본값(단어·전부)이 켜져 있다', ['단어', '스윕', '꺼짐', '전부', '릴스', '쇼츠', '틱톡', '클립'].every((l) => !!chipOf(l))
+          && /(^|\s)on(\s|$)/.test(chipOf('단어').className) && /(^|\s)on(\s|$)/.test(chipOf('전부').className));
+        chipOf('스윕').click();
+        chipOf('틱톡').click();
+        const savedMat = JSON.parse(store['contenthub.studio.v1.daejeon_youth'] || '{}');
+        ok('스튜디오 화면: 칩을 누르면 재료에 남는다(karaoke·platform·platform_choice)', savedMat.video && savedMat.video.karaoke === 'sweep' && savedMat.video.platform === 'tiktok' && savedMat.video.platform_choice === 'tiktok', savedMat.video && [savedMat.video.karaoke, savedMat.video.platform]);
+        const studioHint = fdWalk(main).filter((n) => n.className === 'st-hint').map((n) => String(n.textContent)).join('|');
+        ok('스튜디오 화면: 고른 상자의 자리(한 줄 10자 · 밑단 y1236)를 숫자로 알려 준다', /한 줄 10자/.test(studioHint) && /밑단 y1236/.test(studioHint), studioHint.slice(0, 160));
+
+        /* (b) 글자 디자인 미리보기 — 틱톡 안전 상자 좌표(450 · 밑단 1236)로 자막을 그린다 */
+        FD.drawn.length = 0;
+        const dstate = { design: null, brand: 'daejeon_youth' };
+        const dpanel = DV.designPanel({ h: fh, state: dstate, change: (f) => f(dstate), toast: () => {}, contentId: 'C-1', cues: [{ start: 0, end: 2, text: '이 가격 실화냐? 16,000원 맞아?' }], size: 68, duration: 10, hookEnd: 0, brandBadge: true, platform: 'tiktok' });
+        const capDraws = FD.drawn.filter((d) => d.s.indexOf('·') !== 0 && d.s.indexOf('@s2ongrae') < 0);
+        ok('미리보기 캔버스: 틱톡 좌표(x450 · 밑단 y1236)로 자막을 그린다(미리보기 = 결과)', capDraws.length >= 2 && capDraws.every((d) => d.x === 450) && Math.max.apply(null, capDraws.map((d) => d.y)) === 1236, capDraws.map((d) => d.x + '@' + d.y));
+        const posLine = fdWalk(dpanel).filter((n) => n.className === 'dg-pos')[0];
+        ok('미리보기: 실제로 앉는 자리를 글로도 알려 준다(안전 상자·cpl)', posLine && /Y1236 · X450/.test(posLine.textContent) && /한 줄 10자/.test(posLine.textContent), posLine && posLine.textContent);
+        ok('미리보기: 카라오케 프리셋 칩도 화면에 있다', fdWalk(dpanel).some((n) => String(n.textContent) === '카라오케'));
+
+        /* (c) 제작 ④ — [올릴 곳]·[자막 연출] 라디오가 뜨고, 틱톡을 고르면 안내가 바뀐다 */
+        const detail = { content_id: 'C-1', version: 3, payload: { production: { captions: [[0, 2, '첫 문장'], [2, 4, '둘째 문장']] }, studio: {} } };
+        const sec = PV.produceSection({ h: fh, detail, meta: { brand: 'daejeon_youth', content_id: 'C-1' }, toast: () => {}, api: { updateContent: async () => ({ data: { version: 4 } }), getContentDetail: async () => ({ data: detail }), post: async () => ({ data: {} }) }, onNavigate: () => {}, brand: 'daejeon_youth' });
+        const stepBtn = fdWalk(sec).filter((n) => n.className && /pr-step-btn/.test(n.className) && String(n.textContent).indexOf('클린 마스터') >= 0)[0];
+        stepBtn.click();
+        const radios = (prefix) => fdWalk(sec).filter((n) => n.tag === 'input' && String(n.attrs.name || '').indexOf(prefix) === 0);
+        ok('④ 화면: [올릴 곳] 5 · [자막 연출] 3 라디오가 그려진다(기본 전부·단어)', radios('platform-').map((r) => r.value).join() === 'all,reels,shorts,tiktok,clip' && radios('karaoke-').map((r) => r.value).join() === 'word,sweep,off'
+          && radios('platform-').filter((r) => 'checked' in r.attrs)[0].value === 'all' && radios('karaoke-').filter((r) => 'checked' in r.attrs)[0].value === 'word');
+        const tiktok = radios('platform-').filter((r) => r.value === 'tiktok')[0];
+        (tiktok.listeners.change || []).forEach((f) => f({ target: tiktok }));
+        const swing = radios('karaoke-').filter((r) => r.value === 'sweep')[0];
+        (swing.listeners.change || []).forEach((f) => f({ target: swing }));
+        const hintText = fdWalk(sec).map((n) => String(n.textContent)).join('|');
+        ok('④ 화면: 틱톡을 고르면 안내가 그 상자(10자 · 밑단 y1236)로 바뀐다', /밑단 y1236/.test(hintText) && /스윕/.test(hintText));
+      } finally {
+        if (prevWindow === undefined) delete global.window; else global.window = prevWindow;
+        if (prevDoc === undefined) delete global.document; else global.document = prevDoc;
+        if (prevLocal === undefined) delete global.localStorage; else global.localStorage = prevLocal;
+        delete global.location;
+      }
+    }
+  } catch (err) {
+    ok('플랫폼 세이프존·어절 카라오케 시험', false, (err && err.stack) || err);
   }
 
   /* ────────────────────────── [16] 레이 님 스타일 DNA (2026-11-25, #50347) ──────────────────────────
@@ -3085,7 +3323,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('오프라인이면 30초를 기다리지 않고 바로 ERR_OFFLINE', /navigator\.onLine === false/.test(apiSrc) && /ERR_OFFLINE/.test(apiSrc));
     ok('서버가 준 retry_after_ms 를 먼저 존중한다(최대 8초)', /retry_after_ms/.test(apiSrc) && /retryDelayMs\(err, attempt\)/.test(apiSrc) && /Math\.min\(asked, 8000\)/.test(apiSrc));
     ok('기존 재시도 규칙(429/5xx·ERR_BUSY 3회)은 그대로', /RETRY_DELAYS = \[800, 1600, 3200\]/.test(apiSrc));
-    ok('index.html 이 app.js 새 버전을 부른다', /js\/app\.js\?v=20261128b/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
+    ok('index.html 이 app.js 새 버전을 부른다', /js\/app\.js\?v=20261129a/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
   } catch (err) {
     ok('공통 실패·기다림 안내 시험', false, (err && err.stack) || err);
   }
@@ -3290,7 +3528,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('화면: 설명란 해시태그가 운영 트랙 색을 따른다', /trackTagList\(brandTrack, f\)/.test(pvSrc));
     ok('화면: 상품명·사진·특징 3칸은 트랙 패널 밖(사실 카드)에 있다 — 전환해도 지우지 않는다', /const kpEls = slotValues\.map/.test(pvSrc) && pvSrc.indexOf('switchBrand') < pvSrc.indexOf('const kpEls'));
     ok('화면: 트랙을 바꿔도 스튜디오로 넘길 브랜드가 함께 바뀐다', /let brand = brandOfTrack\(brandTrack\)/.test(pvSrc) && /brand = plan\.brand/.test(pvSrc));
-    ok('index.html: 새 화면 캐시 버전(js/app.js · studio.css c)', /js\/app\.js\?v=20261128b/.test(idxSrc) && /css\/studio\.css\?v=20261128a/.test(idxSrc));
+    ok('index.html: 새 화면 캐시 버전(js/app.js · studio.css c)', /js\/app\.js\?v=20261129a/.test(idxSrc) && /css\/studio\.css\?v=20261128a/.test(idxSrc));
 
     /* ⑩ 화면을 실제로 그려 본다(가짜 DOM) — 트랙을 바꿔도 적은 값이 남는지, 실패하면 5단계가 뜨는지 */
     {
@@ -3694,7 +3932,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('api: ig_card_draft_run · ig_card_review 를 부른다', /ig_card_draft_run/.test(apiSrc2) && /ig_card_review/.test(apiSrc2) && /newIdempotencyKey\('igreview'\)/.test(apiSrc2));
     ok('api: 재시도 규칙은 그대로(429/5xx·ERR_BUSY 3회)', /RETRY_DELAYS = \[800, 1600, 3200\]/.test(apiSrc2));
     ok('index.html: studioCanvas 를 새 버전으로 부른다', /studioCanvas\.js\?v=20261128a/.test(fs.readFileSync(path.join(ROOT, 'js', 'createStudio.js'), 'utf8') + qaSrc2));
-    ok('index.html: 새 화면 캐시 버전(app.js · style.css m2-37 · v2-m67)', /js\/app\.js\?v=20261128b/.test(html2) && /css\/style\.css\?v=m2-37/.test(html2) && /v2-m67/.test(html2));
+    ok('index.html: 새 화면 캐시 버전(app.js · style.css m2-37 · v2-m67)', /js\/app\.js\?v=20261129a/.test(html2) && /css\/style\.css\?v=m2-37/.test(html2) && /v2-m67/.test(html2));
     ok('카드뉴스 카드도 innerHTML 을 쓰지 않는다', !/\.innerHTML\s*=|outerHTML|insertAdjacentHTML/.test(qaSrc2));
   } catch (err) {
     ok('인스타 카드뉴스 초안 화면 시험', false, (err && err.stack) || err);

@@ -10,7 +10,14 @@
  *    그때는 오더에 아무 흔적도 남기지 않는다(기존 카드·오더 100% 동일).
  *  · 좌표는 1080×1920 픽셀. 자막 pos 는 '밑단 y' + '가운데에서의 x 오프셋'(x=0 이면 가운데).
  *  · 화면은 textContent/createElement 만 쓴다(이 파일은 계산만, DOM 없음).
+ *
+ * 2026-11-29 — 플랫폼 세이프존 · 어절 카라오케(허브 후속 PR)
+ *  · platform(전부·릴스·쇼츠·틱톡)을 주면 자막 자리를 안전 상자 밑단으로 앉힌다(js/safezone.js 표).
+ *    사용자가 글자 디자인에서 자막 위치를 옮겼으면 **그 값이 이긴다**(예전 기능 유지).
+ *  · karaoke 는 오더 값(단어·스윕·꺼짐)의 뜻만 여기서 정한다 — 굽는 일은 노트북 lib/karaoke.js.
  */
+
+import * as SZ from './safezone.js?v=20261129a';
 
 export const W = 1080;
 export const H = 1920;
@@ -48,9 +55,45 @@ export const PRESETS = [
   {
     id: 'mint', label: '민트 포인트', note: '민트 글씨 + 진한 테두리',
     caption: { color: '#8FF5D2', outline: { color: '#0E2B24', px: 3 }, shadow: { on: true, alpha: 60, x: 1, y: 4, blur: 5 }, box: { on: false, alpha: 70, radius: DEFAULT_BOX_RADIUS } }
+  },
+  /* 어절 카라오케(2026-11-29) — 강조색은 트랙 색(노트북 템플릿 accent)이 정하고, 이 프리셋은 **기본 글자**를 정한다.
+     강조가 지나간 어절이 강조색, 아직 말하지 않은 어절은 회색으로 칠해지므로 기본 글자는 밝고 또렷해야 한다. */
+  {
+    id: 'karaoke', label: '카라오케', note: '어절이 바뀌어도 글자가 튀지 않게 — 흰 글씨 + 두꺼운 외곽선(강조색은 트랙 색)',
+    caption: { color: '#FFFFFF', outline: { color: '#000000', px: 4 }, shadow: { on: true, alpha: 50, x: 0, y: 3, blur: 4 }, box: { on: false, alpha: 70, radius: DEFAULT_BOX_RADIUS } }
+  },
+  {
+    id: 'karaoke_calm', label: '카라오케 담백', note: '옅은 판 위 민트빛 글씨 — 잔잔한 노래·정보 영상',
+    caption: { color: '#E8FFF6', outline: { color: '#0E2B24', px: 3 }, shadow: { on: true, alpha: 40, x: 0, y: 2, blur: 6 }, box: { on: true, alpha: 45, radius: DEFAULT_BOX_RADIUS } }
   }
 ];
 export const PRESET_IDS = PRESETS.map((p) => p.id);
+
+/* ────────────────────────── 어절 카라오케 (2026-11-29) ──────────────────────────
+ * 노트북 lib/karaoke.js MODES 와 같은 값·같은 기본값(word). 칩은 이 목록으로만 그린다.
+ *  · word : 어절마다 한 줄 — 말하는 어절만 강조색 + 112% 팝(캡컷 Karaoke 느낌)
+ *  · sweep: 한 줄을 왼쪽부터 채운다(노래방 \kf)
+ *  · off  : 지금까지의 자막(되돌리기 값)
+ */
+export const KARAOKE_CHOICES = [
+  { id: 'word', label: '단어', note: '말하는 어절만 강조색 + 살짝 크게 — 숏폼에서 가장 눈에 띈다' },
+  { id: 'sweep', label: '스윕', note: '말한 만큼 왼쪽부터 색이 채워진다(노래방)' },
+  { id: 'off', label: '꺼짐', note: '지금까지의 자막 그대로(어절 강조 없음)' }
+];
+export const KARAOKE_IDS = KARAOKE_CHOICES.map((k) => k.id);
+export const KARAOKE_DEFAULT = 'word';
+export const KARAOKE_SCALE_DEFAULT = 112;
+
+/** 어절 강조 값 정리 — 모르는 값은 기본(word). 노트북 render.js 와 같은 규칙. */
+export function normalizeKaraoke(v) {
+  const k = String(v == null ? '' : v).trim().toLowerCase();
+  return KARAOKE_IDS.indexOf(k) >= 0 ? k : KARAOKE_DEFAULT;
+}
+
+export function karaokeLabel(id) {
+  const k = KARAOKE_CHOICES.filter((c) => c.id === normalizeKaraoke(id))[0];
+  return k ? k.label : '단어';
+}
 
 // 워터마크(2026-11-25 사용자 지시 "내 사진이나 영상에 워터마크처럼 @s2ongrae 다 넣게끔") — 기본 ON.
 //   노트북 lib/design.js 와 같은 값. 영상은 오른쪽 위(브랜드 뱃지 왼쪽 위·구간 제목 가운데를 피한다).
@@ -472,8 +515,13 @@ export function designWarnings(raw, ctx) {
 
 /**
  * 미리보기 좌표 — 캔버스(1080×1920) 안에서 자막 한 덩어리의 자리.
- * 반환: { lines, lineHeight, text:{x,y}, box:{x,y,w,h} | null }
+ * 반환: { lines, lineHeight, text:{x,y}, box:{x,y,w,h} | null, safe:{...} | null }
  *  · y 는 밑단(마지막 줄의 바닥). 박스는 가장 긴 줄 폭 기준 한 장.
+ *
+ * 2026-11-29 플랫폼 세이프존 — opts.platform 을 주면(전부·릴스·쇼츠·틱톡) 노트북이 굽는 자리와 같게 앉힌다.
+ *  · 자막 위치를 사용자가 옮겼으면(기본 y=1419 · x=0 이 아님) **그 값이 이긴다**(예전 기능 유지).
+ *  · opts.platform 이 'off' 거나 없으면 예전 좌표(가운데 x=540 · pos.y) — 미리보기·결과가 같이 되돌아간다.
+ *  · safe 는 안전 상자(점선)를 그릴 값이다 — 화면이 그대로 그린다.
  */
 export function captionLayout(raw, opts) {
   const cap = normalizeCaption(raw);
@@ -481,8 +529,11 @@ export function captionLayout(raw, opts) {
   const size = Number(o.size) > 0 ? Number(o.size) : 68;
   const lines = (Array.isArray(o.lines) && o.lines.length ? o.lines : [String(o.text || '이 가격 실화냐? 16,000원 맞아?')]).slice(0, 2);
   const lineHeight = Math.round(size * 1.22);
-  const x = 540 + cap.pos.x;
-  const y = cap.pos.y;
+  const prof = o.platform === undefined || o.platform === null ? null : SZ.profile(o.platform);
+  const safe = prof ? SZ.caption(prof) : null;
+  const moved = cap.pos.x !== 0 || cap.pos.y !== CAPTION_DEFAULT_Y;
+  const x = safe && !moved ? safe.posX : 540 + cap.pos.x;
+  const y = safe && !moved ? safe.bottomY : cap.pos.y;
   const longest = Math.max.apply(null, lines.map((l) => measureLineWidth(l, size)));
   const box = cap.box.on ? {
     x: Math.round(x - (longest + BOX_PAD_X * 2) / 2),
@@ -490,7 +541,7 @@ export function captionLayout(raw, opts) {
     w: longest + BOX_PAD_X * 2,
     h: lineHeight * lines.length + BOX_PAD_Y * 2
   } : null;
-  return { lines, lineHeight, text: { x, y }, box };
+  return { lines, lineHeight, text: { x, y }, box, safe };
 }
 
 /** 워터마크 자리(1080×1920) — 노트북 lib/design.js watermarkPoint 와 같은 값. 미리보기가 그대로 쓴다. */

@@ -21,8 +21,8 @@
 
 import { api } from './api.js';
 import { openSeriesTab } from './seriesView.js?v=20261126c';
-import { buildEDL } from './yt/edl.js?v=20261127b';
-import { uploadVideo, listUploads, deleteUpload, uploadVoice } from './uploadVideo.js?v=20261127b';
+import { buildEDL } from './yt/edl.js?v=20261129a';
+import { uploadVideo, listUploads, deleteUpload, uploadVoice } from './uploadVideo.js?v=20261129a';
 import {
   STEPS, PROFILES, MAX_INPUTS, MAX_CUTS, finishOf, reviewSteps, normalizeState, parseInputs, buildRenderPayload,
   parseReport, reportIsFresh, compareStandard, stepStatus, orderStatusLabel, normalizeCues, SUB_STYLES, MAX_CUES_INLINE,
@@ -30,15 +30,17 @@ import {
   cutsFromEdl, cutSummary, cutsForOrder, checkUploadFile, formatBytes,
   buildStagePayload, ORDER_KEY_OF_STEP, BGM_NAME_RE, BGM_QUICK_TERMS, fmtDuration, cleanBgmQuery, RESULT_NAME_RE,
   MOTION_IDS, MOTION_LABELS, buildRecordingCard, checkVoiceFile, voiceLengthGap, VOICE_LONG_WARN_S,
-  PACE_IDS, PACE_LABELS, PACE_NOTES
-} from './produceLogic.js?v=20261127b';
+  PACE_IDS, PACE_LABELS, PACE_NOTES, PLATFORM_CHIPS, platformOfChoice
+} from './produceLogic.js?v=20261129a';
 import { analyzeSrt, textHash } from './srtRules.js?v=20261127c';
-import { readStudio, mergeFormat } from './studioLogic.js?v=20261128b';
+import { readStudio, mergeFormat } from './studioLogic.js?v=20261129a';
 import { TEMPLATE_IDS, TEMPLATE_LABELS, templateHint, HOOK_POSITIONS, HOOK_HOLDS, DEFAULT_HOOK_POS, DEFAULT_HOOK_HOLD, checkHookForm, HOOK_QUESTION } from './videoTemplate.js?v=20261126c';
-import { designPanel } from './designView.js?v=20261127c';
-import { timelinePanel } from './timelineView.js?v=20261127a';
+import { designPanel } from './designView.js?v=20261129a';
+import { timelinePanel } from './timelineView.js?v=20261129a';
+import { PLATFORM_CHOICES, profile as safeProfile, caption as safeCaption } from './safezone.js?v=20261129a';
+import { KARAOKE_CHOICES } from './designModel.js?v=20261129a';
 import { clipNameOf } from './timeline.js?v=20261127a';
-import { hasCaptionDesign, normalizeDesign } from './designModel.js?v=20261127a';
+import { hasCaptionDesign, normalizeDesign } from './designModel.js?v=20261129a';
 import { copyText } from './clipboard.js?v=20261126a';
 import { errorInfo } from './uiState.js?v=20261126a';
 import { stepProgressText, stepLabel } from './orderProgress.js?v=20261128a';
@@ -885,6 +887,8 @@ export function produceSection(ctx) {
         , pace: state.pace
         // 글자 디자인(2026-11-25) — 값이 있으면 오더는 payload_source:'drive' 만 싣고 노트북이 카드에서 읽는다.
         , design: state.design
+        // 올릴 곳 · 자막 연출(2026-11-29) — 기본(all · word)이면 싣지 않는다(노트북 기본값과 같다).
+        , platform: state.platform, karaoke: state.karaoke
       });
       return { cr, b };
     };
@@ -923,6 +927,32 @@ export function produceSection(ctx) {
       (capRes.errors.length || narRes.errors.length)
         ? h('span', { class: 'pr-check-s', text: '카드 자막·내레이션에 문제가 있어요: ' + (capRes.errors[0] || narRes.errors[0]) })
         : null));
+
+    /* 올릴 곳 · 자막 연출 (2026-11-29) — 플랫폼 세이프존·어절 카라오케.
+       값의 표는 노트북 lib/safezone.js · lib/karaoke.js 와 같다. 고른 값을 오더에 그대로 실어 굽고,
+       아래 글자 디자인 미리보기도 같은 좌표로 그린다(미리보기 = 결과). */
+    const platformChoice = PLATFORM_CHIPS.indexOf(state.platform_choice) >= 0 ? state.platform_choice : 'all';
+    const platformNow = platformOfChoice(platformChoice);
+    const szNow = safeProfile(platformNow) ? safeCaption(safeProfile(platformNow)) : null;
+    const platformNote = (PLATFORM_CHOICES.filter((c) => c.id === platformChoice)[0] || {}).note || '';
+    const karaokeNow = state.karaoke || 'word';
+    box.append(h('div', { class: 'pr-field' },
+      h('span', { class: 'pr-label', text: '올릴 곳 (플랫폼 세이프존)' }),
+      h('div', { class: 'pr-row', role: 'radiogroup', 'aria-label': '올릴 곳' },
+        ...PLATFORM_CHOICES.map((c) => h('label', { class: 'pr-radio' },
+          h('input', { type: 'radio', name: 'platform-' + contentId, value: c.id, checked: platformChoice === c.id ? '' : null,
+            onchange: () => { change((s) => { s.platform_choice = c.id; s.platform = c.platform; }); paintList(); } }),
+          h('span', { text: c.label })))),
+      h('span', { class: 'pr-check-s', text: platformNote
+        + (szNow ? ' — 자막이 안전 상자 안에 앉어요(한 줄 ' + szNow.cpl + '자 · 밑단 y' + szNow.bottomY + ').' : ' — 예전 좌표로 굽어요.') })));
+    box.append(h('div', { class: 'pr-field' },
+      h('span', { class: 'pr-label', text: '자막 연출 (어절 카라오케)' }),
+      h('div', { class: 'pr-row', role: 'radiogroup', 'aria-label': '자막 연출' },
+        ...KARAOKE_CHOICES.map((c) => h('label', { class: 'pr-radio' },
+          h('input', { type: 'radio', name: 'karaoke-' + contentId, value: c.id, checked: karaokeNow === c.id ? '' : null,
+            onchange: () => { change((s) => { s.karaoke = c.id; }); paintList(); } }),
+          h('span', { text: c.label })))),
+      h('span', { class: 'pr-check-s', text: (KARAOKE_CHOICES.filter((c) => c.id === karaokeNow)[0] || {}).note || '' })));
 
     // 채널 템플릿(2026-11-21) — 상단 뱃지·2줄 제목·오프닝 훅·아웃트로. ASS 한 장에 자막과 함께 굽는다.
     const tHint = templateHint(brand, state.template);
@@ -970,7 +1000,9 @@ export function produceSection(ctx) {
       duration: repDur || lastCueEnd || 0,
       // 오프닝 훅 구간에는 구간 제목을 놓지 않는다 — 트랙 A 이고 템플릿이 켜져 있을 때만.
       hookEnd: brand === 'daejeon_youth' && state.template !== 'none' ? (typeof state.hook_hold === 'number' ? state.hook_hold : DEFAULT_HOOK_HOLD) : 0,
-      brandBadge: state.template !== 'none'
+      brandBadge: state.template !== 'none',
+      // 올릴 곳(2026-11-29) — 이 값으로 미리보기 자막 자리가 안전 상자에 앉는다(결과와 같은 좌표).
+      platform: platformNow
     };
     box.append(designPanel(designCtx));
     // 워터마크는 기본값이라 늘 켜져 있다 — 카드에서 읽는다는 안내는 '자막 디자인·구간'을 실제로 건드렸을 때만.

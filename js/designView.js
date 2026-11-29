@@ -17,9 +17,10 @@ import {
   WATERMARK_POSITIONS, watermarkPoint,
   FONT_STACK, BUILTIN_FONT, FONT_LICENSES, checkFontLicense, fontLabel, fontRenderNote,
   isBuiltinFont, canvasFontFamily, customFontAlias
-} from './designModel.js?v=20261127a';
-import { listFonts, uploadFont, fetchFontBytes, isFontFile } from './uploadVideo.js?v=20261127b';
+} from './designModel.js?v=20261129a';
+import { listFonts, uploadFont, fetchFontBytes, isFontFile } from './uploadVideo.js?v=20261129a';
 import { wrapText } from './wrapKo.js?v=20261127c';
+import * as SZ from './safezone.js?v=20261129a';
 
 /* ⑥ 글자 디자인 — 폰트(2026-11-27, P0)
  *  · 기본은 Pretendard(허브에 들어 있는 OFL 폰트). 내 폰트는 _fonts 보관함에 올린 것만 고를 수 있다.
@@ -37,6 +38,9 @@ export function designPanel(ctx) {
   const duration = Number(ctx.duration) > 0 ? Number(ctx.duration) : 0;
   const hookEnd = Number(ctx.hookEnd) > 0 ? Number(ctx.hookEnd) : 0;
   const brandBadge = ctx.brandBadge !== false;
+  // [올릴 곳] 칩이 고른 플랫폼 — 미리보기 자막 자리·안전 상자가 결과와 같아진다(2026-11-29).
+  const platform = ctx.platform === undefined ? 'all' : ctx.platform;
+  const szProfile = SZ.profile(platform);
 
   let role = 'caption';
   let sampleText = cues.length ? String(cues[0].text || '').replace(/\*\*/g, '') : '16,000원 맞아? 반찬부터 깔린다';
@@ -186,19 +190,21 @@ export function designPanel(ctx) {
       for (let y = 0; y < H; y += 120) g.fillRect(0, y, W, 2);
     }
     g.restore();
-    // 안전선(표준 v3) — 옅은 점선
+    // 안전선 — [올릴 곳] 칩이 고른 플랫폼의 안전 상자(노트북 lib/safezone.js 와 같은 표).
+    //   platform 'off' 면 예전 표준 v3 선을 그린다(되돌리기 값).
     g.save();
-    g.strokeStyle = 'rgba(255,255,255,0.28)';
+    g.strokeStyle = szProfile ? 'rgba(143,245,210,0.55)' : 'rgba(255,255,255,0.28)';
     g.setLineDash([12, 12]);
     g.lineWidth = 3;
-    g.strokeRect(SAFE_SIDE, SAFE_TOP, W - SAFE_SIDE * 2, SAFE_BOTTOM - SAFE_TOP);
+    if (szProfile) g.strokeRect(szProfile.x0, szProfile.y0, szProfile.x1 - szProfile.x0, szProfile.y1 - szProfile.y0);
+    else g.strokeRect(SAFE_SIDE, SAFE_TOP, W - SAFE_SIDE * 2, SAFE_BOTTOM - SAFE_TOP);
     g.restore();
   }
 
   function drawCaptionSample(design) {
     const cap = design.roles.caption;
     const lines = wrapText(sampleText, 12, 2, true);
-    const layout = captionLayout(cap, { size: styleSize, lines });
+    const layout = captionLayout(cap, { size: styleSize, lines, platform: platform });
     if (layout.box) {
       g.save();
       g.fillStyle = 'rgba(0,0,0,' + (cap.box.alpha / 100) + ')';
@@ -301,7 +307,16 @@ export function designPanel(ctx) {
     const p = design.roles[role] || design.roles.caption;
     const y = p.pos ? p.pos.y : 0;
     const x = p.pos ? p.pos.x : 0;
-    posLine.textContent = '지금 위치 ' + ROLE_LABELS[role] + ' Y' + y + ' · X' + x;
+    // 자막을 안 옮겼으면 화면에 실제로 앉는 자리(안전 상자)를 보여 준다 — 미리보기와 결과가 같은 값을 말하게.
+    const unmoved = design.roles.caption.pos.x === 0 && design.roles.caption.pos.y === CAPTION_DEFAULT_Y;
+    if (role === 'caption' && szProfile && unmoved) {
+      const lay = captionLayout(design.roles.caption, { size: styleSize, lines: ['가'], platform: platform });
+      posLine.textContent = '지금 위치 자막 Y' + lay.text.y + ' · X' + lay.text.x
+        + ' — 안전 상자 ' + szProfile.label + ' · 한 줄 ' + szProfile.cpl + '자(옮기면 내가 놓은 자리가 이겨요)';
+    } else {
+      posLine.textContent = '지금 위치 ' + ROLE_LABELS[role] + ' Y' + y + ' · X' + x
+        + (szProfile ? ' — 안전 상자 ' + szProfile.label + ' · 한 줄 ' + szProfile.cpl + '자' : ' — 안전 상자 예전 좌표(되돌리기)');
+    }
     sumLine.textContent = designSummary(design);
   }
 
@@ -663,7 +678,7 @@ export function designPanel(ctx) {
     h('div', { class: 'dg-main' },
       h('div', { class: 'dg-preview' },
         g ? canvas : h('div', { class: 'dg-nocanvas', text: '이 브라우저에서는 미리보기 캔버스를 쓸 수 없어요 — 값은 그대로 저장되고 MP4 에 적용돼요.' }),
-        h('div', { class: 'dg-under' }, posLine, h('span', { class: 'pr-check-s', text: '미리보기에서 끌어 옮기면 지금 고른 역할이 움직여요. MP4 와 같은 Pretendard·같은 좌표로 그려요.' })),
+        h('div', { class: 'dg-under' }, posLine, h('span', { class: 'pr-check-s', text: '미리보기에서 끌어 옮기면 지금 고른 역할이 움직여요. MP4 와 같은 Pretendard·같은 좌표로 그려요. 자막을 직접 옮기면 [올릴 곳] 안전 상자보다 내가 놓은 자리가 이겨요.' })),
         h('div', { class: 'pr-row dg-bgrow' },
           h('label', { class: 'btn sm dg-filebtn' }, bgFile, h('span', { text: '배경 사진/영상 고르기' })),
           bgClear),

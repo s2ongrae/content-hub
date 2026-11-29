@@ -13,9 +13,10 @@
  * 영상 바이트를 읽거나 보내는 일은 js/uploadVideo.js 가 한다(여기는 계산만).
  */
 
-import { tcToSec } from './yt/edl.js?v=20261127b';
+import { tcToSec } from './yt/edl.js?v=20261129a';
 import { buildTemplateFields, TEMPLATE_IDS } from './videoTemplate.js?v=20261126c';
-import { hasDesign, normalizeDesign, defaultDesign } from './designModel.js?v=20261127a';
+import { hasDesign, normalizeDesign, defaultDesign, KARAOKE_DEFAULT, KARAOKE_IDS, normalizeKaraoke } from './designModel.js?v=20261129a';
+import { MODES as PLATFORM_MODES, choicePlatform } from './safezone.js?v=20261129a';
 import { isDeployGap } from './uiState.js?v=20261126a';
 
 export const CONTENT_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/;   // 첫 글자는 영문·숫자(포털 큐·노트북과 같은 규칙)
@@ -26,6 +27,17 @@ export const MAX_CUTS = 150;                 // 노트북·GAS 와 같은 값(�
 export const MAX_CUT_SPAN_S = 3600;
 export const FITS = ['crop', 'blur', 'pad'];  // 프레이밍 — 노트북 lib/render.js · GAS RENDER_FITS 와 같은 값
 export const SUB_STYLES = ['auto', 'shorts', 'long'];   // 자막 스타일 — 180초 기준 자동
+/* 플랫폼 세이프존 · 어절 카라오케(2026-11-29) — 노트북 lib/safezone.js · lib/karaoke.js · 허브 GAS 와 같은 값.
+   칩에서 고른 [올릴 곳]은 오더에 platform 으로, [자막 연출]은 karaoke 로 실린다.
+   기본(all · word)은 노트북 기본값과 같아 키를 만들지 않는다 — 칩을 건드리지 않은 카드의 오더는 글자까지 같다. */
+export const PLATFORM_DEFAULT = 'all';
+export const PLATFORM_CHIPS = ['all', 'reels', 'shorts', 'tiktok', 'clip'];   // 칩 id(클립→all 로 굽는다)
+export const KARAOKE_DEFAULT_ID = KARAOKE_DEFAULT;
+
+/** 칩 id → 오더 platform. 모르는 칩·빈 값은 기본(all). */
+export function platformOfChoice(id) {
+  return choicePlatform(id);
+}
 // 첫 프레임 잠금(2026-11-21) — 노트북 lib/framelock.js 와 같은 값. 기본 1프레임(0.04초).
 export const FRAME_LOCK_SECONDS = { min: 0.02, max: 0.5, default: 0.04 };
 export const FRAME_LOCK_IMAGE_RE = /\.(jpe?g|png|webp)$/i;
@@ -130,7 +142,7 @@ export function defaultMake() { return { burn: true, ai_notice: true, bgm: '', b
 export function defaultSrt() { return { confirmed: false, skipped: false, ai: true, hash: '', cues: 0, at: '' }; }
 
 export function defaultState() {
-  return { v: 1, inputs: [], profile: 'captions', crop_x: '', plan: false, cuts: false, cut_list: [], cut_input: '', srt: defaultSrt(), make: defaultMake(), order_tr: null, order_fin: null, fin_report: null, review: {}, render: null, burn: true, narrate: false, sub_style: 'auto', voice: '', voice_mode: 'tts', voice_file: '', voice_offset_ms: 0, voice_fallback_tts: false, voice_meta: null, template: 'auto', title: '', badge: '', hook: '', hook_sub: '', outro: '', hook_pos: '', hook_hold: '', frame_lock: false, frame_lock_image: '', frame_lock_seconds: '', motion: 'auto', motion_quality: 'standard', pace: 'standard', design: null };
+  return { v: 1, inputs: [], profile: 'captions', crop_x: '', plan: false, cuts: false, cut_list: [], cut_input: '', srt: defaultSrt(), make: defaultMake(), order_tr: null, order_fin: null, fin_report: null, review: {}, render: null, burn: true, narrate: false, sub_style: 'auto', voice: '', voice_mode: 'tts', voice_file: '', voice_offset_ms: 0, voice_fallback_tts: false, voice_meta: null, template: 'auto', title: '', badge: '', hook: '', hook_sub: '', outro: '', hook_pos: '', hook_hold: '', frame_lock: false, frame_lock_image: '', frame_lock_seconds: '', motion: 'auto', motion_quality: 'standard', pace: 'standard', design: null, platform: 'all', platform_choice: 'all', karaoke: KARAOKE_DEFAULT };
 }
 
 /** 저장된 값을 믿지 않고 모양을 다시 맞춘다(손상·옛 버전 방어). */
@@ -186,6 +198,13 @@ export function normalizeState(raw) {
   s.motion_quality = MOTION_QUALITIES.indexOf(String(raw.motion_quality || '')) >= 0 ? String(raw.motion_quality) : 'standard';
   // 템포(2026-11-23) — 옛 저장값에는 없으므로 비면 standard(지금까지와 같다).
   s.pace = PACE_IDS.indexOf(String(raw.pace || '')) >= 0 ? String(raw.pace) : 'standard';
+  // 플랫폼 세이프존·어절 카라오케(2026-11-29) — 옛 저장값에는 없으므로 비면 기본(all · word).
+  //   'clip' 칩은 오더 값(all)으로 풀어 저장한다 — 화면이 칩 위치를 되살릴 수 있게 칩 id 로 남긴다.
+  const pl = String(raw.platform == null ? '' : raw.platform).trim().toLowerCase();
+  s.platform = pl === 'clip' ? 'all' : (PLATFORM_MODES.indexOf(pl) >= 0 ? pl : 'all');
+  const plChoice = String(raw.platform_choice == null ? '' : raw.platform_choice).trim().toLowerCase();
+  s.platform_choice = PLATFORM_CHIPS.indexOf(plChoice) >= 0 ? plChoice : (PLATFORM_CHIPS.indexOf(pl) >= 0 ? pl : 'all');
+  s.karaoke = normalizeKaraoke(raw.karaoke);
   // 글자 디자인·워터마크(2026-11-25) — 기본값(워터마크 ON)과 같으면 null 로 둔다.
   //   null 이면 '기본값'이라는 뜻이고, 렌더는 기본값으로 워터마크를 넣는다(카드 payload 를 키우지 않는다).
   (function () {
@@ -369,7 +388,7 @@ export function normalizeCues(raw, label, opts) {
 }
 
 /** 오더 payload 만들기 — 계약 v1(+ cuts·자막·내레이션). 하나라도 어긋나면 { ok:false, errors }. */
-export function buildRenderPayload({ contentId, brand, inputs, profile, cropX, cuts, fit, captions, narration, burnSubtitles, subStyle, narrate, payloadSource, voice, voiceMode, voiceFile, voiceOffsetMs, voiceFallback, template, title, badge, hook, hookSub, outro, hookPos, hookHold, frameLock, frameLockImage, frameLockSeconds, motion, motionQuality, pace, design }) {
+export function buildRenderPayload({ contentId, brand, inputs, profile, cropX, cuts, fit, captions, narration, burnSubtitles, subStyle, narrate, payloadSource, voice, voiceMode, voiceFile, voiceOffsetMs, voiceFallback, template, title, badge, hook, hookSub, outro, hookPos, hookHold, frameLock, frameLockImage, frameLockSeconds, motion, motionQuality, pace, design, platform, karaoke }) {
   const errors = [];
   if (!CONTENT_ID_RE.test(String(contentId || ''))) errors.push('콘텐츠 ID 형식이 맞지 않아요(영문·숫자·_·- 40자 이내)');
   if (brand !== 'daejeon_youth' && brand !== 'ppiyak_kimmary') errors.push('트랙을 알 수 없어요');
@@ -481,6 +500,14 @@ export function buildRenderPayload({ contentId, brand, inputs, profile, cropX, c
   const pc = String(pace || 'standard').trim().toLowerCase();
   if (pc && PACE_IDS.indexOf(pc) < 0) errors.push('템포는 ' + PACE_IDS.join(' · ') + ' 중 하나여야 해요');
   else if (pc !== 'standard') payload.pace = pc;
+  // 플랫폼 세이프존 · 어절 카라오케(2026-11-29) — 기본값(all · word)은 노트북 기본값과 같아 싣지 않는다.
+  //   칩에서 고른 [올릴 곳]은 클립처럼 오더 값이 다른 경우가 있어 platformOfChoice 로 풀어서 검사한다.
+  const pf = String(platform == null ? '' : platform).trim().toLowerCase();
+  if (pf && PLATFORM_MODES.indexOf(pf) < 0) errors.push('[올릴 곳]은 ' + PLATFORM_MODES.join(' · ') + ' 중 하나여야 해요');
+  else if (pf && pf !== PLATFORM_DEFAULT) payload.platform = pf;
+  const kr = String(karaoke == null ? '' : karaoke).trim().toLowerCase();
+  if (kr && KARAOKE_IDS.indexOf(kr) < 0) errors.push('[자막 연출]은 ' + KARAOKE_IDS.join(' · ') + ' 중 하나여야 해요');
+  else if (kr && kr !== KARAOKE_DEFAULT_ID) payload.karaoke = kr;
   if (errors.length) return { ok: false, errors };
   const willBurn = burnSubtitles !== false && (cap.cues.length > 0 || source === 'drive');  if (!willBurn && burnSubtitles === false && (cap.cues.length > 0 || source === 'drive')) payload.burn_subtitles = false;
   else if (willBurn && sub !== 'auto') payload.sub_style = sub;
@@ -490,7 +517,7 @@ export function buildRenderPayload({ contentId, brand, inputs, profile, cropX, c
     delete payload.narration;
     payload.payload_source = 'drive';
   }
-  return { ok: true, payload, notes: { cues: cap.cues.length, narration: nar.cues.length, source: payload.payload_source || 'inline', burn: willBurn, template: payload.template, design: designOn } };
+  return { ok: true, payload, notes: { cues: cap.cues.length, narration: nar.cues.length, source: payload.payload_source || 'inline', burn: willBurn, template: payload.template, design: designOn, platform: payload.platform || PLATFORM_DEFAULT, karaoke: payload.karaoke || KARAOKE_DEFAULT_ID } };
 }
 
 /**

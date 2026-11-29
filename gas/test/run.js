@@ -757,6 +757,34 @@ const nCap = A.env.fetched.length;
 ].forEach(([name, pl]) => eq('거부: ' + name, callHandler(A.ctx, 'handleHubOrder_', null, pl, { brand: 'daejeon_youth' }).code, 'ERR_VALIDATION_FAILED'));
 ok('거부된 자막 오더는 큐를 부르지 않았다', A.env.fetched.length === nCap);
 
+console.log('\n[8b-3b] 플랫폼 세이프존 · 어절 카라오케 — [올릴 곳]·[자막 연출] 칩이 큐까지 간다');
+A.env.setFetchReply(okReply);
+o = callHandler(A.ctx, 'handleHubOrder_', null, Object.assign({}, oneIn, { captions: [[0, 2, '가']], platform: ' SHORTS ', karaoke: 'sweep' }), { brand: 'daejeon_youth' });
+ok('platform·karaoke 가 있는 렌더 오더 접수', o.ok, o);
+const rsz = A.env.fetched[A.env.fetched.length - 1].body.payload;
+ok('platform·karaoke 를 소문자로 큐에 넘긴다', rsz.platform === 'shorts' && rsz.karaoke === 'sweep', rsz);
+o = callHandler(A.ctx, 'handleHubOrder_', null, Object.assign({}, oneIn, { captions: [[0, 2, '가']], karaoke: 'off' }), { brand: 'daejeon_youth' });
+ok('카라오케 꺼짐도 그대로 넘긴다(되돌리기 값)', A.env.fetched[A.env.fetched.length - 1].body.payload.karaoke === 'off');
+o = callHandler(A.ctx, 'handleHubOrder_', null, Object.assign({}, oneIn, { captions: [[0, 2, '가']], platform: 'reels', karaoke: 'word' }), { brand: 'daejeon_youth' });
+const rszDef = A.env.fetched[A.env.fetched.length - 1].body.payload;
+ok('기본값(karaoke:word)은 싣지 않는다', !('karaoke' in rszDef) && rszDef.platform === 'reels');
+o = callHandler(A.ctx, 'handleHubOrder_', null, Object.assign({}, oneIn, { captions: [[0, 2, '가']], platform: 'all' }), { brand: 'daejeon_youth' });
+ok('platform:all 도 싣지 않는다(노트북 기본값과 같다)', !('platform' in A.env.fetched[A.env.fetched.length - 1].body.payload));
+o = callHandler(A.ctx, 'handleHubOrder_', null, Object.assign({}, oneIn, { captions: [[0, 2, '가']], design: 'x', payload_source: 'drive', platform: 'tiktok', karaoke: 'off' }), { brand: 'daejeon_youth' });
+const rszDrive = A.env.fetched[A.env.fetched.length - 1].body.payload;
+ok('카드에서 읽는(drive) 오더에도 [올릴 곳]·[자막 연출]은 남는다(고정 키 재생성에서 살아남는다)', rszDrive.payload_source === 'drive' && rszDrive.platform === 'tiktok' && rszDrive.karaoke === 'off', Object.keys(rszDrive));
+o = callHandler(A.ctx, 'handleHubOrder_', null, Object.assign({}, oneIn, { captions: [[0, 2, '가']], karaoke_scale: 118.4 }), { brand: 'daejeon_youth' });
+eq('karaoke_scale 은 정수로 넘긴다(100~120)', A.env.fetched[A.env.fetched.length - 1].body.payload.karaoke_scale, 118);
+const nSzBad = A.env.fetched.length;
+[
+  ['platform 틀림', Object.assign({}, oneIn, { platform: 'vue' })],
+  ['platform 클립(오더 값 아님)', Object.assign({}, oneIn, { platform: 'clip' })],
+  ['karaoke 틀림', Object.assign({}, oneIn, { karaoke: 'boom' })],
+  ['karaoke_scale 범위 밖', Object.assign({}, oneIn, { karaoke_scale: 130 })],
+  ['karaoke_scale 숫자 아님', Object.assign({}, oneIn, { karaoke_scale: 'big' })]
+].forEach(([name, pl]) => eq('거부: ' + name, callHandler(A.ctx, 'handleHubOrder_', null, pl, { brand: 'daejeon_youth' }).code, 'ERR_VALIDATION_FAILED'));
+ok('거부된 [올릴 곳]·[자막 연출] 오더는 큐를 부르지 않았다', A.env.fetched.length === nSzBad);
+
 console.log('\n[8b-3] 영상 렌더 2·3단계 오더(stage) — 클린 마스터를 이어받는다(원본 이름 없음)');
 A.env.setFetchReply(okReply);
 const stBase = { type: 'content_render', content_id: 'KM-20261120-001', brand: 'ppiyak_kimmary' };
