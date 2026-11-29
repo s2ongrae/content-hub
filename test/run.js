@@ -2413,6 +2413,23 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('④ 상태: 클립 칩은 화면 위치(clip)와 오더 값(all)을 따로 기억한다', (() => { const s = PL.normalizeState({ platform: 'all', platform_choice: 'clip' }); return s.platform_choice === 'clip' && s.platform === 'all'; })());
     eq('④ 칩 → 오더 값 변환 함수', PL.platformOfChoice('clip') + ',' + PL.platformOfChoice('tiktok'), 'all,tiktok');
 
+    /* ⑦b ⑤⑥ 마무리 오더(buildStagePayload 'finish') — ⑥ 에서 자막을 다시 굽는다. 같은 키, 같은 규칙 */
+    const fBase = { contentId: 'KM-1', brand: 'ppiyak_kimmary' };
+    const fState = (o) => PL.normalizeState(Object.assign({ srt: { confirmed: true, hash: 'h', cues: 4 } }, o));
+    const fDef = PL.buildStagePayload('finish', Object.assign({ state: fState({}) }, fBase));
+    ok('⑤⑥ 마무리 오더: 기본(all·word·기본 글자 디자인)이면 platform·karaoke·design 키가 없다(예전 오더와 글자까지 같다)',
+      fDef.ok && !('platform' in fDef.payload) && !('karaoke' in fDef.payload) && !('design' in fDef.payload), fDef.payload);
+    const fSz = PL.buildStagePayload('finish', Object.assign({ state: fState({ platform: 'reels', karaoke: 'sweep' }) }, fBase));
+    ok('⑤⑥ 마무리 오더: 화면에서 고른 [올릴 곳]·[자막 연출]이 그대로 실린다(④ 와 같은 규칙)', fSz.ok && fSz.payload.platform === 'reels' && fSz.payload.karaoke === 'sweep', fSz.payload);
+    ok('⑤⑥ 마무리 오더: 꺼짐(off)도 되돌리기 값으로 실린다', (() => { const p = PL.buildStagePayload('finish', Object.assign({ state: fState({ platform: 'off', karaoke: 'off' }) }, fBase)).payload; return p.platform === 'off' && p.karaoke === 'off'; })());
+    ok('⑤⑥ 마무리 오더: 클립 칩(all)은 키를 만들지 않는다 — 화면 위치만 기억한다', (() => { const s = fState({ platform: 'all', platform_choice: 'clip' }); const p = PL.buildStagePayload('finish', Object.assign({ state: s }, fBase)).payload; return !('platform' in p) && s.platform_choice === 'clip'; })());
+    const fDz = PL.buildStagePayload('finish', Object.assign({ state: fState({ design: { roles: { caption: { pos: { x: 30, y: 1350 } } } } }) }, fBase));
+    ok('⑤⑥ 마무리 오더: 글자 디자인에서 옮긴 자막 자리가 design 으로 실린다(노트북은 세이프존보다 이 값을 이긴다)',
+      fDz.ok && !!fDz.payload.design && fDz.payload.design.roles.caption.pos.x === 30 && fDz.payload.design.roles.caption.pos.y === 1350, fDz.payload && fDz.payload.design);
+    ok('⑤⑥ 마무리 오더: 모르는 [올릴 곳]·[자막 연출]은 상태 정리에서 기본값이 되어 키도 없다(노트북이 거절할 값이 큐에 가지 않게)',
+      (() => { const p = PL.buildStagePayload('finish', Object.assign({ state: fState({ platform: 'vue', karaoke: 'boom' }) }, fBase)).payload; return !('platform' in p) && !('karaoke' in p); })());
+    ok('자막 초안(transcribe) 오더에는 굽는 값이 실리지 않는다', (() => { const p = PL.buildStagePayload('transcribe', Object.assign({ state: fState({ platform: 'reels', karaoke: 'sweep', design: { roles: { caption: { pos: { x: 30, y: 1350 } } } } }) }, fBase)).payload; return JSON.stringify(p) === JSON.stringify({ content_id: 'KM-1', brand: 'ppiyak_kimmary', stage: 'transcribe' }); })());
+
     /* ⑧ 화면 배선 — 칩이 있고, 그 값이 오더·미리보기로 간다 */
     const csS = fs.readFileSync(path.join(ROOT, 'js', 'createStudio.js'), 'utf8');
     const pvS = fs.readFileSync(path.join(ROOT, 'js', 'produceView.js'), 'utf8');
@@ -2424,6 +2441,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('④ 화면: 그 값을 오더에 싣고 미리보기에 넘긴다', /platform: state\.platform, karaoke: state\.karaoke/.test(pvS) && /platform: platformNow/.test(pvS));
     ok('미리보기 캔버스가 플랫폼 좌표를 쓴다(글자 디자인·타임라인)', /captionLayout\(cap, \{ size: styleSize, lines, platform: platform \}\)/.test(dvS) && /captionLayout\(cap, \{ size, lines, platform: state\.platform \}\)/.test(tvS));
     ok('글자 디자인 캔버스가 안전 상자를 그린다', /szProfile\.x0, szProfile\.y0/.test(dvS));
+    ok('⑥ 화면: 마무리 오더가 지금 상태([올릴 곳]·[자막 연출]·글자 디자인)를 그대로 넘긴다', /buildStagePayload\('finish', \{ contentId, brand, state \}\)/.test(pvS));
 
     /* ⑨ GAS — 오더 payload 를 고정 키로 다시 만들므로 허용 목록에 없으면 칩이 조용히 사라진다 */
     const gasSrc = fs.readFileSync(path.join(ROOT, 'gas', 'Orders.gs'), 'utf8');
@@ -3323,7 +3341,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('오프라인이면 30초를 기다리지 않고 바로 ERR_OFFLINE', /navigator\.onLine === false/.test(apiSrc) && /ERR_OFFLINE/.test(apiSrc));
     ok('서버가 준 retry_after_ms 를 먼저 존중한다(최대 8초)', /retry_after_ms/.test(apiSrc) && /retryDelayMs\(err, attempt\)/.test(apiSrc) && /Math\.min\(asked, 8000\)/.test(apiSrc));
     ok('기존 재시도 규칙(429/5xx·ERR_BUSY 3회)은 그대로', /RETRY_DELAYS = \[800, 1600, 3200\]/.test(apiSrc));
-    ok('index.html 이 app.js 새 버전을 부른다', /js\/app\.js\?v=20261129a/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
+    ok('index.html 이 app.js 새 버전을 부른다', /js\/app\.js\?v=20261129b/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
   } catch (err) {
     ok('공통 실패·기다림 안내 시험', false, (err && err.stack) || err);
   }
@@ -3528,7 +3546,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('화면: 설명란 해시태그가 운영 트랙 색을 따른다', /trackTagList\(brandTrack, f\)/.test(pvSrc));
     ok('화면: 상품명·사진·특징 3칸은 트랙 패널 밖(사실 카드)에 있다 — 전환해도 지우지 않는다', /const kpEls = slotValues\.map/.test(pvSrc) && pvSrc.indexOf('switchBrand') < pvSrc.indexOf('const kpEls'));
     ok('화면: 트랙을 바꿔도 스튜디오로 넘길 브랜드가 함께 바뀐다', /let brand = brandOfTrack\(brandTrack\)/.test(pvSrc) && /brand = plan\.brand/.test(pvSrc));
-    ok('index.html: 새 화면 캐시 버전(js/app.js · studio.css c)', /js\/app\.js\?v=20261129a/.test(idxSrc) && /css\/studio\.css\?v=20261128a/.test(idxSrc));
+    ok('index.html: 새 화면 캐시 버전(js/app.js · studio.css c)', /js\/app\.js\?v=20261129b/.test(idxSrc) && /css\/studio\.css\?v=20261128a/.test(idxSrc));
 
     /* ⑩ 화면을 실제로 그려 본다(가짜 DOM) — 트랙을 바꿔도 적은 값이 남는지, 실패하면 5단계가 뜨는지 */
     {
@@ -3932,7 +3950,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('api: ig_card_draft_run · ig_card_review 를 부른다', /ig_card_draft_run/.test(apiSrc2) && /ig_card_review/.test(apiSrc2) && /newIdempotencyKey\('igreview'\)/.test(apiSrc2));
     ok('api: 재시도 규칙은 그대로(429/5xx·ERR_BUSY 3회)', /RETRY_DELAYS = \[800, 1600, 3200\]/.test(apiSrc2));
     ok('index.html: studioCanvas 를 새 버전으로 부른다', /studioCanvas\.js\?v=20261128a/.test(fs.readFileSync(path.join(ROOT, 'js', 'createStudio.js'), 'utf8') + qaSrc2));
-    ok('index.html: 새 화면 캐시 버전(app.js · style.css m2-37 · v2-m67)', /js\/app\.js\?v=20261129a/.test(html2) && /css\/style\.css\?v=m2-37/.test(html2) && /v2-m67/.test(html2));
+    ok('index.html: 새 화면 캐시 버전(app.js · style.css m2-37 · v2-m68)', /js\/app\.js\?v=20261129b/.test(html2) && /css\/style\.css\?v=m2-37/.test(html2) && /v2-m68/.test(html2));
     ok('카드뉴스 카드도 innerHTML 을 쓰지 않는다', !/\.innerHTML\s*=|outerHTML|insertAdjacentHTML/.test(qaSrc2));
   } catch (err) {
     ok('인스타 카드뉴스 초안 화면 시험', false, (err && err.stack) || err);
@@ -4168,7 +4186,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     const cssT = fs.readFileSync(path.join(ROOT, 'css', 'style.css'), 'utf8');
     ok('폰 360px: 막대는 100% 폭 · 손가락 끌기는 브라우저 스크롤을 막는다', /\.tl-bar \{[^}]*width: 100%/.test(cssT) && /\.tl-bar \{[^}]*touch-action: none/.test(cssT));
     ok('폰 360px: 9:16 무대는 300px 까지 · 고정 px 폭을 쓰지 않는다', /\.tl-stage \{[^}]*max-width: 300px/.test(cssT) && !/\.tl-(bar|stage|lane)[^{]*\{[^}]*width: (3[7-9]\d|4\d\d)px/.test(cssT));
-    ok('index.html 캐시 버전·빌드 라벨을 올렸다(style m2-37 · v2-m67)', /css\/style\.css\?v=m2-37/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')) && /v2-m67/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
+    ok('index.html 캐시 버전·빌드 라벨을 올렸다(style m2-37 · v2-m68)', /css\/style\.css\?v=m2-37/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')) && /v2-m68/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
 
     /* ⑩ 화면을 실제로 그려 본다(가짜 DOM) — 영상 없이도 컷·자막 트랙이 그려지나 */
     {
@@ -4425,7 +4443,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     eq('자리가 숫자가 아니면 0', QA3.saveIndexOf({ _saveIndex: 'x' }, 3), 0);
     const qaSaveSrc = fs.readFileSync(path.join(ROOT, 'js', 'quickApprove.js'), 'utf8');
     ok('전체 저장이 복제본을 indexOf 로 찾지 않는다', !/cards\.indexOf\(c\)/.test(qaSaveSrc) && /saveIndexOf\(c, cards\.length\)/.test(qaSaveSrc));
-    ok('app.js 가 quickApprove 새 버전을 부른다(캐시)', /quickApprove\.js\?v=20261129a/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8')));
+    ok('app.js 가 quickApprove 새 버전을 부른다(캐시)', /quickApprove\.js\?v=20261129b/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8')));
 
     const realPost3 = apimod3.api.post;
     const asked3 = [];
@@ -4614,8 +4632,8 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('화면: 스튜디오 피드 카드에도 포토피아 링크가 붙는다', /photopeaCardLink\(card, ctx\)/.test(csSrc2) && /포토피아/.test(csSrc2));
     ok('화면: 잘렸으면 누를 때 알린다(조용히 잘리지 않게)', /plan\.note/.test(qaSrc2) && /plan\.note/.test(csSrc2));
     ok('app.js 가 새 버전을 부른다(캐시): quickApprove · createStudio',
-      /quickApprove\.js\?v=20261129a/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8'))
-      && /createStudio\.js\?v=20261129a/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8')));
+      /quickApprove\.js\?v=20261129b/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8'))
+      && /createStudio\.js\?v=20261129b/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8')));
     ok('설계 문서가 저장소에 있다', fs.existsSync(path.join(ROOT, 'docs', 'PHOTOPEA_P1_v1.md')));
   } catch (err) {
     ok('포토피아 열기 링크 시험', false, (err && err.stack) || err);

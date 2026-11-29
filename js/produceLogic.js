@@ -13,10 +13,10 @@
  * 영상 바이트를 읽거나 보내는 일은 js/uploadVideo.js 가 한다(여기는 계산만).
  */
 
-import { tcToSec } from './yt/edl.js?v=20261129a';
+import { tcToSec } from './yt/edl.js?v=20261129b';
 import { buildTemplateFields, TEMPLATE_IDS } from './videoTemplate.js?v=20261126c';
-import { hasDesign, normalizeDesign, defaultDesign, KARAOKE_DEFAULT, KARAOKE_IDS, normalizeKaraoke } from './designModel.js?v=20261129a';
-import { MODES as PLATFORM_MODES, choicePlatform } from './safezone.js?v=20261129a';
+import { hasDesign, normalizeDesign, defaultDesign, KARAOKE_DEFAULT, KARAOKE_IDS, normalizeKaraoke } from './designModel.js?v=20261129b';
+import { MODES as PLATFORM_MODES, choicePlatform } from './safezone.js?v=20261129b';
 import { isDeployGap } from './uiState.js?v=20261126a';
 
 export const CONTENT_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/;   // 첫 글자는 영문·숫자(포털 큐·노트북과 같은 규칙)
@@ -523,8 +523,11 @@ export function buildRenderPayload({ contentId, brand, inputs, profile, cropX, c
 /**
  * 2·3단계 오더 payload — 계약: content_render + stage. 원본 이름 없이 클린 마스터를 이어받는다.
  *  transcribe : { content_id, brand, stage }
- *  finish     : { content_id, brand, stage, burn, ai_notice, bgm?{name,volume_db?}, cover?{t} }
+ *  finish     : { content_id, brand, stage, burn, ai_notice, bgm?{name,volume_db?}, cover?{t},
+ *                 platform?, karaoke?, design? }
  * state.srt·state.make 를 읽는다. 자막을 굽는다고 했는데 확정된 자막이 없으면 오류.
+ * ⑤⑥ 도 자막을 다시 굽는 단계라 ④ 와 같은 [올릴 곳]·[자막 연출]·글자 디자인을 싣는다(2026-11-29 후속).
+ *   기본값(all · word · 기본 글자 디자인)은 싣지 않는다 — 노트북 기본값과 같아 예전 오더는 글자까지 같다.
  */
 export function buildStagePayload(stage, { contentId, brand, state }) {
   const errors = [];
@@ -552,6 +555,15 @@ export function buildStagePayload(stage, { contentId, brand, state }) {
     }
     if (!(m.cover_t >= 0 && m.cover_t <= 3600)) errors.push('커버 시점은 0~3600초 사이 숫자예요');
     else payload.cover = { t: Math.round(m.cover_t * 100) / 100 };
+    /* 플랫폼 세이프존 · 어절 카라오케 · 글자 디자인(2026-11-29 후속) — ⑥ 에서 확정 자막을 다시 굽는다.
+       이 세 가지가 없으면 노트북이 기본값(all · word)으로 굽고, 글자 디자인에서 옮긴 자막 자리는 사라진다.
+       규칙은 ④(buildRenderPayload)와 같다: 상태를 normalizeState 로 한 번 거친 값이라 모르는 값은 이미 기본값이고,
+       기본값과 같은 값은 싣지 않는다(예전 카드의 마무리 오더는 글자까지 그대로). */
+    if (st.platform !== PLATFORM_DEFAULT) payload.platform = st.platform;
+    if (st.karaoke !== KARAOKE_DEFAULT_ID) payload.karaoke = st.karaoke;
+    // 글자 디자인은 normalizeState 가 '기본값과 같으면 null' 로 두므로, null 이 아니면 사용자가 만진 카드다.
+    //   노트북 마무리 단계는 카드에서 디자인을 읽지 않고 오더 값만 본다 — 그래서 여기 실어야 옮긴 자리가 굽힌다.
+    if (st.design) payload.design = st.design;
   }
   return errors.length ? { ok: false, errors } : { ok: true, payload };
 }

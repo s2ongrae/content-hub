@@ -17,7 +17,7 @@
  *  · karaoke 는 오더 값(단어·스윕·꺼짐)의 뜻만 여기서 정한다 — 굽는 일은 노트북 lib/karaoke.js.
  */
 
-import * as SZ from './safezone.js?v=20261129a';
+import * as SZ from './safezone.js?v=20261129b';
 
 export const W = 1080;
 export const H = 1920;

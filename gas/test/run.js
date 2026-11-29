@@ -810,6 +810,35 @@ const nSt = A.env.fetched.length;
 ].forEach(([name, patch]) => eq('거부: ' + name, callHandler(A.ctx, 'handleHubOrder_', null, Object.assign({}, stBase, patch), { brand: 'ppiyak_kimmary' }).code, 'ERR_VALIDATION_FAILED'));
 ok('거부된 단계 오더는 큐를 부르지 않았다', A.env.fetched.length === nSt);
 
+console.log('\n[8b-3c] ⑤⑥ 마무리(stage:finish)도 [올릴 곳]·[자막 연출]·글자 디자인이 큐까지 간다');
+A.env.setFetchReply(okReply);
+const stFin = Object.assign({}, stBase, { stage: 'finish' });
+const finSent = () => A.env.fetched[A.env.fetched.length - 1].body.payload;
+const finDesign = { v: 1, roles: { caption: { pos: { x: 30, y: 1350 } } } };
+o = callHandler(A.ctx, 'handleHubOrder_', null, Object.assign({}, stFin, { platform: ' REELS ', karaoke: 'sweep', karaoke_scale: 118.4, design: finDesign }), { brand: 'ppiyak_kimmary' });
+ok('마무리 오더도 platform·karaoke·karaoke_scale·design 을 큐로 넘긴다',
+  o.ok && finSent().platform === 'reels' && finSent().karaoke === 'sweep' && finSent().karaoke_scale === 118 && finSent().design.roles.caption.pos.y === 1350, finSent());
+o = callHandler(A.ctx, 'handleHubOrder_', null, Object.assign({}, stFin, { platform: 'all', karaoke: 'word' }), { brand: 'ppiyak_kimmary' });
+ok('마무리 오더: 기본값(all·word)은 싣지 않는다(노트북 기본값과 같다)', o.ok && !('platform' in finSent()) && !('karaoke' in finSent()), finSent());
+o = callHandler(A.ctx, 'handleHubOrder_', null, Object.assign({}, stFin, { platform: 'off', karaoke: 'off' }), { brand: 'ppiyak_kimmary' });
+ok('마무리 오더: 꺼짐(off)도 그대로 넘긴다(되돌리기 값)', finSent().platform === 'off' && finSent().karaoke === 'off', finSent());
+const finDesign2 = { roles: { caption: { color: '#FFE84D' } } };
+o = callHandler(A.ctx, 'handleHubOrder_', null, Object.assign({}, stFin, { platform: 'tiktok', design: finDesign2 }), { brand: 'ppiyak_kimmary' });
+ok('마무리 오더: 글자 디자인은 허브가 다시 만들지 않고 그대로 넘긴다(사본을 만들면 미리보기와 결과가 갈라진다)',
+  JSON.stringify(finSent().design) === JSON.stringify(finDesign2), finSent().design);
+o = callHandler(A.ctx, 'handleHubOrder_', null, Object.assign({}, stBase, { stage: 'transcribe', platform: 'reels', design: finDesign2 }), { brand: 'ppiyak_kimmary' });
+ok('자막 초안(transcribe) 오더에는 굽는 값을 싣지 않는다', !('platform' in finSent()) && !('design' in finSent()) && !('karaoke' in finSent()), finSent());
+const nFinBad = A.env.fetched.length;
+[
+  ['platform 틀림', { platform: 'vue' }],
+  ['karaoke 틀림', { karaoke: 'boom' }],
+  ['karaoke_scale 범위 밖', { karaoke_scale: 130 }],
+  ['design 문자열', { design: 'x' }],
+  ['design 배열', { design: [1, 2] }],
+  ['design 너무 큼', { design: { text: 'a'.repeat(3100) } }]
+].forEach(([name, pl]) => eq('거부(마무리): ' + name, callHandler(A.ctx, 'handleHubOrder_', null, Object.assign({}, stFin, pl), { brand: 'ppiyak_kimmary' }).code, 'ERR_VALIDATION_FAILED'));
+ok('거부된 마무리 오더는 큐를 부르지 않았다', A.env.fetched.length === nFinBad);
+
 console.log('\n[8c] 렌더 오더 입력 검증 — 큐를 부르기 전에 막는다');
 const n0 = A.env.fetched.length;
 const badCases = [

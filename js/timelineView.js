@@ -23,7 +23,7 @@ import {
   clipTotals, cueList, overlayAt, captionLines, formatTime, timeTicks,
   clipNameOf, clipOf, normalizeCut, cutsForLane, cutAwayAt, toOutputTime, toSourceTime
 } from './timeline.js?v=20261127a';
-import { normalizeDesign, captionLayout, watermarkPoint, canvasFontFamily, W, H } from './designModel.js?v=20261129a';
+import { normalizeDesign, captionLayout, watermarkPoint, canvasFontFamily, W, H } from './designModel.js?v=20261129b';
 import { parseSrt } from './srtRules.js?v=20261127c';
 
 const round2 = (n) => Math.round(Number(n) * 100) / 100;
