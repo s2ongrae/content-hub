@@ -786,15 +786,20 @@ function runIntegrityStep_(actor, t0) {
   st.runs = (st.runs || 0) + 1;
   const over = function () { return nowMs_() - t0 > INTEGRITY_BUDGET_MS_; };
 
+  // 2026-11-29 — Integrity_Logs 를 한 번만 읽어 '열린 줄' 색인을 만든다(같은 문제를 새 줄로 쌓지 않는다).
+  const logIndex = integrityLogIndex_(ss);
+  // 처음부터 도는 실행이면, 같은 문제가 여러 줄로 쌓인 옛 기록을 최신 한 줄로 접는다.
+  const mergedDuplicates = (st.runs === 1) ? integrityCollapseDuplicates_(logIndex, st.actor) : 0;
+
   // 이번 실행에서 찾은 문제 — 멈추거나 끝낼 때 한 번에 시트에 적는다
   let issues = [];
   const flush = function () {
     if (!issues.length) return;
     issues.forEach(function (i) { st.total++; if (i.severity === 'CRITICAL') st.critical++; else st.warn++; });
+    integrityRememberSeen_(st, issues);   // 적지 못한 문제도 '다시 걸렸다'로 남긴다(자동 정리 오판 방지)
     const room = Math.max(0, INTEGRITY_MAX_ISSUES_ - (st.written || 0));
     const toWrite = issues.slice(0, room);
-    if (toWrite.length) writeIntegrityIssues_(toWrite, st.actor, true);
-    st.written = (st.written || 0) + toWrite.length;
+    if (toWrite.length) st.written = (st.written || 0) + integrityUpsertIssues_(logIndex, toWrite, st.actor);
     issues = [];
   };
   const pause = function () {
@@ -914,14 +919,137 @@ function runIntegrityStep_(actor, t0) {
   } catch (err) { /* 권한 조회 실패는 skip */ }
 
   flush();
+  // 전수 점검을 끝냈는데 다시 걸리지 않은 문제는 닫는다(찾다 만 실행에서는 닫지 않는다).
+  const resolvedStale = st.seenOverflow ? 0 : integrityResolveStale_(logIndex, st.seen || {}, st.actor);
   if (st.total === 0) writeIntegrityIssues_([], st.actor);   // 문제 없음 한 줄(INFO)
-  const result = { ok: true, partial: false, runs: st.runs, total_issues: st.total, critical: st.critical, warn: st.warn };
+  const result = { ok: true, partial: false, runs: st.runs, total_issues: st.total, critical: st.critical, warn: st.warn,
+                   resolved_stale: resolvedStale, merged_duplicates: mergedDuplicates };
   clearIntegrityState_();
   return result;
 }
 
 function issue_(severity, type, brand, targetRef, detail) {
   return { severity: severity, type: type, brand: brand, target: targetRef, detail: detail };
+}
+
+/* ------------------------------------------------------------------ *
+ * 무결성 기록 정리 (2026-11-29) — 같은 문제를 매일 새 줄로 쌓지 않는다
+ * ------------------------------------------------------------------ *
+ * [왜] 무결성 점검은 찾은 문제를 Integrity_Logs 에 append 만 했고, resolved 를 TRUE 로
+ *  바꾸는 코드가 어디에도 없었다. 그래서 11/21~11/25 에 실제로 사라진 문제(발행분 payload
+ *  없음 15줄)와 고쳐진 스키마 경고가 그대로 남아, 관리 탭 '시트 점검에서 걸린 것'이 20 으로
+ *  보였지만 그날 다시 걸린 문제는 1건뿐이었다. 숫자가 커지기만 해서 진짜 문제를 가렸다.
+ * [지금] (1) 문제 키(issue_type + target_ref)마다 열린 줄을 하나만 둔다 — 다시 걸리면 그 줄의
+ *  severity·detail·detected_at 만 새로 쓴다. (2) 같은 키가 여러 줄로 쌓였으면 최신 한 줄만
+ *  남기고 나머지를 닫는다. (3) 전수 점검이 끝난 뒤 다시 걸리지 않은 문제는 resolved=TRUE 로
+ *  닫는다. 고아 파일(ORPHAN_DRIVE_FILE)은 폴더당 400개까지만 훑으므로 자동 정리 대상에서 뺀다.
+ * ------------------------------------------------------------------ */
+
+const INTEGRITY_AUTO_RESOLVE_TYPES_ = ['BROKEN_FILE_ID', 'OVERSIZED_PAYLOAD', 'SCHEMA_MISMATCH', 'PUBLIC_SHARING_EXPOSED'];
+const INTEGRITY_SEEN_MAX_BYTES_ = 6000;   // 이어하기 상태(속성 9KB)에 담는 '다시 걸린 문제' 키 크기 상한
+
+function integrityKey_(issue) {
+  return String(issue.type || '') + '|' + String(issue.target || '');
+}
+
+/** Integrity_Logs 를 한 번 읽어 열린(resolved≠TRUE) 줄을 문제 키별로 모은다. */
+function integrityLogIndex_(ss) {
+  const sheet = ss.getSheetByName('Integrity_Logs');
+  const idx = { sheet: sheet, open: {}, rows: sheet ? sheet.getLastRow() : 0 };
+  if (!sheet || idx.rows < 2) return idx;   // 헤더만 있으면 다음 줄 번호는 기준으로 삼는다
+  const values = sheet.getRange(1, 1, idx.rows, 9).getValues();
+  idx.rows = values.length;
+  for (let r = 1; r < values.length; r++) {
+    const row = values[r] || [];
+    if (row[7] === true || String(row[7]).toUpperCase() === 'TRUE') continue;
+    const key = String(row[3] || '') + '|' + String(row[5] || '');
+    if (!idx.open[key]) idx.open[key] = [];
+    idx.open[key].push({ row: r + 1, detail: String(row[6] || '') });
+  }
+  return idx;
+}
+
+/** 열린 줄이 여럿인 키는 가장 최근 줄만 남기고 나머지를 닫는다(옛 중복 접기). */
+function integrityCollapseDuplicates_(idx, actor) {
+  if (!idx.sheet) return 0;
+  let folded = 0;
+  Object.keys(idx.open).forEach(function (key) {
+    const list = idx.open[key];
+    if (list.length < 2) return;
+    for (let i = 0; i < list.length - 1; i++) {
+      integrityResolveRow_(idx, list[i], '같은 문제가 여러 줄로 쌓여 접음(' + (actor || 'system') + ')');
+      folded++;
+    }
+    idx.open[key] = [list[list.length - 1]];
+  });
+  return folded;
+}
+
+/**
+ * 찾은 문제를 시트에 반영한다 — 열린 줄이 있으면 그 줄을 새로 고치고(새 줄 안 만듦),
+ * 없으면 새 줄을 붙인다. 돌려주는 값은 새로 붙인 줄 수(상한 계산에 쓴다).
+ */
+function integrityUpsertIssues_(idx, issues, actor) {
+  if (!idx.sheet) return 0;
+  const today = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
+  const at = formatKstIso_(new Date());
+  const fresh = [];
+  issues.forEach(function (i) {
+    const key = integrityKey_(i);
+    const detail = sanitizeErrorDetail_(i.detail);
+    const list = idx.open[key];
+    if (list && list.length) {
+      const keep = list[list.length - 1];
+      idx.sheet.getRange(keep.row, 3, 1, 7).setValues([[i.severity, i.type, i.brand || '', i.target || '', detail, false, at]]);
+      keep.detail = detail;
+      return;
+    }
+    const id = 'INT-' + Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMMddHHmmss')
+      + '-' + Math.floor(100 + Math.random() * 900);
+    fresh.push([id, today, i.severity, i.type, i.brand || '', i.target || '', detail, false, at]);
+    idx.open[key] = [{ row: idx.rows + fresh.length, detail: detail }];
+  });
+  if (fresh.length) {
+    idx.sheet.getRange(idx.rows + 1, 1, fresh.length, 9).setValues(fresh);
+    idx.rows += fresh.length;
+  }
+  return fresh.length;
+}
+
+function integrityResolveRow_(idx, entry, note) {
+  const detail = (entry.detail ? entry.detail + ' · ' : '') + note;
+  idx.sheet.getRange(entry.row, 7, 1, 2).setValues([[detail, true]]);   // detected_at 은 마지막 발견 시각 그대로 둔다
+}
+
+/** 전수 점검에서 다시 걸리지 않은 열린 줄을 닫는다(고아 파일은 일부만 훑으므로 제외). */
+function integrityResolveStale_(idx, seen, actor) {
+  if (!idx.sheet) return 0;
+  let resolved = 0;
+  Object.keys(idx.open).forEach(function (key) {
+    if (seen[key]) return;
+    if (INTEGRITY_AUTO_RESOLVE_TYPES_.indexOf(String(key).split('|')[0]) < 0) return;
+    const list = idx.open[key];
+    for (let i = 0; i < list.length; i++) {
+      integrityResolveRow_(idx, list[i], '전수 점검에서 다시 걸리지 않아 자동 정리(' + (actor || 'system') + ')');
+      resolved++;
+    }
+    delete idx.open[key];
+  });
+  return resolved;
+}
+
+/** 이번 실행에서 다시 걸린 문제 키를 이어하기 상태에 남긴다(9KB 한도를 넘으면 자동 정리를 쉰다). */
+function integrityRememberSeen_(st, issues) {
+  st.seen = st.seen || {};
+  if (st.seenOverflow) return;
+  let size = JSON.stringify(st.seen).length;
+  for (let i = 0; i < issues.length; i++) {
+    const key = integrityKey_(issues[i]);
+    if (st.seen[key]) continue;
+    size += key.length + 6;                 // "키":1, 콤마
+    if (size > INTEGRITY_SEEN_MAX_BYTES_) { st.seenOverflow = true; return; }   // 속성 한도 9KB — 넘으면 이번엔 자동 정리를 안 한다
+    st.seen[key] = 1;
+  }
 }
 
 function payloadMinimal_(file) {
