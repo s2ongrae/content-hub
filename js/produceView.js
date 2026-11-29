@@ -21,8 +21,8 @@
 
 import { api } from './api.js';
 import { openSeriesTab } from './seriesView.js?v=20261126c';
-import { buildEDL } from './yt/edl.js?v=20261129b';
-import { uploadVideo, listUploads, deleteUpload, uploadVoice } from './uploadVideo.js?v=20261129b';
+import { buildEDL } from './yt/edl.js?v=20261130a';
+import { uploadVideo, listUploads, deleteUpload, uploadVoice } from './uploadVideo.js?v=20261130a';
 import {
   STEPS, PROFILES, MAX_INPUTS, MAX_CUTS, finishOf, reviewSteps, normalizeState, parseInputs, buildRenderPayload,
   parseReport, reportIsFresh, compareStandard, stepStatus, orderStatusLabel, normalizeCues, SUB_STYLES, MAX_CUES_INLINE,
@@ -31,7 +31,7 @@ import {
   buildStagePayload, ORDER_KEY_OF_STEP, BGM_NAME_RE, BGM_QUICK_TERMS, fmtDuration, cleanBgmQuery, RESULT_NAME_RE,
   MOTION_IDS, MOTION_LABELS, buildRecordingCard, checkVoiceFile, voiceLengthGap, VOICE_LONG_WARN_S,
   PACE_IDS, PACE_LABELS, PACE_NOTES, PLATFORM_CHIPS, platformOfChoice
-} from './produceLogic.js?v=20261129b';
+} from './produceLogic.js?v=20261130a';
 import { analyzeSrt, textHash } from './srtRules.js?v=20261127c';
 import { readStudio, mergeFormat } from './studioLogic.js?v=20261129b';
 import { TEMPLATE_IDS, TEMPLATE_LABELS, templateHint, HOOK_POSITIONS, HOOK_HOLDS, DEFAULT_HOOK_POS, DEFAULT_HOOK_HOLD, checkHookForm, HOOK_QUESTION } from './videoTemplate.js?v=20261126c';
@@ -43,6 +43,7 @@ import { clipNameOf } from './timeline.js?v=20261127a';
 import { hasCaptionDesign, normalizeDesign } from './designModel.js?v=20261129b';
 import { copyText } from './clipboard.js?v=20261126a';
 import { errorInfo } from './uiState.js?v=20261126a';
+import { qrOverlayOf } from './shoppingConnect.js?v=20261130a';
 import { stepProgressText, stepLabel } from './orderProgress.js?v=20261128a';
 
 const LS_PREFIX = 'contenthub.produce.v1.';
@@ -71,6 +72,10 @@ export function produceSection(ctx) {
   const production = (detail.payload && detail.payload.production) || {};
   const cardCaptions = production.captions !== undefined ? production.captions : (detail.payload && detail.payload.captions);
   const cardNarration = production.narration !== undefined ? production.narration : (detail.payload && detail.payload.narration);
+  /* 쇼핑커넥트 QR(2026-11-30) — 상품 카드를 #/create/product 에서 열고 '영상 스튜디오'로 넘어오면
+     카드의 studio.product.shopping_connect 에 링크·자리(1080×1920)가 남아 있다. 렌더·마무리 오더가
+     그 자리에 QR 을 굽도록 qr_overlay 로 싣는다(링크가 없거나 블로그면 만들지 않는다 — js/shoppingConnect.js). */
+  const scCard = (opened.studio && opened.studio.product && opened.studio.product.shopping_connect) || null;
   let unsaved = false;
   try {
     const raw = lsGet(lsKey);
@@ -869,6 +874,12 @@ export function produceSection(ctx) {
     // 완제품 옵션 — 카드에 저장된 자막·내레이션을 오더에 실어 노트북이 번인·TTS·덕킹까지 마친다.
     const capRes = normalizeCues(cardCaptions, '자막');
     const narRes = normalizeCues(cardNarration, '내레이션', { tones: ['hype', 'calm'] });
+    /* 쇼핑커넥트 QR(2026-11-30) — 카드(studio.product.shopping_connect)의 링크·올릴 곳으로 qr_overlay 를 만든다.
+       자리 계산은 [올릴 곳] 칩과 같은 세이프존 표를 쓰므로 칩을 바꾸면 QR 자리도 함께 바뀐다.
+       링크가 없거나 블로그거나 클립을 안 켜면 만들지 않는다(js/shoppingConnect.js qrOverlayOf). */
+    const qrNowOf = () => qrOverlayOf(scCard, {
+      platform: platformOfChoice(PLATFORM_CHIPS.indexOf(state.platform_choice) >= 0 ? state.platform_choice : 'all')
+    });
     const buildNow = () => {
       const cr = cutsForOrder(state, state.inputs);
       const human = state.voice_mode === 'human';
@@ -889,6 +900,8 @@ export function produceSection(ctx) {
         , design: state.design
         // 올릴 곳 · 자막 연출(2026-11-29) — 기본(all · word)이면 싣지 않는다(노트북 기본값과 같다).
         , platform: state.platform, karaoke: state.karaoke
+        // 쇼핑커넥트 QR(2026-11-30) — 카드에 링크가 있으면 그 자리에 굽는다(없으면 키를 만들지 않는다).
+        , qrOverlay: qrNowOf().ok ? qrNowOf().qr_overlay : undefined
       });
       return { cr, b };
     };
@@ -945,6 +958,16 @@ export function produceSection(ctx) {
           h('span', { text: c.label })))),
       h('span', { class: 'pr-check-s', text: platformNote
         + (szNow ? ' — 자막이 안전 상자 안에 앉어요(한 줄 ' + szNow.cpl + '자 · 밑단 y' + szNow.bottomY + ').' : ' — 예전 좌표로 굽어요.') })));
+    /* 쇼핑커넥트 QR 오버레이(2026-11-30) — 카드(studio.product.shopping_connect)의 링크·올릴 곳으로 정한다.
+       자리는 [올릴 곳] 칩과 같은 세이프존 표에서 나온다 → 칩을 바꾸면 QR 자리도 함께 바뀐다.
+       링크가 없거나 블로그거나 클립을 안 켜면 만들지 않는다(js/shoppingConnect.js qrOverlayOf). */
+    const qrNow = qrNowOf();
+    if (scCard && (scCard.shopping_url || qrNow.ok)) {
+      box.append(h('div', { class: 'pr-field' },
+        h('span', { class: 'pr-label', text: '쇼핑커넥트 QR 오버레이' }),
+        h('span', { class: qrNow.ok ? 'pr-check-s' : 'pr-warnbox', text: (qrNow.ok ? '▪ ' : '▪ ') + qrNow.note
+          + (qrNow.ok ? ' · 담는 링크 ' + scCard.shopping_url : '') })));
+    }
     box.append(h('div', { class: 'pr-field' },
       h('span', { class: 'pr-label', text: '자막 연출 (어절 카라오케)' }),
       h('div', { class: 'pr-row', role: 'radiogroup', 'aria-label': '자막 연출' },
@@ -1643,10 +1666,13 @@ export function produceSection(ctx) {
         const cs = stepStatus(state, brand);
         const mm = state.make;
         const okSrt = state.srt.confirmed === true || state.srt.skipped || !mm.burn;
+        /* QR 오버레이(2026-11-30) — 마무리는 클린 마스터에서 다시 구우므로 QR 도 여기서 자리를 다시 만든다.
+           자리 계산은 ④와 같은 함수·같은 세이프존 표를 쓴니 미리보기와 결과가 갈라지지 않는다. */
+        const qrFinish = qrOverlayOf(scCard, { platform: platformOfChoice(PLATFORM_CHIPS.indexOf(state.platform_choice) >= 0 ? state.platform_choice : 'all') });
         // 화면 칸에 잘못된 값이 적혀 있으면(저장된 값은 예전 것) 보내지 않는다 — 보이는 값과 보내는 값이 다르면 안 된다
         const inputErr = bgmErr.textContent || coverErr.textContent;
         return {
-          built: inputErr ? { ok: false, errors: [inputErr] } : buildStagePayload('finish', { contentId, brand, state }),
+          built: inputErr ? { ok: false, errors: [inputErr] } : buildStagePayload('finish', { contentId, brand, state, qrOverlay: qrFinish.ok ? qrFinish.qr_overlay : undefined }),
           ready: cs.render && okSrt,
           blockedText: cs.render ? '⑤ 에서 자막을 확정하거나 "자막 없이 진행"을 눌러 주세요.' : '④ 클린 마스터를 먼저 완료해 주세요.'
         };

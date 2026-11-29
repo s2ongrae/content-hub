@@ -13,10 +13,11 @@
  * 영상 바이트를 읽거나 보내는 일은 js/uploadVideo.js 가 한다(여기는 계산만).
  */
 
-import { tcToSec } from './yt/edl.js?v=20261129b';
+import { tcToSec } from './yt/edl.js?v=20261130a';
 import { buildTemplateFields, TEMPLATE_IDS } from './videoTemplate.js?v=20261126c';
 import { hasDesign, normalizeDesign, defaultDesign, KARAOKE_DEFAULT, KARAOKE_IDS, normalizeKaraoke } from './designModel.js?v=20261129b';
 import { MODES as PLATFORM_MODES, choicePlatform } from './safezone.js?v=20261129b';
+import { normalizeQrOverlay } from './shoppingConnect.js?v=20261130a';
 import { isDeployGap } from './uiState.js?v=20261126a';
 
 export const CONTENT_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/;   // 첫 글자는 영문·숫자(포털 큐·노트북과 같은 규칙)
@@ -388,7 +389,7 @@ export function normalizeCues(raw, label, opts) {
 }
 
 /** 오더 payload 만들기 — 계약 v1(+ cuts·자막·내레이션). 하나라도 어긋나면 { ok:false, errors }. */
-export function buildRenderPayload({ contentId, brand, inputs, profile, cropX, cuts, fit, captions, narration, burnSubtitles, subStyle, narrate, payloadSource, voice, voiceMode, voiceFile, voiceOffsetMs, voiceFallback, template, title, badge, hook, hookSub, outro, hookPos, hookHold, frameLock, frameLockImage, frameLockSeconds, motion, motionQuality, pace, design, platform, karaoke }) {
+export function buildRenderPayload({ contentId, brand, inputs, profile, cropX, cuts, fit, captions, narration, burnSubtitles, subStyle, narrate, payloadSource, voice, voiceMode, voiceFile, voiceOffsetMs, voiceFallback, template, title, badge, hook, hookSub, outro, hookPos, hookHold, frameLock, frameLockImage, frameLockSeconds, motion, motionQuality, pace, design, platform, karaoke, qrOverlay }) {
   const errors = [];
   if (!CONTENT_ID_RE.test(String(contentId || ''))) errors.push('콘텐츠 ID 형식이 맞지 않아요(영문·숫자·_·- 40자 이내)');
   if (brand !== 'daejeon_youth' && brand !== 'ppiyak_kimmary') errors.push('트랙을 알 수 없어요');
@@ -508,6 +509,14 @@ export function buildRenderPayload({ contentId, brand, inputs, profile, cropX, c
   const kr = String(karaoke == null ? '' : karaoke).trim().toLowerCase();
   if (kr && KARAOKE_IDS.indexOf(kr) < 0) errors.push('[자막 연출]은 ' + KARAOKE_IDS.join(' · ') + ' 중 하나여야 해요');
   else if (kr && kr !== KARAOKE_DEFAULT_ID) payload.karaoke = kr;
+  /* QR 오버레이(2026-11-30) — 쇼핑커넥트 카드의 QR 자리(1080×1920 픽셀)를 그대로 싣는다.
+     노트북이 이 자리에 QR 픽셀을 굽는다(⑥ 마무리도 같은 키를 싣는다 — 안 실으면 마무리에서 QR 이 사라진다).
+     기본값이 없다: 값이 없으면 키를 만들지 않아 쇼핑커넥트를 안 쓰는 카드의 오더는 글자까지 같다. */
+  if (qrOverlay !== undefined && qrOverlay !== null) {
+    const q = normalizeQrOverlay(qrOverlay);
+    errors.push(...q.errors);
+    if (q.ok) payload.qr_overlay = q.value;
+  }
   if (errors.length) return { ok: false, errors };
   const willBurn = burnSubtitles !== false && (cap.cues.length > 0 || source === 'drive');  if (!willBurn && burnSubtitles === false && (cap.cues.length > 0 || source === 'drive')) payload.burn_subtitles = false;
   else if (willBurn && sub !== 'auto') payload.sub_style = sub;
@@ -529,7 +538,7 @@ export function buildRenderPayload({ contentId, brand, inputs, profile, cropX, c
  * ⑤⑥ 도 자막을 다시 굽는 단계라 ④ 와 같은 [올릴 곳]·[자막 연출]·글자 디자인을 싣는다(2026-11-29 후속).
  *   기본값(all · word · 기본 글자 디자인)은 싣지 않는다 — 노트북 기본값과 같아 예전 오더는 글자까지 같다.
  */
-export function buildStagePayload(stage, { contentId, brand, state }) {
+export function buildStagePayload(stage, { contentId, brand, state, qrOverlay }) {
   const errors = [];
   if (!CONTENT_ID_RE.test(String(contentId || ''))) errors.push('콘텐츠 ID 형식이 맞지 않아요(영문·숫자·_·- 40자 이내)');
   if (brand !== 'daejeon_youth' && brand !== 'ppiyak_kimmary') errors.push('트랙을 알 수 없어요');
@@ -561,6 +570,13 @@ export function buildStagePayload(stage, { contentId, brand, state }) {
        기본값과 같은 값은 싣지 않는다(예전 카드의 마무리 오더는 글자까지 그대로). */
     if (st.platform !== PLATFORM_DEFAULT) payload.platform = st.platform;
     if (st.karaoke !== KARAOKE_DEFAULT_ID) payload.karaoke = st.karaoke;
+    /* QR 오버레이(2026-11-30) — ⑥ 마무리는 클린 마스터에서 다시 구우므로 QR 도 여기서 다시 실어야 한다.
+       (④ 완제품에 구운 QR 을 마무리가 이어받는 것이 아니라 같은 자리에 다시 굽는다.) */
+    if (qrOverlay !== undefined && qrOverlay !== null) {
+      const q = normalizeQrOverlay(qrOverlay);
+      if (!q.ok) errors.push(...q.errors);
+      else payload.qr_overlay = q.value;
+    }
     // 글자 디자인은 normalizeState 가 '기본값과 같으면 null' 로 두므로, null 이 아니면 사용자가 만진 카드다.
     //   노트북 마무리 단계는 카드에서 디자인을 읽지 않고 오더 값만 본다 — 그래서 여기 실어야 옮긴 자리가 굽힌다.
     if (st.design) payload.design = st.design;
