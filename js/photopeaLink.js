@@ -44,7 +44,7 @@ export const PHOTOPEA_RESOURCES = PHOTOPEA_FONTS.map((f) => f.url).filter((u, i,
  */
 export const PHOTOPEA_PRESETS = [
   {
-    id: '4:5', label: '카드뉴스 4:5', width: 1080, height: 1350, note: '인스타 피드 기본',
+    id: '4:5', label: '카드뉴스 4:5', width: 1080, height: 1350, note: '인스타 피드 기본', pad: 96,
     frame: { x: 96, y: 96, w: 888, h: 560 },
     kicker: { y: 700, size: 34 },
     headline: { y: 760, size: 72, maxLines: 3 },
@@ -52,7 +52,7 @@ export const PHOTOPEA_PRESETS = [
     footer: { y: 1276, size: 26 }
   },
   {
-    id: '3:4', label: '카드뉴스 3:4', width: 1080, height: 1440, note: '세로로 길게',
+    id: '3:4', label: '카드뉴스 3:4', width: 1080, height: 1440, note: '세로로 길게', pad: 96,
     frame: { x: 96, y: 96, w: 888, h: 620 },
     kicker: { y: 770, size: 34 },
     headline: { y: 830, size: 76, maxLines: 3 },
@@ -60,7 +60,7 @@ export const PHOTOPEA_PRESETS = [
     footer: { y: 1366, size: 26 }
   },
   {
-    id: '9:16', label: '숏폼 썸네일 9:16', width: 1080, height: 1920, note: '쇼츠·릴스·클립 첫 장',
+    id: '9:16', label: '숏폼 썸네일 9:16', width: 1080, height: 1920, note: '쇼츠·릴스·클립 첫 장', pad: 96,
     frame: { x: 96, y: 96, w: 888, h: 900 },
     kicker: { y: 1050, size: 40 },
     headline: { y: 1120, size: 92, maxLines: 3 },
@@ -68,7 +68,8 @@ export const PHOTOPEA_PRESETS = [
     footer: { y: 1846, size: 28 }
   },
   {
-    id: '1.91:1', label: '블로그 대표 1.91:1', width: 1200, height: 630, note: '블로그·카페 대표 이미지',
+    /* 가로형만 사진 칸이 오른쪽에 있다 — 그래서 글자 여백(pad)을 frame.x 와 따로 적는다. */
+    id: '1.91:1', label: '블로그 대표 1.91:1', width: 1200, height: 630, note: '블로그·카페 대표 이미지', pad: 64,
     frame: { x: 624, y: 96, w: 480, h: 438 },
     kicker: { y: 120, size: 28 },
     headline: { y: 170, size: 60, maxLines: 3, width: 480 },
@@ -193,7 +194,7 @@ export function cardLayout(card, opts) {
   const preset = photopeaPreset(o.preset || o.aspect);
   const brand = photopeaBrand(o.brand);
   const c = (card && typeof card === 'object') ? card : {};
-  const pad = preset.frame.x;
+  const pad = Number(preset.pad) || preset.frame.x;
   const bodyW = (preset.body && preset.body.width) || (preset.width - pad * 2);
   const headW = (preset.headline && preset.headline.width) || (preset.width - pad * 2);
   const no = Number(c.no) || 0;
@@ -215,7 +216,7 @@ export function cardLayout(card, opts) {
   ];
 
   if (kicker) {
-    layers.push({ kind: 'text', name: '윗줄', text: wrapToWidth(kicker, preset.kicker.size, headW, 1).lines.join('\n'),
+    layers.push({ kind: 'text', name: '윗줄', text: wrapToWidth(kicker, preset.kicker.size, headW - 88, 1).lines.join('\n'),
       x: pad + 88, y: preset.kicker.y - 26, size: preset.kicker.size, color: brand.accent, font: PHOTOPEA_FONTS[1].psn, align: 'LEFT' });
   }
   layers.push({ kind: 'text', name: '제목', text: head.lines.join('\n'),

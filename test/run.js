@@ -4289,6 +4289,17 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('레이아웃: 제목이 없으면 안내 글자가 들어간다(빈 레이어를 만들지 않는다)', (() => { const l = PP.cardLayout({}, { preset: '4:5' }); const t = l.layers.find((x) => x.name === '제목'); return t && t.text.length > 0; })());
     ok('레이아웃: 본문이 없으면 본문 레이어를 만들지 않는다', PP.cardLayout({ headline: '제목만' }, { preset: '4:5' }).layers.every((l) => l.name !== '본문'));
     ok('레이아웃: 숏폼 9:16 은 세로가 1920', PP.cardLayout(card, { preset: '9:16' }).height === 1920);
+    ok('레이아웃: 가로형(1.91:1)은 글자 칸과 사진 칸이 겹치지 않는다', (() => {
+      const l = PP.cardLayout(card, { preset: '1.91:1' });
+      const head = l.layers.find((x) => x.name === '제목');
+      const frame = l.layers.find((x) => x.name === '사진 자리');
+      return head.x < frame.x && head.x + (l.preset.headline.width || 0) <= frame.x;
+    })());
+    ok('레이아웃: 모든 규격이 사진 칸·글자 칸을 캔버스 안에 둔다', PP.PHOTOPEA_PRESETS.every((p) => {
+      const l = PP.cardLayout(card, { preset: p.id });
+      const f = l.layers.find((x) => x.name === '사진 자리');
+      return f.x >= 0 && f.y >= 0 && f.x + f.w <= p.width && f.y + f.h <= p.height;
+    }));
 
     /* ④ 링크 — photopea.com/# 뒤에 JSON(script + resources) */
     const plan1 = PP.photopeaPlan([card], { preset: '4:5', brand: 'daejeon_youth' });
