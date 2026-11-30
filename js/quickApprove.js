@@ -19,9 +19,10 @@
 
 import { api } from './api.js';
 import { friendlyError } from './uiState.js?v=20261126a';
-import { drawCard, canvasToPng, downloadBlob, cardFileName, cardsFromSlides, cardPreset, CARD_THEME, CARD_WATERMARK_DEFAULT, loadImage, warmCardFonts } from './studioCanvas.js?v=20261128a';
+import { drawCard, canvasToPng, downloadBlob, cardFileName, cardsFromSlides, cardPreset, CARD_THEME, loadImage, warmCardFonts } from './studioCanvas.js?v=20261130c';
+import { photoWatermarkFor } from './designModel.js?v=20261130c';
 import { saveCardsInOrder, exportHintText, exportProgressText, exportResultText, exportGapMs, isIosLike, CARD_EXPORT_GAP_MS } from './cardExport.js?v=20261127a';
-import { photopeaPlan, photopeaHintText } from './photopeaLink.js?v=20261129b';
+import { photopeaPlan, photopeaHintText } from './photopeaLink.js?v=20261130c';
 
 export const QA_CARD_PHOTO_MAX = 8;         // 카드에 자동으로 앉히는 사진 장수 상한
 const QA_UPLOAD_FETCH_MAX = 4 * 1024 * 1024;   // 한 장 4MB까지(브라우저가 올리기 전에 줄여 둔 사진)
@@ -462,7 +463,7 @@ export class QuickApproveView {
     cards.forEach((c, i) => {
       const pi = photoForCard(i, cards.length, images.length);
       const canvas = drawCard(c, pi >= 0 ? images[pi] : null, {
-        theme: theme, aspect: preset.id, brandName: brandNameOf(item.brand), watermark: CARD_WATERMARK_DEFAULT, index: i, total: cards.length, type: c.type
+        theme: theme, aspect: preset.id, brandName: brandNameOf(item.brand), watermark: photoWatermarkFor(item.brand), brand: item.brand, index: i, total: cards.length, type: c.type
       });
       const holder = el('div', 'qa-ig-card');
       holder.appendChild(canvas || el('div', 'qa-ig-card-fallback', '카드를 그리지 못했어요'));
@@ -501,7 +502,7 @@ export class QuickApproveView {
     const i = Number.isFinite(Number(index)) ? Number(index) : 0;
     const pi = photoForCard(i, Number(total) || 1, images.length);
     const canvas = drawCard(card, pi >= 0 ? images[pi] : null, {
-      theme: theme, aspect: preset.id, brandName: brandNameOf(item.brand), watermark: CARD_WATERMARK_DEFAULT, index: i, total: Number(total) || 1, type: card.type
+      theme: theme, aspect: preset.id, brandName: brandNameOf(item.brand), watermark: photoWatermarkFor(item.brand), brand: item.brand, index: i, total: Number(total) || 1, type: card.type
     });
     const blob = canvas ? await canvasToPng(canvas) : null;
     const name = cardFileName(item.place_name, `${card.no}_${preset.id.replace(':', 'x')}`);
@@ -529,7 +530,7 @@ export class QuickApproveView {
           const images = (st && st.images) || [];
           const pi = photoForCard(i, cards.length, images.length);
           const canvas = drawCard(c, pi >= 0 ? images[pi] : null, {
-            theme: theme, aspect: preset.id, brandName: brandNameOf(item.brand), watermark: CARD_WATERMARK_DEFAULT, index: i, total: cards.length
+            theme: theme, aspect: preset.id, brandName: brandNameOf(item.brand), watermark: photoWatermarkFor(item.brand), brand: item.brand, index: i, total: cards.length
           });
           return canvas ? canvasToPng(canvas) : null;
         },

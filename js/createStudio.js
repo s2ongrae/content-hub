@@ -14,8 +14,8 @@
  * 렌더링은 createElement/textContent 만(h()). 폰 360px 에서 가로 스크롤이 없어야 한다(css/studio.css).
  */
 
-import { produceSection } from './produceView.js?v=20261130b';
-import { uploadPhoto, deleteUpload, isPhotoFile, PHOTO_MAX_COUNT, bytesToBase64, uploadVideo, listUploads } from './uploadVideo.js?v=20261130b';
+import { produceSection } from './produceView.js?v=20261130c';
+import { uploadPhoto, deleteUpload, isPhotoFile, PHOTO_MAX_COUNT, bytesToBase64, uploadVideo, listUploads } from './uploadVideo.js?v=20261130c';
 import {
   FORMATS, TRACK_B_NOTE, formatsFor, formatLabel, CONCEPT_KINDS, TONES, VIDEO_LENGTHS,
   normalizeMaterials, materialSummary, hasMaterial, autoOrderPhotos, photoRole,
@@ -26,11 +26,11 @@ import {
   photoRenderOrder, photoRenderNotes, pickBgmName, toneLabel,
   MV_DENSITIES, MV_MOODS, MV_LYRIC_MODES, MV_LENGTHS, MV_AUDIO_MAX_BYTES, MV_CHUNK_BYTES, mvLyricLines, mvOrderPayload, mvAudioFileName,
   MV_MAX_CLIPS, MV_VIDEO_EXT_RE, mvClipNames, mvMediaPlan
-} from './studioLogic.js?v=20261129b';
-import { drawCard, canvasToPng, downloadBlob, cardFileName, FILTER_PRESETS, CARD_THEME, CARD_WATERMARK_DEFAULT, warmCardFonts } from './studioCanvas.js?v=20261128a';
+} from './studioLogic.js?v=20261130c';
+import { drawCard, canvasToPng, downloadBlob, cardFileName, FILTER_PRESETS, CARD_THEME, warmCardFonts } from './studioCanvas.js?v=20261130c';
 import { saveCardsInOrder, exportHintText, exportProgressText, exportResultText, exportGapMs, isIosLike, CARD_EXPORT_GAP_MS } from './cardExport.js?v=20261127a';
-import { photopeaPlan, photopeaHintText } from './photopeaLink.js?v=20261129b';
-import { WATERMARK_POSITIONS, KARAOKE_CHOICES, normalizeKaraoke } from './designModel.js?v=20261130b';
+import { photopeaPlan, photopeaHintText } from './photopeaLink.js?v=20261130c';
+import { WATERMARK_POSITIONS, KARAOKE_CHOICES, normalizeKaraoke, photoWatermarkFor, normalizePhotoWatermark } from './designModel.js?v=20261130c';
 import { PLATFORM_CHOICES, profile as safeProfile, caption as safeCaption } from './safezone.js?v=20261129b';
 import { applyBlogRhythm, rhythmStats, lintRhythm, RHYTHM, PRESETS as TONE_PRESETS } from './blogTone.js?v=20261127c';
 import { DISCLOSURE_TEXT } from './blogCompliance.js?v=20261124b';
@@ -59,8 +59,9 @@ const mem = {
   // 공개 표시·네이버 기능(2026-11-24) — 블로그 스튜디오에서 한 번만 고르면 키트에 자동 반영된다.
   compliance: { paid: false, ownMoney: false, blogseTopic: '' },
   feedFilter: 'none',
-  // 사진·카드뉴스 워터마크(2026-11-25) — 기본 @s2ongrae. 카드마다 그려지고, 끄거나 문구·위치를 바꿀 수 있다.
-  watermark: Object.assign({}, CARD_WATERMARK_DEFAULT),
+  // 사진·카드뉴스 워터마크(2026-11-25) — 기본은 그 카드 트랙의 계정(A @daejeon_daily · B @m2ow.mari, 2026-11-30).
+  //   카드마다 그려지고, 끄거나 문구·위치를 바꿀 수 있다. 브랜드를 바꾸면 그 트랙 기본값으로 다시 앉는다.
+  watermark: photoWatermarkFor(''),
   mvLinked: false
 };
 
@@ -73,7 +74,10 @@ function loadMaterials(brand) {
   if (mem.materials && mem.brand === brand) return mem.materials;
   let raw = null;
   try { raw = JSON.parse(lsGet(LS_MAT + brand) || 'null'); } catch (e) { raw = null; }
+  const prevBrand = mem.brand;
   mem.brand = brand;
+  // 워터마크 문구는 그 트랙 계정이 기본이다 — 브랜드가 바뀌면 새 트랙 기본값으로, 같은 브랜드면 옛 기본값(@s2ongrae)만 지금 계정으로 바꾼다.
+  mem.watermark = (prevBrand !== brand || !mem.watermark) ? photoWatermarkFor(brand) : normalizePhotoWatermark(mem.watermark, brand);
   mem.materials = normalizeMaterials(raw);
   mem.photos = {};
   // 이전 방문에서 올리지 못한 사진은 브라우저에 Blob 이 남지 않는다 — 이름만 남기고 '올리기 필요'로 표시한다.
@@ -1713,11 +1717,11 @@ function paintFeed(actions, out, ctx, ui) {
   });
   actions.appendChild(h('div', { class: 'st-field-row' }, h('span', { class: 'field-label', text: '보정' }), filters));
 
-  /* 워터마크(2026-11-25) — 기본 @s2ongrae. 사진·카드뉴스에도 영상과 같은 계정 표시를 넣는다. */
+  /* 워터마크(2026-11-25) — 기본은 이 카드 트랙의 계정(A @daejeon_daily · B @m2ow.mari). 사진·카드뉴스에도 영상과 같은 계정 표시를 넣는다. */
   const wmOn = h('input', { type: 'checkbox' });
   wmOn.checked = mem.watermark.enabled !== false;
   wmOn.addEventListener('change', () => { mem.watermark.enabled = wmOn.checked; paintCards(); });
-  const wmText = h('input', { class: 'input st-wm-text', type: 'text', maxlength: '24', value: mem.watermark.text || '', placeholder: '@s2ongrae', 'aria-label': '워터마크 문구' });
+  const wmText = h('input', { class: 'input st-wm-text', type: 'text', maxlength: '24', value: mem.watermark.text || '', placeholder: photoWatermarkFor(ctx.state.brand).text, 'aria-label': '워터마크 문구' });
   wmText.addEventListener('input', () => { mem.watermark.text = wmText.value; paintCards(); });
   const wmPos = h('select', { class: 'input st-wm-pos', 'aria-label': '워터마크 위치', onchange: () => { mem.watermark.position = wmPos.value; paintCards(); } },
     ...WATERMARK_POSITIONS.map((p) => h('option', { value: p.id, selected: mem.watermark.position === p.id ? '' : null, text: p.label })));
@@ -1726,7 +1730,7 @@ function paintFeed(actions, out, ctx, ui) {
     h('label', { class: 'st-wm-on' }, wmOn, h('span', { text: '넣기' })),
     wmText, wmPos);
   actions.appendChild(wmRow);
-  actions.appendChild(h('p', { class: 'st-hint', text: '카드에도 영상과 같은 계정 표시(@s2ongrae)가 들어갑니다 — 옅은 흰 글씨로 오른쪽 아래에. 끄거나 문구·위치를 바꿀 수 있어요.' }));
+  actions.appendChild(h('p', { class: 'st-hint', text: '카드에도 영상과 같은 계정 표시(' + photoWatermarkFor(ctx.state.brand).text + ')가 들어갑니다 — 옅은 흰 글씨로 오른쪽 아래에. 끄거나 문구·위치를 바꿀 수 있어요.' }));
 
   const grid = h('div', { class: 'st-cards' });
   out.replaceChildren(h('div', { class: 'panel' }, h('h3', null, '카드 미리보기'), grid));
@@ -1755,7 +1759,7 @@ function paintFeed(actions, out, ctx, ui) {
     return {
       theme: CARD_THEME[ctx2.state.brand] || CARD_THEME.daejeon_youth,
       filter: mem.feedFilter, brandName: ctx2.BRANDS[ctx2.state.brand].name,
-      watermark: mem.watermark, index: ci, total: total, type: (cards[ci] && cards[ci].type) || ''
+      watermark: mem.watermark, brand: ctx2.state.brand, index: ci, total: total, type: (cards[ci] && cards[ci].type) || ''
     };
   }
   paintCards();

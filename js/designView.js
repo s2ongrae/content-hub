@@ -17,8 +17,8 @@ import {
   WATERMARK_POSITIONS, watermarkPoint, watermarkTextFor,
   FONT_STACK, BUILTIN_FONT, FONT_LICENSES, checkFontLicense, fontLabel, fontRenderNote,
   isBuiltinFont, canvasFontFamily, customFontAlias
-} from './designModel.js?v=20261130b';
-import { listFonts, uploadFont, fetchFontBytes, isFontFile } from './uploadVideo.js?v=20261130b';
+} from './designModel.js?v=20261130c';
+import { listFonts, uploadFont, fetchFontBytes, isFontFile } from './uploadVideo.js?v=20261130c';
 import { wrapText } from './wrapKo.js?v=20261127c';
 import * as SZ from './safezone.js?v=20261129b';
 
@@ -38,7 +38,7 @@ export function designPanel(ctx) {
   const duration = Number(ctx.duration) > 0 ? Number(ctx.duration) : 0;
   const hookEnd = Number(ctx.hookEnd) > 0 ? Number(ctx.hookEnd) : 0;
   const brandBadge = ctx.brandBadge !== false;
-  // 트랙(2026-11-30) — 워터마크 기본 문구는 이 카드의 트랙 계정이다(A @daejeon_daily · B @s2ongrae).
+  // 트랙(2026-11-30) — 워터마크 기본 문구는 이 카드의 트랙 계정이다(A @daejeon_daily · B @m2ow.mari).
   const brand = ctx.brand == null ? '' : String(ctx.brand).trim();
   const wmDefaultText = watermarkTextFor(brand);
   // [올릴 곳] 칩이 고른 플랫폼 — 미리보기 자막 자리·안전 상자가 결과와 같아진다(2026-11-29).

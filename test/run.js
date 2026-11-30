@@ -2054,12 +2054,19 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     const seed = JSON.parse(fs.readFileSync(path.join(ROOT, 'seeds', 'video_template.json'), 'utf8'));
     ok('프리셋 앞 5종(노트북 lib/design.js 와 공유) = seeds/video_template.json', JSON.stringify(dm.PRESETS.slice(0, 5).map((p) => ({ id: p.id, label: p.label, caption: p.caption }))) === JSON.stringify(seed.design.presets) && dm.PRESET_IDS.indexOf('karaoke') >= 0 && dm.PRESET_IDS.indexOf('karaoke_calm') >= 0);
     ok('기본값 = 현행 자막(Y1419 · base) + 워터마크 ON', dm.isDefaultDesign(dm.defaultDesign()) && dm.defaultDesign().roles.caption.pos.y === 1419 && dm.defaultDesign().watermark.enabled === true && dm.defaultDesign().watermark.text === '@daejeon_daily');
-    ok('워터마크 기본 문구 = 트랙 계정(A @daejeon_daily · B @s2ongrae · 모르는 값은 A)', dm.WATERMARK_BY_BRAND.daejeon_youth === '@daejeon_daily' && dm.WATERMARK_BY_BRAND.ppiyak_kimmary === '@s2ongrae' && dm.watermarkTextFor('daejeon_youth') === '@daejeon_daily' && dm.watermarkTextFor('ppiyak_kimmary') === '@s2ongrae' && dm.watermarkTextFor('zzz') === '@daejeon_daily' && dm.watermarkTextFor() === '@daejeon_daily');
-    ok('트랙별 기본 디자인: A/B', dm.defaultDesign('daejeon_youth').watermark.text === '@daejeon_daily' && dm.defaultDesign('ppiyak_kimmary').watermark.text === '@s2ongrae' && dm.isDefaultDesign(dm.defaultDesign('ppiyak_kimmary'), 'ppiyak_kimmary') === true);
+    ok('워터마크 기본 문구 = 트랙 계정(A @daejeon_daily · B @m2ow.mari · 모르는 값은 A)', dm.WATERMARK_BY_BRAND.daejeon_youth === '@daejeon_daily' && dm.WATERMARK_BY_BRAND.ppiyak_kimmary === '@m2ow.mari' && dm.watermarkTextFor('daejeon_youth') === '@daejeon_daily' && dm.watermarkTextFor('ppiyak_kimmary') === '@m2ow.mari' && dm.watermarkTextFor('zzz') === '@daejeon_daily' && dm.watermarkTextFor() === '@daejeon_daily');
+    ok('트랙별 기본 디자인: A/B', dm.defaultDesign('daejeon_youth').watermark.text === '@daejeon_daily' && dm.defaultDesign('ppiyak_kimmary').watermark.text === '@m2ow.mari' && dm.isDefaultDesign(dm.defaultDesign('ppiyak_kimmary'), 'ppiyak_kimmary') === true);
     ok('트랙별 정규화: 값이 없으면 그 트랙 계정, 직접 넣은 문구가 이긴다',
-      dm.normalizeDesign(null, 'ppiyak_kimmary').watermark.text === '@s2ongrae'
+      dm.normalizeDesign(null, 'ppiyak_kimmary').watermark.text === '@m2ow.mari'
       && dm.normalizeDesign({}, 'daejeon_youth').watermark.text === '@daejeon_daily'
       && dm.normalizeDesign({ watermark: { text: '@my_handle' } }, 'ppiyak_kimmary').watermark.text === '@my_handle');
+    ok('옛 기본값(@s2ongrae)이 저장된 카드만 그 트랙 계정으로 바뀐다(직접 넣은 문구는 그대로)',
+      dm.isLegacyWatermarkText('@s2ongrae') === true && dm.isLegacyWatermarkText('@my_handle') === false
+      && dm.normalizeDesign({ watermark: { text: '@s2ongrae' } }, 'ppiyak_kimmary').watermark.text === '@m2ow.mari'
+      && dm.normalizeDesign({ watermark: { text: '@s2ongrae' } }, 'daejeon_youth').watermark.text === '@daejeon_daily'
+      && dm.normalizeDesign({ watermark: { text: ' @S2ONGRAE ' } }, 'ppiyak_kimmary').watermark.text === '@m2ow.mari'
+      && dm.normalizeDesign({ watermark: { text: '@s2ongrae', opacity: 70, position: 'bottom-left' } }, 'daejeon_youth').watermark.opacity === 70
+      && dm.normalizeDesign({ watermark: { text: '@s2ongrae', opacity: 70, position: 'bottom-left' } }, 'daejeon_youth').watermark.position === 'bottom-left');
     ok('워터마크가 기본이라 값이 없어도 design 을 적용한다', dm.hasDesign(null) === true && dm.hasDesign(dm.defaultDesign()) === true && dm.hasCaptionDesign(dm.defaultDesign()) === false);
     ok('트랙 B 오더도 기본값이면 design 을 적용한다(문구가 트랙 계정이라 기본과 다르다)', dm.hasDesign(null, 'ppiyak_kimmary') === true && dm.hasDesign(dm.defaultDesign('ppiyak_kimmary'), 'ppiyak_kimmary') === true);
     ok('워터마크를 끄고 자막도 안 건드리면 예전과 같다(hasDesign false)', dm.hasDesign({ watermark: { enabled: false } }) === false);
@@ -2103,13 +2110,20 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('design 오더는 자막을 굽는다(willBurn)', withD.ok && noD.notes.burn === true && withD.notes.burn === true);
     ok('normalizeState: design 저장 · 기본값은 null', (() => { const s = PL.normalizeState({ design: { segments: [{ start: 0, end: 5, title: '가' }] } }); const t = PL.normalizeState({ design: { roles: { caption: { pos: { y: 1419 } } } } }); return s.design.segments.length === 1 && t.design === null; })());
 
-    /* 워터마크(2026-11-25) — 영상은 트랙 계정이 기본(2026-11-30), 사진 카드는 @s2ongrae 그대로 */
+    /* 워터마크(2026-11-25) — 영상·사진 모두 트랙 계정이 기본(2026-11-30) */
     ok('영상 워터마크 기본값 @daejeon_daily · 45% · 오른쪽 위', dm.WATERMARK_DEFAULT.text === '@daejeon_daily' && dm.WATERMARK_DEFAULT.opacity === 45 && dm.WATERMARK_DEFAULT.position === 'top-right');
     ok('워터마크 자리: 오른쪽 위 / 왼쪽 아래', (() => { const a = dm.watermarkPoint('top-right'); const b = dm.watermarkPoint('bottom-left'); return a.x === 1008 && a.y === 250 && a.align === 'right' && b.x === 72 && b.y === 1400 && b.align === 'left'; })());
     ok('워터마크 문구·위치를 바꾸면 그대로 남는다', (() => { const d = dm.normalizeDesign({ watermark: { text: '@my_handle', position: 'bottom-right', opacity: 70 } }); const tl = dm.applyTimeline(d, { duration: 10 }); return d.watermark.text === '@my_handle' && tl.design.watermark.position === 'bottom-right' && tl.design.watermark.opacity === 70; })());
     {
       const SC = await import('file://' + path.join(ROOT, 'js', 'studioCanvas.js'));
-      ok('사진 카드 워터마크 기본값 @s2ongrae · 오른쪽 아래', SC.CARD_WATERMARK_DEFAULT.enabled === true && SC.CARD_WATERMARK_DEFAULT.text === '@s2ongrae' && SC.CARD_WATERMARK_DEFAULT.position === 'bottom-right');
+      ok('사진 카드 워터마크 기본값 = A 트랙 계정 @daejeon_daily · 오른쪽 아래', SC.CARD_WATERMARK_DEFAULT.enabled === true && SC.CARD_WATERMARK_DEFAULT.text === '@daejeon_daily' && SC.CARD_WATERMARK_DEFAULT.position === 'bottom-right');
+      ok('사진 카드도 트랙별 문구(A @daejeon_daily · B @m2ow.mari · 모르는 값은 A)', dm.photoWatermarkFor('daejeon_youth').text === '@daejeon_daily' && dm.photoWatermarkFor('ppiyak_kimmary').text === '@m2ow.mari' && dm.photoWatermarkFor('zzz').text === '@daejeon_daily' && dm.photoWatermarkFor('ppiyak_kimmary').position === 'bottom-right' && dm.photoWatermarkFor('ppiyak_kimmary').size === 30);
+      ok('사진 카드 정규화: 옛 기본값(@s2ongrae)은 트랙 계정으로, 직접 문구·위치는 남는다', (() => {
+        const a = dm.normalizePhotoWatermark({ text: '@s2ongrae' }, 'ppiyak_kimmary');
+        const b = dm.normalizePhotoWatermark({ text: '@my_handle', position: 'top-left' }, 'daejeon_youth');
+        const c = dm.normalizePhotoWatermark({ enabled: false, text: '@s2ongrae' }, 'daejeon_youth');
+        return a.text === '@m2ow.mari' && b.text === '@my_handle' && b.position === 'top-left' && c.enabled === false && c.text === '';
+      })());
       const p1 = SC.cardWatermarkPoint('bottom-right');
       const p2 = SC.cardWatermarkPoint('top-left');
       ok('사진 카드(1080×1350) 워터마크 자리', p1.x === 1032 && p1.y === 1296 && p1.align === 'right' && p2.x === 48 && p2.y === 54 && p2.align === 'left', [p1, p2]);
@@ -2129,11 +2143,17 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
       global.document = { createElement: () => ({ width: 0, height: 0, getContext: () => ctxMock }) };
       try {
         SC.drawCard({ no: 1, kicker: 'k', headline: 'h', body: 'b' }, null, {});
-        const wm = texts.filter((t) => t.str === '@s2ongrae');
-        ok('카드에 @s2ongrae 가 기본으로 그려진다(오른쪽 아래)', wm.length === 1 && wm[0].x === 1032 && wm[0].y === 1296, wm);
+        const wm = texts.filter((t) => t.str === '@daejeon_daily');
+        ok('카드에 @daejeon_daily 가 기본으로 그려진다(오른쪽 아래)', wm.length === 1 && wm[0].x === 1032 && wm[0].y === 1296, wm);
+        texts.length = 0;
+        SC.drawCard({ no: 1, kicker: 'k', headline: 'h', body: 'b' }, null, { brand: 'ppiyak_kimmary' });
+        ok('트랙 B 카드는 @m2ow.mari 로 그린다(대전 계정이 새지 않는다)', texts.filter((t) => t.str === '@m2ow.mari').length === 1 && texts.filter((t) => t.str === '@daejeon_daily').length === 0, texts.filter((t) => /@/.test(t.str)));
+        texts.length = 0;
+        SC.drawCard({ no: 1, kicker: 'k', headline: 'h', body: 'b' }, null, { watermark: { text: '@s2ongrae' }, brand: 'daejeon_youth' });
+        ok('옛 문구(@s2ongrae)를 들고 있는 카드도 그릴 때 트랙 계정으로 바뀐다', texts.some((t) => t.str === '@daejeon_daily') && !texts.some((t) => t.str === '@s2ongrae'), texts.filter((t) => /@/.test(t.str)));
         texts.length = 0;
         SC.drawCard({ no: 1, kicker: 'k', headline: 'h', body: 'b' }, null, { watermark: { enabled: false } });
-        ok('워터마크를 끄면 그리지 않는다', texts.filter((t) => t.str === '@s2ongrae').length === 0);
+        ok('워터마크를 끄면 그리지 않는다', texts.filter((t) => t.str === '@daejeon_daily').length === 0);
         texts.length = 0;
         SC.drawCard({ no: 1, kicker: 'k', headline: 'h', body: 'b' }, null, { watermark: { text: '@my_handle', position: 'top-left' } });
         ok('문구·위치를 바꾸면 그대로', texts.some((t) => t.str === '@my_handle' && t.x === 48 && t.y === 54), texts.filter((t) => /@/.test(t.str)));
@@ -2167,9 +2187,10 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
         const c = nb.watermarkPoint('bottom-left'); const d2 = dm.watermarkPoint('bottom-left');
         return JSON.stringify(nb.WATERMARK_DEFAULT) === JSON.stringify(dm.WATERMARK_DEFAULT) && a.x === b.x && a.y === b.y && a.align === 9 && b.align === 'right' && c.x === d2.x && c.y === d2.y && c.align === 1 && d2.align === 'left';
       })());
-      ok('노트북과 트랙별 워터마크 문구가 같다(A @daejeon_daily · B @s2ongrae)', JSON.stringify(nb.WATERMARK_BY_BRAND) === JSON.stringify(dm.WATERMARK_BY_BRAND)
-        && nb.normalizeDesign(null, 'ppiyak_kimmary').watermark.text === '@s2ongrae'
-        && nb.normalizeDesign(null, 'daejeon_youth').watermark.text === '@daejeon_daily');
+      ok('노트북과 트랙별 워터마크 문구가 같다(A @daejeon_daily · B @m2ow.mari)', JSON.stringify(nb.WATERMARK_BY_BRAND) === JSON.stringify(dm.WATERMARK_BY_BRAND)
+        && nb.normalizeDesign(null, 'ppiyak_kimmary').watermark.text === '@m2ow.mari'
+        && nb.normalizeDesign(null, 'daejeon_youth').watermark.text === '@daejeon_daily'
+        && nb.normalizeDesign({ watermark: { text: '@s2ongrae' } }, 'ppiyak_kimmary').watermark.text === '@m2ow.mari');
     } else {
       console.log('  - hub-agent 가 옆에 없어 노트북 대조를 건너뜀');
     }
@@ -2559,7 +2580,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
           return { text: t, value: inp && inp.attrs && inp.attrs.placeholder };
         };
         ok('워터마크 기본 문구: 트랙 A 패널은 @daejeon_daily', /기본 @daejeon_daily/.test(wmHintOf('daejeon_youth').text) && wmHintOf('daejeon_youth').value === '@daejeon_daily');
-        ok('워터마크 기본 문구: 트랙 B 패널은 @s2ongrae', /기본 @s2ongrae/.test(wmHintOf('ppiyak_kimmary').text) && wmHintOf('ppiyak_kimmary').value === '@s2ongrae');
+        ok('워터마크 기본 문구: 트랙 B 패널은 @m2ow.mari', /기본 @m2ow\.mari/.test(wmHintOf('ppiyak_kimmary').text) && wmHintOf('ppiyak_kimmary').value === '@m2ow.mari');
 
         /* (c) 제작 ④ — [올릴 곳]·[자막 연출] 라디오가 뜨고, 틱톡을 고르면 안내가 바뀐다 */
         const detail = { content_id: 'C-1', version: 3, payload: { production: { captions: [[0, 2, '첫 문장'], [2, 4, '둘째 문장']] }, studio: {} } };
@@ -3362,7 +3383,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('오프라인이면 30초를 기다리지 않고 바로 ERR_OFFLINE', /navigator\.onLine === false/.test(apiSrc) && /ERR_OFFLINE/.test(apiSrc));
     ok('서버가 준 retry_after_ms 를 먼저 존중한다(최대 8초)', /retry_after_ms/.test(apiSrc) && /retryDelayMs\(err, attempt\)/.test(apiSrc) && /Math\.min\(asked, 8000\)/.test(apiSrc));
     ok('기존 재시도 규칙(429/5xx·ERR_BUSY 3회)은 그대로', /RETRY_DELAYS = \[800, 1600, 3200\]/.test(apiSrc));
-    ok('index.html 이 app.js 새 버전을 부른다', /js\/app\.js\?v=20261130b/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
+    ok('index.html 이 app.js 새 버전을 부른다', /js\/app\.js\?v=20261130c/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
   } catch (err) {
     ok('공통 실패·기다림 안내 시험', false, (err && err.stack) || err);
   }
@@ -3567,7 +3588,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('화면: 설명란 해시태그가 운영 트랙 색을 따른다', /trackTagList\(brandTrack, f\)/.test(pvSrc));
     ok('화면: 상품명·사진·특징 3칸은 트랙 패널 밖(사실 카드)에 있다 — 전환해도 지우지 않는다', /const kpEls = slotValues\.map/.test(pvSrc) && pvSrc.indexOf('switchBrand') < pvSrc.indexOf('const kpEls'));
     ok('화면: 트랙을 바꿔도 스튜디오로 넘길 브랜드가 함께 바뀐다', /let brand = brandOfTrack\(brandTrack\)/.test(pvSrc) && /brand = plan\.brand/.test(pvSrc));
-    ok('index.html: 새 화면 캐시 버전(js/app.js · studio.css c)', /js\/app\.js\?v=20261130b/.test(idxSrc) && /css\/studio\.css\?v=20261128a/.test(idxSrc));
+    ok('index.html: 새 화면 캐시 버전(js/app.js · studio.css c)', /js\/app\.js\?v=20261130c/.test(idxSrc) && /css\/studio\.css\?v=20261128a/.test(idxSrc));
 
     /* ⑩ 화면을 실제로 그려 본다(가짜 DOM) — 트랙을 바꿔도 적은 값이 남는지, 실패하면 5단계가 뜨는지 */
     {
@@ -3836,7 +3857,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
         ok('기본 카드는 1080×1350(4:5)로 그린다', c45 && c45.width === 1080 && c45.height === 1350, c45 && [c45.width, c45.height]);
         const c34 = SC.drawCard(card, null, { aspect: '3:4' });
         ok('3:4 를 고르면 1080×1440 으로 그린다', c34 && c34.width === 1080 && c34.height === 1440, c34 && [c34.width, c34.height]);
-        ok('3:4 카드에도 워터마크가 아래(1386)에 그려진다', c34 && c34.texts.some((t) => t.str === '@s2ongrae' && t.y === 1386), c34 && c34.texts.filter((t) => /@/.test(t.str)));
+        ok('3:4 카드에도 워터마크가 아래(1386)에 그려진다', c34 && c34.texts.some((t) => t.str === '@daejeon_daily' && t.y === 1386), c34 && c34.texts.filter((t) => /@/.test(t.str)));
       } finally {
         global.document = prevDoc;
       }
@@ -3972,8 +3993,8 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('quickApprove: 승인·반려를 전용 액션으로 보낸다', /igCardApprove\(/.test(qaSrc2) && /igCardReject\(/.test(qaSrc2));
     ok('api: ig_card_draft_run · ig_card_review 를 부른다', /ig_card_draft_run/.test(apiSrc2) && /ig_card_review/.test(apiSrc2) && /newIdempotencyKey\('igreview'\)/.test(apiSrc2));
     ok('api: 재시도 규칙은 그대로(429/5xx·ERR_BUSY 3회)', /RETRY_DELAYS = \[800, 1600, 3200\]/.test(apiSrc2));
-    ok('index.html: studioCanvas 를 새 버전으로 부른다', /studioCanvas\.js\?v=20261128a/.test(fs.readFileSync(path.join(ROOT, 'js', 'createStudio.js'), 'utf8') + qaSrc2));
-    ok('index.html: 새 화면 캐시 버전(app.js · style.css m2-39 · v2-m75)', /js\/app\.js\?v=20261130b/.test(html2) && /css\/style\.css\?v=m2-39/.test(html2) && /v2-m75/.test(html2));
+    ok('index.html: studioCanvas 를 새 버전으로 부른다', /studioCanvas\.js\?v=20261130c/.test(fs.readFileSync(path.join(ROOT, 'js', 'createStudio.js'), 'utf8') + qaSrc2));
+    ok('index.html: 새 화면 캐시 버전(app.js · style.css m2-39 · v2-m76)', /js\/app\.js\?v=20261130c/.test(html2) && /css\/style\.css\?v=m2-39/.test(html2) && /v2-m76/.test(html2));
     ok('카드뉴스 카드도 innerHTML 을 쓰지 않는다', !/\.innerHTML\s*=|outerHTML|insertAdjacentHTML/.test(qaSrc2));
   } catch (err) {
     ok('인스타 카드뉴스 초안 화면 시험', false, (err && err.stack) || err);
@@ -4209,7 +4230,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     const cssT = fs.readFileSync(path.join(ROOT, 'css', 'style.css'), 'utf8');
     ok('폰 360px: 막대는 100% 폭 · 손가락 끌기는 브라우저 스크롤을 막는다', /\.tl-bar \{[^}]*width: 100%/.test(cssT) && /\.tl-bar \{[^}]*touch-action: none/.test(cssT));
     ok('폰 360px: 9:16 무대는 300px 까지 · 고정 px 폭을 쓰지 않는다', /\.tl-stage \{[^}]*max-width: 300px/.test(cssT) && !/\.tl-(bar|stage|lane)[^{]*\{[^}]*width: (3[7-9]\d|4\d\d)px/.test(cssT));
-    ok('index.html 캐시 버전·빌드 라벨을 올렸다(style m2-39 · v2-m75)', /css\/style\.css\?v=m2-39/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')) && /v2-m75/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
+    ok('index.html 캐시 버전·빌드 라벨을 올렸다(style m2-39 · v2-m76)', /css\/style\.css\?v=m2-39/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')) && /v2-m76/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
 
     /* ⑩ 화면을 실제로 그려 본다(가짜 DOM) — 영상 없이도 컷·자막 트랙이 그려지나 */
     {
@@ -4371,7 +4392,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     };
     const photo3 = { width: 2000, height: 1500 };
     const cover3 = drawSpy3({ no: 1, kicker: '봉명동', headline: '대기 30분', body: '그래도 갑니다' }, photo3, { index: 0, total: 4 });
-    ok('cover: 카운터·kicker·헤드라인·브랜드·워터마크가 다 그려진다', ['01/04', '봉명동', '대기 30분', '대전 청년', '@s2ongrae'].every((s) => cover3.spy.texts.some((t) => t.s === s)), cover3.spy.texts.map((t) => t.s));
+    ok('cover: 카운터·kicker·헤드라인·브랜드·워터마크가 다 그려진다', ['01/04', '봉명동', '대기 30분', '대전 청년', '@daejeon_daily'].every((s) => cover3.spy.texts.some((t) => t.s === s)), cover3.spy.texts.map((t) => t.s));
     ok('cover: 사진을 풀블리드 배경으로 쓴다', cover3.spy.images === 1);
     ok('자간 -0.02em 을 건다', cover3.spy.spacing.indexOf('-0.02em') >= 0, cover3.spy.spacing);
     const body3 = drawSpy3({ no: 2, kicker: '메뉴', headline: '삼겹 16,000원', body: '반찬 8가지', emphasis: '16,000원' }, photo3, { index: 1, total: 4 });
@@ -4466,7 +4487,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     eq('자리가 숫자가 아니면 0', QA3.saveIndexOf({ _saveIndex: 'x' }, 3), 0);
     const qaSaveSrc = fs.readFileSync(path.join(ROOT, 'js', 'quickApprove.js'), 'utf8');
     ok('전체 저장이 복제본을 indexOf 로 찾지 않는다', !/cards\.indexOf\(c\)/.test(qaSaveSrc) && /saveIndexOf\(c, cards\.length\)/.test(qaSaveSrc));
-    ok('app.js 가 quickApprove 새 버전을 부른다(캐시)', /quickApprove\.js\?v=20261129b/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8')));
+    ok('app.js 가 quickApprove 새 버전을 부른다(캐시)', /quickApprove\.js\?v=20261130c/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8')));
 
     const realPost3 = apimod3.api.post;
     const asked3 = [];
@@ -4560,7 +4581,17 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     const lay = PP.cardLayout(card, { preset: '4:5', brand: 'daejeon_youth' });
     const names = lay.layers.map((l) => l.name);
     ok('레이아웃: 사진 자리·제목·본문·출처 레이어가 있다', ['사진 자리', '제목', '본문', '출처'].every((n) => names.indexOf(n) >= 0), names);
-    ok('레이아웃: 워터마크 기본값은 @s2ongrae · 45%', (() => { const w = lay.layers.find((l) => l.name === '워터마크'); return w && w.text === '@s2ongrae' && w.opacity === 45; })());
+    ok('레이아웃: 워터마크 기본값은 그 트랙 계정(A @daejeon_daily) · 45%', (() => { const w = lay.layers.find((l) => l.name === '워터마크'); return w && w.text === '@daejeon_daily' && w.opacity === 45; })());
+    const dmForWm = await import('file://' + path.join(ROOT, 'js', 'designModel.js'));
+    ok('레이아웃: 트랙 B 는 @m2ow.mari · 문구표가 js/designModel.js 와 같다', (() => {
+      const b = PP.cardLayout(card, { preset: '4:5', brand: 'ppiyak_kimmary' }).layers.find((l) => l.name === '워터마크');
+      return b && b.text === '@m2ow.mari' && JSON.stringify(PP.PHOTOPEA_WATERMARK_BY_BRAND) === JSON.stringify(dmForWm.WATERMARK_BY_BRAND);
+    })());
+    ok('레이아웃: 옛 기본값(@s2ongrae)을 넘겨도 트랙 계정으로 바뀐다(직접 문구는 그대로)', (() => {
+      const w = PP.cardLayout(card, { preset: '4:5', brand: 'ppiyak_kimmary', watermarkText: '@s2ongrae' }).layers.find((l) => l.name === '워터마크');
+      const mine = PP.cardLayout(card, { preset: '4:5', brand: 'ppiyak_kimmary', watermarkText: '@my_handle' }).layers.find((l) => l.name === '워터마크');
+      return w && w.text === '@m2ow.mari' && mine && mine.text === '@my_handle';
+    })());
     ok('레이아웃: 사진 자리는 규격의 frame 자리', (() => { const f = lay.layers.find((l) => l.name === '사진 자리'); return f && f.x === p45.frame.x && f.w === p45.frame.w && f.y === p45.frame.y; })());
     ok('레이아웃: 글자는 모두 캔버스 안에 있다', lay.layers.filter((l) => l.kind === 'text').every((l) => l.x >= 0 && l.x < lay.width && l.y > 0 && l.y < lay.height));
     ok('레이아웃: 문서 이름에 브랜드·카드 번호·규격이 들어간다', /대전 청년/.test(lay.docName) && /카드 2/.test(lay.docName) && /4:5/.test(lay.docName), lay.docName);
@@ -4655,8 +4686,8 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('화면: 스튜디오 피드 카드에도 포토피아 링크가 붙는다', /photopeaCardLink\(card, ctx\)/.test(csSrc2) && /포토피아/.test(csSrc2));
     ok('화면: 잘렸으면 누를 때 알린다(조용히 잘리지 않게)', /plan\.note/.test(qaSrc2) && /plan\.note/.test(csSrc2));
     ok('app.js 가 새 버전을 부른다(캐시): quickApprove · createStudio',
-      /quickApprove\.js\?v=20261129b/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8'))
-      && /createStudio\.js\?v=20261129b/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8')));
+      /quickApprove\.js\?v=20261130c/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8'))
+      && /createStudio\.js\?v=20261130c/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8')));
     ok('설계 문서가 저장소에 있다', fs.existsSync(path.join(ROOT, 'docs', 'PHOTOPEA_P1_v1.md')));
   } catch (err) {
     ok('포토피아 열기 링크 시험', false, (err && err.stack) || err);
