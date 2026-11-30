@@ -116,7 +116,7 @@ export function renderSeriesView(main, ctx) {
 
   const host = h('div', { id: 'series-host' });
   main.appendChild(host);
-  host.appendChild(loadingPanel(h, '기획 파일을 불러오는 중이에요…'));
+  host.appendChild(loadingPanel(h, subTab === 'ledger' ? '발행 대장을 불러오는 중이에요…' : '기획 파일을 불러오는 중이에요…'));
 
   ctx.main = main;
 
