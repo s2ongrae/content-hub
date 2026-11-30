@@ -5142,8 +5142,14 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('한도: sequence 한 항목 12초는 노트북 edit_seq 와 같은 값', VP.VM.SEQ_ITEM_MAX_SEC === 12 && VP.VM.SEQ_MAX_ITEMS === 60);
     const gasSrcVm = fs.readFileSync(path.join(ROOT, 'gas', 'Orders.gs'), 'utf8');
     ok('GAS 도 같은 sequence 한도(0.3~12초 · 60항목 · 사진 0.6~15초)', /RENDER_SEQ_VIDEO_MIN = 0\.3/.test(gasSrcVm) && /RENDER_SEQ_VIDEO_MAX = 12/.test(gasSrcVm) && /RENDER_SEQ_MAX_ITEMS = 60/.test(gasSrcVm) && /RENDER_SEQ_PHOTO_MIN = 0\.6/.test(gasSrcVm) && /RENDER_SEQ_PHOTO_MAX = 15/.test(gasSrcVm));
-    const nbSeq = fs.readFileSync(path.join(ROOT, '..', 'hub-agent', 'notebook-agent', 'lib', 'edit_seq.js'), 'utf8');
-    ok('노트북 edit_seq 와 값이 같다(12초·60항목·0.3·0.6~15)', /MAX_VIDEO_S = 12/.test(nbSeq) && /MAX_ITEMS = 60/.test(nbSeq) && /MIN_VIDEO_S = 0\.3/.test(nbSeq) && /MIN_PHOTO_S = 0\.6/.test(nbSeq) && /MAX_PHOTO_S = 15/.test(nbSeq));
+    /* 노트북 사본은 이 저장소에 없다 — 있으면 값이 같은지 보고, 없으면(CI) 건너뛴다. */
+    const nbSeqPath = path.join(ROOT, '..', 'hub-agent', 'notebook-agent', 'lib', 'edit_seq.js');
+    if (fs.existsSync(nbSeqPath)) {
+      const nbSeq = fs.readFileSync(nbSeqPath, 'utf8');
+      ok('노트북 edit_seq 와 값이 같다(12초·60항목·0.3·0.6~15)', /MAX_VIDEO_S = 12/.test(nbSeq) && /MAX_ITEMS = 60/.test(nbSeq) && /MIN_VIDEO_S = 0\.3/.test(nbSeq) && /MIN_PHOTO_S = 0\.6/.test(nbSeq) && /MAX_PHOTO_S = 15/.test(nbSeq));
+    } else {
+      ok('노트북 edit_seq 사본이 없는 환경(CI) — 값 대조는 로컬에서만', true);
+    }
 
     /* ② 자막 크기 — 스펙 36/44/52 의 **비율**을 지켜 1080 캔버스로 옮겼다 */
     ok('자막 크기 프리셋 3단계(작게·기본·크게) = 56/68/80 캔버스 px', VP.CAPTION_SIZES.map((c) => c.px).join(',') === '56,68,80' && VP.CAPTION_SIZES.map((c) => c.label).join(',') === '작게,기본,크게');
