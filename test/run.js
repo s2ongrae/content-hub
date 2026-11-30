@@ -3427,7 +3427,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('오프라인이면 30초를 기다리지 않고 바로 ERR_OFFLINE', /navigator\.onLine === false/.test(apiSrc) && /ERR_OFFLINE/.test(apiSrc));
     ok('서버가 준 retry_after_ms 를 먼저 존중한다(최대 8초)', /retry_after_ms/.test(apiSrc) && /retryDelayMs\(err, attempt\)/.test(apiSrc) && /Math\.min\(asked, 8000\)/.test(apiSrc));
     ok('기존 재시도 규칙(429/5xx·ERR_BUSY 3회)은 그대로', /RETRY_DELAYS = \[800, 1600, 3200\]/.test(apiSrc));
-    ok('index.html 이 app.js 새 버전을 부른다', /js\/app\.js\?v=20261130g/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
+    ok('index.html 이 app.js 새 버전을 부른다', /js\/app\.js\?v=20261130h/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
   } catch (err) {
     ok('공통 실패·기다림 안내 시험', false, (err && err.stack) || err);
   }
@@ -3632,7 +3632,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('화면: 설명란 해시태그가 운영 트랙 색을 따른다', /trackTagList\(brandTrack, f\)/.test(pvSrc));
     ok('화면: 상품명·사진·특징 3칸은 트랙 패널 밖(사실 카드)에 있다 — 전환해도 지우지 않는다', /const kpEls = slotValues\.map/.test(pvSrc) && pvSrc.indexOf('switchBrand') < pvSrc.indexOf('const kpEls'));
     ok('화면: 트랙을 바꿔도 스튜디오로 넘길 브랜드가 함께 바뀐다', /let brand = brandOfTrack\(brandTrack\)/.test(pvSrc) && /brand = plan\.brand/.test(pvSrc));
-    ok('index.html: 새 화면 캐시 버전(js/app.js · studio.css c)', /js\/app\.js\?v=20261130g/.test(idxSrc) && /css\/studio\.css\?v=20261128a/.test(idxSrc));
+    ok('index.html: 새 화면 캐시 버전(js/app.js · studio.css c)', /js\/app\.js\?v=20261130h/.test(idxSrc) && /css\/studio\.css\?v=20261128a/.test(idxSrc));
 
     /* ⑩ 화면을 실제로 그려 본다(가짜 DOM) — 트랙을 바꿔도 적은 값이 남는지, 실패하면 5단계가 뜨는지 */
     {
@@ -4038,7 +4038,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('api: ig_card_draft_run · ig_card_review 를 부른다', /ig_card_draft_run/.test(apiSrc2) && /ig_card_review/.test(apiSrc2) && /newIdempotencyKey\('igreview'\)/.test(apiSrc2));
     ok('api: 재시도 규칙은 그대로(429/5xx·ERR_BUSY 3회)', /RETRY_DELAYS = \[800, 1600, 3200\]/.test(apiSrc2));
     ok('index.html: studioCanvas 를 새 버전으로 부른다', /studioCanvas\.js\?v=20261130d/.test(fs.readFileSync(path.join(ROOT, 'js', 'createStudio.js'), 'utf8') + qaSrc2));
-    ok('index.html: 새 화면 캐시 버전(app.js · style.css m2-39 · v2-m80)', /js\/app\.js\?v=20261130g/.test(html2) && /css\/style\.css\?v=m2-39/.test(html2) && /v2-m80/.test(html2));
+    ok('index.html: 새 화면 캐시 버전(app.js · style.css m2-39 · v2-m81)', /js\/app\.js\?v=20261130h/.test(html2) && /css\/style\.css\?v=m2-39/.test(html2) && /v2-m81/.test(html2));
     ok('카드뉴스 카드도 innerHTML 을 쓰지 않는다', !/\.innerHTML\s*=|outerHTML|insertAdjacentHTML/.test(qaSrc2));
   } catch (err) {
     ok('인스타 카드뉴스 초안 화면 시험', false, (err && err.stack) || err);
@@ -4274,7 +4274,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     const cssT = fs.readFileSync(path.join(ROOT, 'css', 'style.css'), 'utf8');
     ok('폰 360px: 막대는 100% 폭 · 손가락 끌기는 브라우저 스크롤을 막는다', /\.tl-bar \{[^}]*width: 100%/.test(cssT) && /\.tl-bar \{[^}]*touch-action: none/.test(cssT));
     ok('폰 360px: 9:16 무대는 300px 까지 · 고정 px 폭을 쓰지 않는다', /\.tl-stage \{[^}]*max-width: 300px/.test(cssT) && !/\.tl-(bar|stage|lane)[^{]*\{[^}]*width: (3[7-9]\d|4\d\d)px/.test(cssT));
-    ok('index.html 캐시 버전·빌드 라벨을 올렸다(style m2-39 · v2-m80)', /css\/style\.css\?v=m2-39/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')) && /v2-m80/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
+    ok('index.html 캐시 버전·빌드 라벨을 올렸다(style m2-39 · v2-m81)', /css\/style\.css\?v=m2-39/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')) && /v2-m81/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
 
     /* ⑩ 화면을 실제로 그려 본다(가짜 DOM) — 영상 없이도 컷·자막 트랙이 그려지나 */
     {
@@ -5032,19 +5032,50 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
       ok('대장 상태: 모르는 값은 계획으로 되돌린다', SL2.normalizeStatus('PUBLISHED') === 'PUBLISHED' && SL2.normalizeStatus('nope') === 'PLANNED' && SL2.statusLabel('UPLOADING') === '올리는 중');
       ok('대장 태그 문구 = 영상에 굽는 문구', SL2.seriesTagLine('#06') === '대전 청년 추천 꿀템 #06' && SL2.seriesTagLine(6, '다른 이름') === '다른 이름 #06');
 
+      /* ②' 채널 링크 — 빈 칸·순서·병합·검사 */
+      const L0 = SL2.normalizeLinks({ youtube: ' https://youtu.be/a ', instagram: '', clip: null, tiktok: 'https://x.y/z' });
+      ok('대장 링크: 빈 칸은 빼고 문자열만 남긴다(모르는 채널도 버리지 않는다)',
+        L0.youtube === 'https://youtu.be/a' && !('instagram' in L0) && !('clip' in L0) && L0.tiktok === 'https://x.y/z');
+      ok('대장 링크: 화면은 아는 채널만 유튜브·인스타·클립 순서로 그린다',
+        SL2.episodeLinks({ links: { clip: 'https://naver.me/x', youtube: 'https://youtu.be/a' } }).map((x) => x.label).join(',') === '유튜브,클립');
+      ok('대장 링크: http(s) 주소만 통과', SL2.isHttpUrl('https://a.b') === true && SL2.isHttpUrl('youtube.com/x') === false && SL2.isHttpUrl('') === false);
+      const withLinks = SL2.patchEntry({ entries: {} }, '#05', { status: 'PUBLISHED', links: { youtube: 'https://youtu.be/q' } });
+      const e5 = SL2.flattenEpisodes(SL2.mergeSaved(seedLedger, withLinks)).filter((e) => e.no === '#05')[0];
+      ok('대장 링크: 화면에서 고친 링크가 덮어쓰이고 상태와 같이 남는다', e5.links.youtube === 'https://youtu.be/q' && e5.status === 'PUBLISHED');
+      const badLinks = { meta: { series_id: 'x' }, rounds: [{ round: 1, episodes: [
+        { no: '#01', links: { youtube: 'naver.me/a' } },
+        { no: '#02', links: { youtube: 'https://youtu.be/a' } },
+        { no: '#03', links: { youtube: 'https://youtu.be/a' } }
+      ] }] };
+      const vBad = SL2.validateLedger(badLinks);
+      ok('대장 링크 검사: http(s)가 아니거나 두 편에 같은 링크가 적히면 걸린다',
+        vBad.ok === false && vBad.errors.some((x) => /http\(s\)/.test(x)) && vBad.errors.some((x) => /같은 링크/.test(x)), vBad.errors);
+
       /* ③ 시드 자체 — 1차 5편 + 2차 5종 */
       const v = SL2.validateLedger(seedLedger);
       ok('시드 대장이 검사를 통과한다(번호 겹침·빈 목록 없음)', v.ok === true, v.errors);
       const eps = SL2.flattenEpisodes(seedLedger);
       ok('시드: 1차 5편 + 2차 5편 = 10편 · 번호 #01~#10', eps.length === 10 && eps.map((e) => e.no).join(',') === '#01,#02,#03,#04,#05,#06,#07,#08,#09,#10', eps.map((e) => e.no));
-      ok('시드: 1차 5종 상품명이 피원 목록과 같다', eps.slice(0, 5).map((e) => e.product).join('·') === '듀플렉스·들꽃잠·깔창·가습기·온수매트');
+      ok('시드: 1차 5종 상품명이 피원 목록과 같다', eps.slice(0, 5).map((e) => e.product).join('·') === '듀플렉스 온풍기·들꽃잠 배찜질팩·워킹보감 깔창·일리안 미니 가습기·비티일렉스 온수매트');
       ok('시드: 2차 5종 상품명이 오더와 같다', eps.slice(5).map((e) => e.product).join('·') === '난방텐트·온열침대·파티션히터·탄소전기요·방풍비닐');
-      ok('시드: 1차는 발행 완료로 단정하지 않는다(확인 전 = 올리는 중)', eps.slice(0, 5).every((e) => e.status === 'UPLOADING'));
+      ok('시드: 1차 5편은 모두 발행 완료(피원이 공개 링크 확인)', eps.slice(0, 5).every((e) => e.status === 'PUBLISHED'));
+      const WANT_LINKS = [
+        'https://youtube.com/shorts/Cm43yl1DKg8|https://www.instagram.com/reel/DgWjG0dvh6B/|https://naver.me/5XcQbwpl',
+        'https://youtube.com/shorts/j1tgk6woDuQ|https://www.instagram.com/reel/DgWnuTdhvwg/|https://naver.me/FyAD1qi2',
+        'https://youtube.com/shorts/_raDqchdk-M|https://www.instagram.com/reel/DgWoDbChhlg/|https://naver.me/x9VfZMga',
+        'https://youtube.com/shorts/h-ScBWmjB4o|https://www.instagram.com/reel/DgWoWaSNZsL/|https://naver.me/Gjyr3UpX',
+        'https://youtube.com/shorts/R0RCGfKjOdo|https://www.instagram.com/reel/DgWopJwBoV3/|https://naver.me/5g4A7cEU'
+      ];
+      const gotLinks = eps.slice(0, 5).map((e) => SL2.episodeLinks(e).map((L) => L.url).join('|'));
+      ok('시드: 1차 3채널 링크 15건이 피원이 준 값 그대로(유튜브·인스타·클립 순서)', gotLinks.join(' ') === WANT_LINKS.join(' '), gotLinks);
+      ok('시드: 링크가 붙은 편은 채널 이름도 유튜브·인스타·클립 순서', eps.slice(0, 5).every((e) => SL2.episodeLinks(e).map((L) => L.channel).join(',') === 'youtube,instagram,clip'));
+      ok('시드: 3채널 링크 합계 = 15건', SL2.ledgerStats(seedLedger).links === 15, SL2.ledgerStats(seedLedger).links);
+      ok('시드: 제목·발행일은 확인 전이라 지어내지 않고 비워 둔다', eps.slice(0, 5).every((e) => e.title === '' && e.published_at === ''));
       ok('시드: 2차 메타에 해시태그·키워드·채울 값·고지가 있다', eps.slice(5).every((e) => e.meta && e.meta.hashtags.length && e.meta.keywords.length && e.meta.facts_to_measure.length && /제휴/.test(e.meta.disclosure)));
       ok('시드: 2차 메타는 가격을 지어내지 않고 [가격: 미확인] 슬롯으로 둔다', eps.slice(5).every((e) => e.meta.description_lines.join(' ').indexOf('[가격: 미확인]') >= 0));
       ok('시드: 2차 전기제품은 안전인증·소비전력 확인을 적어 둔다', eps.slice(6).slice(0, 3).every((e) => /안전인증|소비전력|문구/.test(e.meta.safety_notes.join(' '))));
       ok('대장 새로 적을 번호 = #11 (2차까지 적혀 있으니까)', SL2.nextEpisodeNo(seedLedger) === '#11' && SL2.ledgerStats(seedLedger).next_no === '#11', SL2.nextEpisodeNo(seedLedger));
-      ok('영상에 넣을 다음 편 번호 = 아직 안 만든 첫 편 #06 (1차는 올리는 중이라 건너뛴다)', SL2.nextToProduce(seedLedger) === '#06' && SL2.ledgerStats(seedLedger).next_produce_no === '#06', SL2.nextToProduce(seedLedger));
+      ok('영상에 넣을 다음 편 번호 = 아직 안 만든 첫 편 #06 (1차는 발행 완료라 건너뛴다)', SL2.nextToProduce(seedLedger) === '#06' && SL2.ledgerStats(seedLedger).next_produce_no === '#06', SL2.nextToProduce(seedLedger));
       ok('모두 발행·건너뜀이면 영상에 넣을 번호는 대장 끝 + 1', SL2.nextToProduce({ rounds: [{ round: 1, episodes: [{ no: '#01', status: 'PUBLISHED' }, { no: '#02', status: 'SKIPPED' }] }] }) === '#03');
 
       /* ④ 사람이 고친 값 합치기 — 원본 시드는 그대로 */
@@ -5053,7 +5084,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
       const m6 = SL2.flattenEpisodes(merged).filter((e) => e.no === '#06')[0];
       const seed6 = SL2.flattenEpisodes(seedLedger).filter((e) => e.no === '#06')[0];
       ok('대장: 고친 상태·제목이 덮어쓰이고 함께 둔 메타도 남는다', m6.status === 'EDITING' && m6.title === '난방텐트 3만원대' && m6.product === '난방텐트' && !!m6.meta && m6.meta.hashtags.length > 0, m6);
-      ok('대장: 라운드가 다른 같은 모양 편이 서로 섞이지 않는다(1차 #01 은 그대로)', SL2.flattenEpisodes(merged).filter((e) => e.no === '#01')[0].status === 'UPLOADING');
+      ok('대장: 라운드가 다른 같은 모양 편이 서로 섞이지 않는다(1차 #01 은 그대로)', SL2.flattenEpisodes(merged).filter((e) => e.no === '#01')[0].status === 'PUBLISHED');
       ok('대장: 시드 원본은 바뀌지 않는다', seed6.status === 'PLANNED' && seed6.title === '');
       ok('대장: 저장값이 깨져 있으면 빈 대장(예외 없음)', SL2.readSaved({ getItem: () => '{broken' }).entries && Object.keys(SL2.readSaved({ getItem: () => '{broken' }).entries).length === 0);
       ok('대장: 저장이 실패해도 던지지 않는다', SL2.writeSaved({ entries: {} }, { setItem: () => { throw new Error('quota'); } }) === false);
@@ -5065,6 +5096,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
       ok('화면: ⑦ 이 업로드 문구 복사·발행 대장 이동을 붙̂다', /uploadCopyText\(/.test(pv2) && /goSeries\('ledger'/.test(pv2));
       ok('화면: 연재 첫 문장 탭도 같은 publishChecklist 를 쓴다', /publishChecklist\(/.test(sv2) && /올릴 때 점검 — 유튜브/.test(sv2));
       ok('화면: 발행 대장 탭이 있다(loadLedger · renderLedger)', /'ledger', '발행 대장'/.test(sv2) && /function renderLedger\(/.test(sv2) && /SL\.mergeSaved\(/.test(sv2));
+      ok('화면: 대장 편마다 채널별 링크 3칸과 링크 열기 칩을 그린다', /LEDGER_CHANNELS\.map/.test(sv2) && /SL\.episodeLinks\(e\)/.test(sv2) && /링크 열기/.test(sv2));
       ok('화면: 대장에서 초안 카드를 만들 수 있다(2차 메타 → 현황 보드)', /api\.createContent\(/.test(sv2) && /현황 보드에 초안 카드로 넣기/.test(sv2));
       ok('화면: 두 화면 모두 innerHTML 을 쓰지 않는다', !/\.innerHTML\s*=|outerHTML|insertAdjacentHTML/.test(pv2 + sv2));
       ok('대장 시드도 배포된다(seeds/ 에 있고 GitHub Pages 가 통째로 올린다)', fs.existsSync(path.join(ROOT, 'seeds', 'series_ledger_kkultem.json')));

@@ -17,7 +17,7 @@ import { renderStudio } from './studioView.js?v=20261126c';
 import { loadFormulas, scoreHook } from './yt/hookscore.js';
 import { loadingPanel, errorPanel } from './uiState.js?v=20261126a';
 import { copyText } from './clipboard.js?v=20261126a';
-import * as SL from './seriesLedger.js?v=20261130f';
+import * as SL from './seriesLedger.js?v=20261130g';
 import { aiLabelState, publishChecklist, uploadCopyText } from './publishMeta.js?v=20261130e';
 
 const PACK_URL = 'seeds/series_pack_2026w47.json';
@@ -173,7 +173,7 @@ function renderLedger(host, brand, ctx) {
   const statLine = h('p', { class: 'hint' });
   const paintStat = () => {
     const s = SL.ledgerStats(ledger);
-    statLine.textContent = `발행 ${s.published}/${s.total}편 · 남은 ${s.open}편 · 다음에 만들 편 ${s.next_produce_no} (${SL.seriesTagLine(s.next_produce_no, name)})`
+    statLine.textContent = `발행 ${s.published}/${s.total}편 · 3채널 링크 ${s.links}건 · 남은 ${s.open}편 · 다음에 만들 편 ${s.next_produce_no} (${SL.seriesTagLine(s.next_produce_no, name)})`
       + (s.next_produce_no === s.next_no ? '' : ` · 대장에 새로 적을 번호 ${s.next_no}`);
   };
 
@@ -211,8 +211,40 @@ function renderLedger(host, brand, ctx) {
 
       const titleIn = h('input', { class: 'pr-in', type: 'text', maxlength: '120', value: e.title, 'aria-label': e.no + ' 제목', placeholder: '발행한 제목 그대로(비워 두면 미기재)' });
       titleIn.addEventListener('change', () => { const v = titleIn.value.trim(); e.title = v; save(e.no, { title: v }); });
-      const urlIn = h('input', { class: 'pr-in', type: 'url', inputmode: 'url', maxlength: '300', value: e.url, 'aria-label': e.no + ' 링크', placeholder: 'https://youtube.com/shorts/…' });
-      urlIn.addEventListener('change', () => { const v = urlIn.value.trim(); e.url = v; save(e.no, { url: v }); });
+
+      /* 링크는 채널별로 적는다 — 편 하나가 유튜브·인스타·클립 세 곳에 올라간다. */
+      const chipRow = h('div', { class: 'row', style: 'margin-top:4px;flex-wrap:wrap;gap:4px' });
+      const paintChips = () => {
+        const live = SL.episodeLinks(e);
+        chipRow.replaceChildren();
+        chipRow.hidden = live.length === 0;
+        live.forEach((L) => {
+          chipRow.appendChild(h('a', {
+            class: 'tag', href: L.url, target: '_blank', rel: 'noopener noreferrer',
+            text: L.label + ' 열기', 'aria-label': e.no + ' ' + L.label + ' 링크 열기'
+          }));
+        });
+      };
+      paintChips();
+
+      const linkFields = SL.LEDGER_CHANNELS.map((ch) => {
+        const inp = h('input', {
+          class: 'pr-in', type: 'url', inputmode: 'url', maxlength: '300',
+          value: (e.links && e.links[ch.id]) || '',
+          'aria-label': e.no + ' ' + ch.label + ' 링크',
+          placeholder: ch.placeholder
+        });
+        inp.addEventListener('change', () => {
+          const next = Object.assign({}, SL.normalizeLinks(e.links));
+          const v = inp.value.trim();
+          if (v) next[ch.id] = v; else delete next[ch.id];
+          e.links = next;
+          save(e.no, { links: next });
+          paintChips();
+        });
+        return h('label', { class: 'pr-field' }, h('span', { class: 'pr-label', text: ch.label + ' 링크' }), inp);
+      });
+
       const dateIn = h('input', { class: 'pr-in', type: 'date', value: e.published_at, 'aria-label': e.no + ' 발행일' });
       dateIn.addEventListener('change', () => { const v = dateIn.value; e.published_at = v; save(e.no, { published_at: v }); });
       const statusSel = h('select', { class: 'pr-sel', 'aria-label': e.no + ' 상태' },
@@ -231,9 +263,10 @@ function renderLedger(host, brand, ctx) {
           badge,
           h('button', { class: 'ghost-btn sm', type: 'button', text: open ? '접기' : '자세히', 'aria-expanded': open ? 'true' : 'false',
             onclick: () => { ledgerOpen = open ? null : e.no; renderLedger(host, brand, ctx); } })),
+        chipRow,
         open ? h('div', { style: 'margin-top:8px' },
           h('label', { class: 'pr-field' }, h('span', { class: 'pr-label', text: '제목(발행한 그대로)' }), titleIn),
-          h('label', { class: 'pr-field' }, h('span', { class: 'pr-label', text: '링크' }), urlIn),
+          ...linkFields,
           h('div', { class: 'pr-two' },
             h('label', { class: 'pr-field' }, h('span', { class: 'pr-label', text: '발행일' }), dateIn),
             h('label', { class: 'pr-field' }, h('span', { class: 'pr-label', text: '상태' }), statusSel)),
@@ -247,7 +280,7 @@ function renderLedger(host, brand, ctx) {
   host.appendChild(h('div', { class: 'panel' },
     h('h3', null, '대장 읽는 법'),
     h('p', { class: 'hint', text: '① 영상을 만들기 전에 [다음 편 태그 문구 복사]로 번호를 확인해 스튜디오 시리즈 칸에 넣어요(아직 안 만든 첫 편 번호).' }),
-    h('p', { class: 'hint', text: '② 올린 뒤에는 제목·링크·발행일을 채우고 상태를 [발행 완료]로 바꿔요.' }),
+    h('p', { class: 'hint', text: '② 올린 뒤에는 채널별 링크(유튜브·인스타·클립)와 발행일을 채우고 상태를 [발행 완료]로 바꿔요.' }),
     h('p', { class: 'hint', text: '③ 2차처럼 메타가 미리 있는 편은 [메타]에 키워드·해시태그·채울 값을 두었어요 — 가격·소비전력 같은 사실값은 실측 전까지 [ ] 로 둡니다.' }),
     h('p', { class: 'hint', text: '숫자·링크는 확인한 값만 적어요. 확인하지 않은 값은 비워 두고, 채울 때 지어내지 않습니다.' })));
 }

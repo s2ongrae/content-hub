@@ -1,7 +1,7 @@
 {
   "meta": {
     "ledger_id": "KKULTEM-LEDGER",
-    "version": "1.0",
+    "version": "1.1",
     "updated_at": "2026-11-30",
     "series_id": "kkultem",
     "name": "대전 청년 추천 꿀템",
@@ -9,64 +9,90 @@
     "brand": "daejeon_youth",
     "numbering": "continue",
     "numbering_note": "1차 5편이 #01~#05 이므로 2차는 #06부터 이어 센다. 라운드마다 #01로 다시 세려면 이 파일의 no 를 바꾼다(화면·태그는 파일의 no 를 그대로 쓴다).",
-    "source": "피원 오더 Q-20261130-170448-thko. 1차 5편 상품명은 2026-11-30 13:44 클론(피원: 본계정 측에서 1차 업로드 마무리)으로 받은 목록이다.",
+    "source": "피원 오더 Q-20261130-170448-thko. 1차 5편 상품명은 2026-11-30 13:44 클론(피원: 본계정 측에서 1차 업로드 마무리)으로 받은 목록이고, 3채널 공개 링크 15건(유튜브·인스타·클립)은 2026-11-30 피원이 전달한 값이다.",
+    "links_note": "링크는 채널별로 links: { youtube, instagram, clip } 에 적는다(한 채널만 있으면 그 칸만 둔다). 확인하지 않은 채널은 칸을 비운다.",
     "rule": "사람이 확인한 값만 적는다(업로드 완료·링크·발행일). 확인하지 않은 제목·링크는 빈 칸으로 둔다. 허브는 이 대장을 시트·Drive 로 쓰지 않는다."
   },
   "rounds": [
     {
       "round": 1,
       "label": "1차",
-      "note": "쇼핑커넥트 5편. 상품명만 확인돼 제목·링크는 비어 있다. 발행 완료 여부가 확인되면 상태와 발행일을 바꾼다.",
+      "note": "쇼핑커넥트 5편. 2026-11-30 피원이 3채널 공개 링크 15건을 전달해 5편 모두 발행 완료로 바꿨다. 제목·발행일은 링크 화면에서 확인하지 않아 비워 둔다.",
       "episodes": [
         {
           "no": "#01",
           "round_ep": 1,
-          "product": "듀플렉스",
+          "product": "듀플렉스 온풍기",
           "title": "",
-          "url": "",
-          "status": "UPLOADING",
+          "url": "https://youtube.com/shorts/Cm43yl1DKg8",
+          "links": {
+            "youtube": "https://youtube.com/shorts/Cm43yl1DKg8",
+            "instagram": "https://www.instagram.com/reel/DgWjG0dvh6B/",
+            "clip": "https://naver.me/5XcQbwpl"
+          },
+          "status": "PUBLISHED",
           "published_at": "",
-          "note": "2026-11-30 13:44 피원 — 본계정 측에서 1차 5편 업로드 마무리 중. 업로드 완료·링크는 아직 확인되지 않았다."
+          "note": "2026-11-30 피원이 공개 링크 3건을 전달했다. 발행일은 링크 화면에서 확인하지 않았다."
         },
         {
           "no": "#02",
           "round_ep": 2,
-          "product": "들꽃잠",
+          "product": "들꽃잠 배찜질팩",
           "title": "",
-          "url": "",
-          "status": "UPLOADING",
+          "url": "https://youtube.com/shorts/j1tgk6woDuQ",
+          "links": {
+            "youtube": "https://youtube.com/shorts/j1tgk6woDuQ",
+            "instagram": "https://www.instagram.com/reel/DgWnuTdhvwg/",
+            "clip": "https://naver.me/FyAD1qi2"
+          },
+          "status": "PUBLISHED",
           "published_at": "",
-          "note": "위와 같음 — 발행 완료 확인 전에는 PUBLISHED 로 바꾸지 않는다."
+          "note": "2026-11-30 피원이 공개 링크 3건을 전달했다. 발행일은 링크 화면에서 확인하지 않았다."
         },
         {
           "no": "#03",
           "round_ep": 3,
-          "product": "깔창",
+          "product": "워킹보감 깔창",
           "title": "",
-          "url": "",
-          "status": "UPLOADING",
+          "url": "https://youtube.com/shorts/_raDqchdk-M",
+          "links": {
+            "youtube": "https://youtube.com/shorts/_raDqchdk-M",
+            "instagram": "https://www.instagram.com/reel/DgWoDbChhlg/",
+            "clip": "https://naver.me/x9VfZMga"
+          },
+          "status": "PUBLISHED",
           "published_at": "",
-          "note": "위와 같음."
+          "note": "2026-11-30 피원이 공개 링크 3건을 전달했다. 발행일은 링크 화면에서 확인하지 않았다."
         },
         {
           "no": "#04",
           "round_ep": 4,
-          "product": "가습기",
+          "product": "일리안 미니 가습기",
           "title": "",
-          "url": "",
-          "status": "UPLOADING",
+          "url": "https://youtube.com/shorts/h-ScBWmjB4o",
+          "links": {
+            "youtube": "https://youtube.com/shorts/h-ScBWmjB4o",
+            "instagram": "https://www.instagram.com/reel/DgWoWaSNZsL/",
+            "clip": "https://naver.me/Gjyr3UpX"
+          },
+          "status": "PUBLISHED",
           "published_at": "",
-          "note": "위와 같음."
+          "note": "2026-11-30 피원이 공개 링크 3건을 전달했다. 발행일은 링크 화면에서 확인하지 않았다."
         },
         {
           "no": "#05",
           "round_ep": 5,
-          "product": "온수매트",
+          "product": "비티일렉스 온수매트",
           "title": "",
-          "url": "",
-          "status": "UPLOADING",
+          "url": "https://youtube.com/shorts/R0RCGfKjOdo",
+          "links": {
+            "youtube": "https://youtube.com/shorts/R0RCGfKjOdo",
+            "instagram": "https://www.instagram.com/reel/DgWopJwBoV3/",
+            "clip": "https://naver.me/5g4A7cEU"
+          },
+          "status": "PUBLISHED",
           "published_at": "",
-          "note": "위와 같음."
+          "note": "2026-11-30 피원이 공개 링크 3건을 전달했다. 발행일은 링크 화면에서 확인하지 않았다."
         }
       ]
     },
