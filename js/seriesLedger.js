@@ -113,11 +113,19 @@ export function validateLedger(ledger) {
   return { ok: errors.length === 0, errors };
 }
 
-/** 다음 편 번호 — 대장에 적힌 가장 큰 번호 + 1. */
+/** 대장에 새로 적을 번호 — 대장에 적힌 가장 큰 번호 + 1 (없으면 #01). */
 export function nextEpisodeNo(ledger) {
   const nums = flattenEpisodes(ledger).map((e) => parseNo(e.no)).filter((n) => n !== null);
   if (!nums.length) return formatNo(1);
   return formatNo(Math.max.apply(null, nums) + 1);
+}
+
+/** 아직 만들지 않은 첫 편 — 영상에 넣을 번호는 이것(대장에 미리 적어 둔 편이 있으면 그 번호). */
+export const PRODUCE_STATUSES = ['PLANNED', 'SHOOTING', 'EDITING', 'READY'];
+export function nextToProduce(ledger) {
+  const eps = flattenEpisodes(ledger);
+  const hit = eps.filter((e) => PRODUCE_STATUSES.indexOf(e.status) >= 0)[0];
+  return hit ? hit.no : nextEpisodeNo(ledger);
 }
 
 /** 발행 편수·남은 편수·다음 번호. */
@@ -131,7 +139,8 @@ export function ledgerStats(ledger) {
     published: published,
     skipped: skipped,
     open: eps.length - published - skipped,
-    next_no: nextEpisodeNo(ledger),
+    next_no: nextEpisodeNo(ledger),          // 새로 적을 번호(대장 끝 + 1)
+    next_produce_no: nextToProduce(ledger),  // 영상에 넣을 번호(아직 안 만든 첫 편)
     next_open_no: nextOpen ? nextOpen.no : ''
   };
 }

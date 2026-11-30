@@ -19,7 +19,8 @@
 | 원본 | `seeds/series_ledger_kkultem.json` (읽기 전용) |
 | 고친 값 | 이 기기 `localStorage` `contenthub.series_ledger.v1` 에만 덮어 저장(제목·링크·발행일·상태) |
 | 시트·Drive | **쓰지 않는다** (`Contents` 40칸·GAS 무변경) |
-| 다음 편 번호 | 대장에 적힌 가장 큰 번호 + 1 (지금은 `#11` — 2차 5편까지 미리 적혀 있기 때문). 아직 발행 안 한 첫 편은 `next_open_no` |
+| 영상에 넣을 다음 편 번호 | 아직 만들지 않은 첫 편(`nextToProduce`, 지금은 `#06`). 1차는 '올리는 중'이라 건너뛴다 |
+| 대장에 새로 적을 번호 | 대장에 적힌 가장 큰 번호 + 1(`nextEpisodeNo`, 지금은 `#11` — 2차 5편까지 미리 적혀 있기 때문) |
 | 태그 문구 | `seriesTagLine(no)` = `대전 청년 추천 꿀템 #06` — 영상에 굽는 문구와 같은 함수(`js/designModel.js` `seriesLabel`)를 화면에서 같이 본다 |
 
 ### 번호 규칙
