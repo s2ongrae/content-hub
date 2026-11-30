@@ -40,7 +40,7 @@ kind: doc
 - **기본값 = 지금까지의 출력.** 아무것도 안 건드리면 `design` 키가 저장되지 않고(`null`), 노트북도 예전 코드 경로를 그대로 탄다 → 기존 카드·오더 회귀 0(시험이 바이트 동일로 고정).
 - 상한: 구간 6개 · 제목 20자 · 배지 16자 · 최소 0.3초. 값은 허브·노트북이 같은 규칙으로 정규화한다(`js/designModel.js` ↔ `lib/design.js`).
 
-## 프리셋 5종 (seeds/video_template.json `design.presets`)
+## 프리셋 6종 (seeds/video_template.json `design.presets`)
 
 | id | 이름 | 요지 |
 |---|---|---|
@@ -49,6 +49,7 @@ kind: doc
 | `neon` | 네온 옐로우 | 노란 글씨 + 번지는 빛 |
 | `box` | 자막 검정 박스 | 반투명 검정 판(70%·둥글기 18px) 위 흰 글씨 |
 | `mint` | 민트 포인트 | 민트 글씨 + 진한 테두리 |
+| `kkultem` | 꿀템 담백 | 검은 판 없이 2px 테두리 + 옅은 그림자 — 시리즈 기본 톤 |
 
 **가독성 하한**(막지 않고 경고만): ① 외곽선 2px 이상 ② 박스 진하기 40% 이상 ③ 그림자 70%+번짐 4 이하 중 하나.
 
@@ -140,6 +141,26 @@ kind: doc
 - 미리보기는 `font_fetch` 로 바이트를 받아 `FontFace` 에 `customFontAlias()` 별명으로 등록해 그린다(파일마다 별명이 달라 섞이지 않는다).
 - **woff2 는 화면 미리보기용**이다 — ffmpeg/freetype 이 woff2 를 풀지 못하므로 MP4 에 굽고 싶으면 같은 폰트의 ttf·otf 를 올려야 한다(화면 경고 `font_woff2`).
 - 노트북 `lib/design.js` 는 아직 `font` 값을 Pretendard 로만 다룬다 — 커스텀 폰트 굽기(`RENDER_FONTS_DIR`·`fontfile=`)는 @노트북 몫으로 남아 있다.
+
+## 시리즈 프리셋 — '대전 청년 추천 꿀템' (2026-11-30)
+
+피원 요청(`Q-20261130-133543-ov0f`)으로 **담백한 자막 톤 + 편 번호 태그**를 한 번에 고르는 시리즈 프리셋을 넣었다. 프리셋은 지금까지의 기본값을 바꾸지 않는다 — 고르면 그 카드에만 적용된다(기존 카드·오더 회귀 0).
+
+| 무엇 | 어디 | 값 |
+|---|---|---|
+| 시리즈 표 | `js/designModel.js` `SERIES_PRESETS` · `seeds/video_template.json` `design.series` · 노트북 `lib/design.js` | `kkultem` — 이름 '대전 청년 추천 꿀템', 트랙 A, 자막 프리셋 `kkultem` |
+| 넘버링 | `seriesLabel({id,ep})` | `대전 청년 추천 꿀템 #3` — 편 번호는 **사람이 넣는다**(1~999, 자동 증가 없음) |
+| 태그 자리 | `SERIES_TAG` | 상단 가운데 y=256 · 30px · `#FFF6EA` · 주황 밑줄 64×3 — 검은 판 없음 |
+| 담백 모드 | `design.series.soft`(기본 켜짐) | 구간 배지는 검정 알약 대신 글자 + 밑줄, 브랜드 뱃지는 둥근 모서리 + 82% 판, 훅 박스도 둥글게 |
+| 자막 톤 | 프리셋 `kkultem` + `caption.weight:'regular'` | 검은 판 없이 2px 테두리 · 옅은 그림자 · **얇은 흰 글씨**(ASS Bold 플래그 0) |
+| 풀블리드 | `photoRenderOrder` · `buildRenderPayload` · 노트북 `render.validate` | 사진은 여백·테두리 없이 꽉 채우고(켄번즈), 영상 입력이면 `fit:'crop'` — 직접 고른 프레임이 이긴다 |
+| 워터마크 | 기존 트랙 기본값 | `@daejeon_daily`(2026-11-30 반영분 그대로) |
+| 유튜브 AI 라벨 | `js/publishMeta.js` · `seeds/render_standard_v2.json` | 기본 **OFF**(`containsSyntheticMedia:false`, `alteredContent:false`) — AI 장면을 넣었다고 넘기면 켠다 |
+
+- 화면: 글자 디자인 패널의 **시리즈 넘버링** 칸(시리즈·편 번호·담백 모드) + 사진 스튜디오의 **시리즈** 칩. 시리즈를 고르면 자막 톤·굵기·태그가 함께 켜지고, '없음'으로 되돌리면 태그만 빠진다.
+- 노트북: `seriesAss()` 가 `SeriesTag`/`SeriesRule` 을 같은 ASS 한 장에 넣고, `report.design.series`(id·ep·label·burned·soft)를 남긴다. 시리즈가 없으면 0건 — 한 바이트도 달라지지 않는다.
+- 시리즈만 있고 자막을 직접 고치지 않은 카드는 렌더가 프리셋 톤을 적용한다. 자막을 고친 카드는 그 값이 이긴다.
+- 다른 트랙(B)에 시리즈를 붙이면 경고만 남긴다(막지 않는다).
 
 ## Phase 2 로 남긴 것
 

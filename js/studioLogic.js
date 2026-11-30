@@ -16,7 +16,10 @@ import { rhythmStats, lintRhythm, splitLongBlock } from './blogTone.js?v=2026112
 import { analyzeCompliance, withDisclosureNote, stripProfitLinks, nativeSteps, mergePasteSteps, DISCLOSURE_TEXT } from './blogCompliance.js?v=20261124b';
 import { buildStyleSkeleton, lintVoice as lintVoiceOf, lintQuality as lintQualityOf, kindOf as styleKindOf, titleOptions as styleTitleOptions, clipChars, clipLine, STYLE_DNA } from './blogStyle.js?v=20261127c';
 import { shortErrorText } from './uiState.js?v=20261126a';
-import { KARAOKE_DEFAULT, normalizeKaraoke } from './designModel.js?v=20261130c';
+import {
+  KARAOKE_DEFAULT, normalizeKaraoke,
+  normalizeSeries, applySeriesPreset, defaultDesign, normalizeDesign, hasCaptionDesign
+} from './designModel.js?v=20261130d';
 import { MODES as PLATFORM_MODES, choicePlatform, PLATFORM_CHOICES } from './safezone.js?v=20261129b';
 
 /* ────────────────────────── 포맷 ────────────────────────── */
@@ -308,6 +311,12 @@ export function photoRenderOrder(input) {
     template: brand,
     motion: i.motion === 'none' ? 'none' : 'auto'
   };
+  // 시리즈(2026-11-30, 피원 Q-20261130-133543-ov0f) — '대전 청년 추천 꿀템' 편 번호 프리셋.
+  //  · 사진은 여백·테두리 없이 꽉 채운다(켄번즈가 이미 꽉 채우고, 영상 입력이 섞이면 fit=crop).
+  //  · 담백 자막(얇은 흰 글씨·박스 없음) + 편 번호 태그 + 배지 담백 모드를 카드 design 으로 싣는다.
+  const series = i.series && typeof i.series === 'object' ? normalizeSeries(i.series) : null;
+  const designIn = i.design && typeof i.design === 'object' ? normalizeDesign(i.design, brand) : null;
+  if (series) out.fit = 'crop';
   const clampText = (v, n) => Array.from(String(v == null ? '' : v).replace(/\s+/g, ' ').trim()).slice(0, n).join('');
   const titleText = clampText(i.title, 40);
   const hookText = clampText(i.hook, 16);
@@ -344,6 +353,11 @@ export function photoRenderOrder(input) {
     if (cues.length) out.narration = applyToneToCues(cues, i.tone);
     out.narrate = true;
   }
+  // 디자인 — 시리즈면 프리셋을 적용한 값을, 아니면 카드에 이미 있던 값을 그대로 싣는다.
+  const designOut = series
+    ? applySeriesPreset(designIn || defaultDesign(brand), series.id, series.ep, series.soft)
+    : designIn;
+  if (designOut && (designOut.series || hasCaptionDesign(designOut, brand) || designOut.segments.length)) out.design = designOut;
   return out;
 }
 

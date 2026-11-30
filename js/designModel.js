@@ -56,6 +56,13 @@ export const PRESETS = [
     id: 'mint', label: '민트 포인트', note: '민트 글씨 + 진한 테두리',
     caption: { color: '#8FF5D2', outline: { color: '#0E2B24', px: 3 }, shadow: { on: true, alpha: 60, x: 1, y: 4, blur: 5 }, box: { on: false, alpha: 70, radius: DEFAULT_BOX_RADIUS } }
   },
+  /* 담백 자막(2026-11-30, 피원 Q-20261130-133543-ov0f) — '대전 청년 추천 꿀템' 시리즈 기본 톤.
+     검은 판 없이 2px 테두리 + 옅은 그림자만 — 기계적으로 보이던 검정 라운드 박스를 걷어낸다.
+     가독성 하한(외곽선 2px)은 지킨다. 노트북 lib/design.js 와 같은 값이어야 한다(test 가 대조). */
+  {
+    id: 'kkultem', label: '꿀템 담백', note: '검은 판 없이 2px 테두리 + 옅은 그림자 — 꿀템 시리즈 기본',
+    caption: { color: '#FFFDF7', outline: { color: '#1A1510', px: 2 }, shadow: { on: true, alpha: 62, x: 0, y: 3, blur: 5 }, box: { on: false, alpha: 70, radius: DEFAULT_BOX_RADIUS } }
+  },
   /* 어절 카라오케(2026-11-29) — 강조색은 트랙 색(노트북 템플릿 accent)이 정하고, 이 프리셋은 **기본 글자**를 정한다.
      강조가 지나간 어절이 강조색, 아직 말하지 않은 어절은 회색으로 칠해지므로 기본 글자는 밝고 또렷해야 한다. */
   {
@@ -81,6 +88,61 @@ export const KARAOKE_CHOICES = [
   { id: 'off', label: '꺼짐', note: '지금까지의 자막 그대로(어절 강조 없음)' }
 ];
 export const KARAOKE_IDS = KARAOKE_CHOICES.map((k) => k.id);
+
+/* ────────────────────────── 시리즈 프리셋 (2026-11-30) ──────────────────────────
+ * 피원 요청(포털 Q-20261130-133543-ov0f) — '대전 청년 추천 꿀템' 시리즈를 편 번호와 함께 굽는다.
+ *  · 넘버링은 **사람이 넣는 편 번호**다(자동 증가 없음 — 카드 목록을 세어 붙이면 중간 카드를 지웠을 때 번호가 겹친다).
+ *  · 담백 모드(soft)는 기본 켜짐: 검정 알약 대신 밑줄, 브랜드 뱃지는 둥근 모서리 + 살짝 비친 판.
+ *  · 시리즈를 끄면(null) 지금까지의 출력 그대로다 — 기존 카드·오더 100% 동일.
+ *  · 노트북 lib/design.js SERIES_PRESETS · SERIES_TAG 와 같은 값이어야 한다(test 가 대조).
+ */
+export const SERIES_PRESETS = [
+  {
+    id: 'kkultem', label: '대전 청년 추천 꿀템', name: '대전 청년 추천 꿀템', brand: 'daejeon_youth', captionPreset: 'kkultem',
+    note: '꿀템 시리즈 — 담백한 자막 + 편 번호 태그(대전 청년 추천 꿀템 #1)'
+  }
+];
+export const SERIES_IDS = SERIES_PRESETS.map((s) => s.id);
+export const SERIES_DEFAULT_EP = 1;
+export const SERIES_MAX_EP = 999;
+/** 화면·렌더 공통 태그 자리 — 자막·브랜드 뱃지(왼쪽 위)·워터마크(오른쪽 위) 사이의 가운데 위. */
+export const SERIES_TAG = { size: 30, y: 256, color: '#FFF6EA', rule: { w: 64, h: 3, gap: 10, color: '#FF7A1A' } };
+export const BRAND_LABELS = { daejeon_youth: '대전 청년', ppiyak_kimmary: '삐약 김메리' };
+
+export function seriesById(id) {
+  const k = String(id == null ? '' : id).trim();
+  return SERIES_PRESETS.find((s) => s.id === k) || null;
+}
+
+/** 시리즈 값 정리 — 모르는 id 는 없음(null). 편 번호는 1~999로 맞춘다. */
+export function normalizeSeries(raw) {
+  const o = raw && typeof raw === 'object' ? raw : {};
+  const p = seriesById(o.id);
+  if (!p) return null;
+  return { id: p.id, ep: Math.round(clampNum(o.ep, SERIES_DEFAULT_EP, SERIES_MAX_EP, SERIES_DEFAULT_EP)), soft: o.soft !== false };
+}
+
+/** 화면·태그 문구 — '대전 청년 추천 꿀템 #3'. 시리즈가 없으면 ''. */
+export function seriesLabel(raw) {
+  const s = normalizeSeries(raw);
+  if (!s) return '';
+  return seriesById(s.id).name + ' #' + s.ep;
+}
+
+/** 시리즈 프리셋을 design 에 적용한다(자막 톤 + 넘버링 + 담백 모드). 없으면 시리즈만 뗀다. */
+export function applySeriesPreset(design, id, ep, soft) {
+  const d = normalizeDesign(design);
+  const s = normalizeSeries({ id: id, ep: ep, soft: soft });
+  d.series = s;
+  if (s) {
+    const p = seriesById(s.id);
+    d.roles.caption = Object.assign(applyPreset(d.roles.caption, p.captionPreset), { weight: 'regular' });
+    d.roles.title = Object.assign({}, d.roles.title, { color: '#FFFDF7' });
+    d.roles.badge = Object.assign({}, d.roles.badge, { color: '#FFFDF7' });
+  }
+  return d;
+}
+
 export const KARAOKE_DEFAULT = 'word';
 export const KARAOKE_SCALE_DEFAULT = 112;
 
@@ -150,6 +212,17 @@ export function normalizePhotoWatermark(raw, brand) {
 }
 // 색 스와치 — 흰색·노랑·민트·트랙 주황·분홍·연두 (자유 색은 <input type=color>)
 export const COLOR_SWATCHES = ['#FFFFFF', '#FFE84D', '#8FF5D2', '#FF7A1A', '#FF9ECD', '#B6F36B'];
+// 글씨 금기(2026-11-30) — '얇은 흰 글씨' 자막(꿀템 시리즈). ASS Bold 플래그만 바꾼다(파일 없이도 먹는다).
+export const CAPTION_WEIGHTS = [
+  { id: 'bold', label: '굵게', note: '지금까지의 자막(굵은 글씨) — 작은 화면에서 가장 잘 읽힌다' },
+  { id: 'regular', label: '얇게', note: '가늘고 담백한 글씨 — 꿀템 시리즈 기본(밝은 장면에서는 옅어질 수 있어요)' }
+];
+export const CAPTION_WEIGHT_IDS = CAPTION_WEIGHTS.map((w) => w.id);
+export const CAPTION_WEIGHT_DEFAULT = 'bold';
+export function normalizeCaptionWeight(v) {
+  const s = String(v == null ? '' : v).trim().toLowerCase();
+  return CAPTION_WEIGHT_IDS.indexOf(s) >= 0 ? s : CAPTION_WEIGHT_DEFAULT;
+}
 export const ROLE_LABELS = { caption: '자막', title: '구간 제목', badge: '구간 배지' };
 
 /* ────────────────────────── 폰트 (2026-11-27, P0) ──────────────────────────
@@ -320,6 +393,7 @@ export function defaultCaption() {
   return {
     preset: 'base',
     font: 'Pretendard',
+    weight: CAPTION_WEIGHT_DEFAULT,
     color: p.color,
     outline: { color: p.outline.color, px: p.outline.px },
     shadow: { on: p.shadow.on, alpha: p.shadow.alpha, x: p.shadow.x, y: p.shadow.y, blur: p.shadow.blur },
@@ -353,6 +427,7 @@ export function normalizeWatermark(raw, brand) {
 export function defaultDesign(brand) {
   return {
     v: 1,
+    series: null,
     watermark: defaultWatermark(brand),
     roles: {
       caption: defaultCaption(),
@@ -379,6 +454,7 @@ export function normalizeCaption(raw) {
   return {
     preset: PRESET_IDS.indexOf(presetRaw) >= 0 ? presetRaw : 'custom',
     font: normalizeFontRef(o.font === undefined || o.font === null || o.font === '' ? d.font : o.font),
+    weight: normalizeCaptionWeight(o.weight),
     color: hexColor(o.color, d.color),
     outline: { color: hexColor(ol.color, d.outline.color), px: Math.round(clampNum(ol.px, 0, 10, d.outline.px)) },
     shadow: {
@@ -397,13 +473,14 @@ export function normalizeCaption(raw) {
   };
 }
 
-/** 프리셋을 적용한 새 caption 역할(pos·font 는 지킨다). */
+/** 프리셋을 적용한 새 caption 역할(pos·font 를 지키고, 굵기는 프리셋 기본값으로 돌린다). */
 export function applyPreset(caption, presetId) {
   const base = normalizeCaption(caption);
   const p = presetById(presetId);
   if (!p) return base;
   return Object.assign({}, base, {
     preset: p.id,
+    weight: CAPTION_WEIGHT_DEFAULT,
     color: p.caption.color,
     outline: Object.assign({}, p.caption.outline),
     shadow: Object.assign({}, p.caption.shadow),
@@ -452,7 +529,7 @@ export function normalizeDesign(raw, brand) {
     if (s.end - from < MIN_SEG_S) return;
     outSegs.push({ start: round2(from), end: round2(s.end), title: s.title, badge: s.badge });
   });
-  return { v: 1, watermark: normalizeWatermark(o.watermark, brand), roles: { caption, title, badge }, segments: outSegs };
+  return { v: 1, series: normalizeSeries(o.series), watermark: normalizeWatermark(o.watermark, brand), roles: { caption, title, badge }, segments: outSegs };
 }
 
 /** 워터마크만 끈 design — '아무것도 안 건드린 상태'의 비교 기준(2026-11-25 이전 동작). */
@@ -516,7 +593,7 @@ export function applyTimeline(raw, ctx) {
     if (s.end - from < MIN_SEG_S) { dropped++; return; }
     fixed.push({ start: round2(from), end: round2(s.end), title: s.title, badge: s.badge });
   });
-  return { design: { v: 1, watermark: d.watermark, roles: d.roles, segments: fixed }, clamped, dropped, warnings };
+  return { design: { v: 1, series: d.series, watermark: d.watermark, roles: d.roles, segments: fixed }, clamped, dropped, warnings };
 }
 
 export function readabilityOk(caption) {
@@ -538,6 +615,14 @@ export function designWarnings(raw, ctx) {
   if (cap.pos.y > SAFE_BOTTOM) out.push({ code: 'caption_low', level: 'warn', msg: '자막 밑단이 안전선(' + SAFE_BOTTOM + 'px)을 넘어 잘릴 수 있어요(Y' + cap.pos.y + ').' });
   if (Math.abs(cap.pos.x) > 540 - SAFE_SIDE) out.push({ code: 'caption_side', level: 'warn', msg: '자막이 좌우 여백(' + SAFE_SIDE + 'px)을 벗어날 수 있어요(X' + cap.pos.x + ').' });
   if (cap.preset === 'custom') out.push({ code: 'custom_preset', level: 'info', msg: '프리셋에서 벗어난 색·테두리 조합이에요 — 트랙 톤에서 멀어지지 않게 한 번 봐 주세요.' });
+  // 시리즈(2026-11-30) — 다른 트랙에 붙이면 뱃지·문구표가 섞인다(막지 않고 알린다).
+  if (d.series) {
+    const sp = seriesById(d.series.id);
+    if (sp && c.brand && sp.brand && String(c.brand) !== sp.brand) {
+      out.push({ code: 'series_brand', level: 'warn', msg: '시리즈 "' + sp.label + '"는 ' + (BRAND_LABELS[sp.brand] || sp.brand) + ' 트랙이에요 — 지금 카드는 ' + (BRAND_LABELS[c.brand] || c.brand) + ' 라서 시리즈 태그만 남고 템플릿·워터마크는 이 카드 트랙을 따라요.' });
+    }
+    if (d.series.ep >= SERIES_MAX_EP) out.push({ code: 'series_ep_max', level: 'info', msg: '편 번호는 ' + SERIES_MAX_EP + '까지예요(더 넣으면 ' + SERIES_MAX_EP + '로 맞춰요).' });
+  }
   // 커스텀 폰트(2026-11-27) — woff2 는 화면 미리보기용이라 그대로 렌더하면 기본 폰트로 나온다(미리 알린다).
   ['caption', 'title', 'badge'].forEach((k) => {
     const f = d.roles[k].font;
@@ -615,9 +700,10 @@ export function canvasToDesign(px, py, scale) {
 export function designSummary(raw) {
   const d = normalizeDesign(raw);
   const p = presetById(d.roles.caption.preset);
-  const name = p ? p.label : '내 조합';
+  const name = (p ? p.label : '내 조합') + (d.roles.caption.weight === 'regular' ? ' · 얇게' : '');
   const fonts = ['caption', 'title', 'badge'].map((k) => d.roles[k].font).filter((f, i, a) => !isBuiltinFont(f) && a.indexOf(f) === i);
   return name + ' · Y' + d.roles.caption.pos.y + ' X' + d.roles.caption.pos.x + ' · 구간 ' + d.segments.length + '개'
+    + (d.series ? ' · 시리즈 ' + seriesLabel(d.series) : '')
     + (fonts.length ? ' · 내 폰트 ' + fonts.map(fontLabel).join(', ') : '');
 }
 

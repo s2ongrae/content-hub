@@ -15,10 +15,12 @@ import {
   normalizeDesign, defaultDesign, applyPreset, applyTimeline, designWarnings, captionLayout, designSummary,
   snapSegmentToCues, SAFE_TOP, SAFE_BOTTOM, SAFE_SIDE, CAPTION_DEFAULT_Y, W, H,
   WATERMARK_POSITIONS, watermarkPoint, watermarkTextFor,
+  SERIES_PRESETS, SERIES_DEFAULT_EP, SERIES_MAX_EP, normalizeSeries, seriesLabel, applySeriesPreset, SERIES_TAG,
+  CAPTION_WEIGHTS, normalizeCaptionWeight,
   FONT_STACK, BUILTIN_FONT, FONT_LICENSES, checkFontLicense, fontLabel, fontRenderNote,
   isBuiltinFont, canvasFontFamily, customFontAlias
-} from './designModel.js?v=20261130c';
-import { listFonts, uploadFont, fetchFontBytes, isFontFile } from './uploadVideo.js?v=20261130c';
+} from './designModel.js?v=20261130d';
+import { listFonts, uploadFont, fetchFontBytes, isFontFile } from './uploadVideo.js?v=20261130d';
 import { wrapText } from './wrapKo.js?v=20261127c';
 import * as SZ from './safezone.js?v=20261129b';
 
@@ -216,7 +218,7 @@ export function designPanel(ctx) {
       g.restore();
     }
     g.save();
-    g.font = '700 ' + styleSize + 'px ' + canvasFontFamily(cap.font);
+    g.font = (cap.weight === 'regular' ? '400 ' : '700 ') + styleSize + 'px ' + canvasFontFamily(cap.font);
     g.textAlign = 'center';
     g.textBaseline = 'bottom';
     g.lineJoin = 'round';
@@ -262,13 +264,15 @@ export function designPanel(ctx) {
       g.restore();
     }
     if (badgeText) {
+      // 시리즈 담백 모드(2026-11-30) — 검정 알약 대신 글자 + 밑줄(MP4 와 같은 규칙).
+      const softBadge = !!(design.series && design.series.soft);
       g.save();
       g.font = '700 ' + b.size + 'px ' + canvasFontFamily(b.font);
       const tw = g.measureText(badgeText).width;
       const bw = Math.max(120, tw + 48);
       const bh = b.size + 24;
       const bx = 540 + b.pos.x - bw / 2;
-      if (b.pill) {
+      if (b.pill && !softBadge) {
         g.fillStyle = 'rgba(0,0,0,0.88)';
         roundRect(g, bx, b.pos.y, bw, bh, bh / 2);
         g.fill();
@@ -276,9 +280,44 @@ export function designPanel(ctx) {
       g.textAlign = 'center';
       g.textBaseline = 'middle';
       g.fillStyle = b.color;
+      if (softBadge) {
+        g.shadowColor = 'rgba(0,0,0,0.55)';
+        g.shadowBlur = 4;
+        g.shadowOffsetY = 1;
+      }
       g.fillText(badgeText, 540 + b.pos.x, b.pos.y + bh / 2);
       g.restore();
+      if (softBadge) {
+        g.save();
+        g.fillStyle = SERIES_TAG.rule.color;
+        const rw = Math.max(60, Math.min(bw, tw));
+        g.fillRect(Math.round(540 + b.pos.x - rw / 2), Math.round(b.pos.y + bh - 4), Math.round(rw), SERIES_TAG.rule.h);
+        g.restore();
+      }
     }
+  }
+
+  /** 시리즈 넘버링 — '대전 청년 추천 꿀템 #n' + 가는 밑줄(검은 판 없음). */
+  function drawSeries(design) {
+    const s = design.series;
+    if (!s) return;
+    const label = seriesLabel(s);
+    const tag = SERIES_TAG;
+    g.save();
+    g.font = '700 ' + tag.size + 'px ' + FONT_STACK;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.shadowColor = 'rgba(0,0,0,0.55)';
+    g.shadowBlur = 4;
+    g.shadowOffsetY = 1;
+    g.fillStyle = tag.color;
+    g.fillText(label, 540, tag.y);
+    const tw = g.measureText(label).width;
+    g.restore();
+    g.save();
+    g.fillStyle = tag.rule.color;
+    g.fillRect(Math.round(540 - tw / 2), Math.round(tag.y + tag.size * 0.72 + tag.rule.gap), Math.round(Math.min(tw, tag.rule.w * 2)), tag.rule.h);
+    g.restore();
   }
 
   function drawWatermark(design) {
@@ -306,6 +345,7 @@ export function designPanel(ctx) {
     drawBackground();
     drawCaptionSample(design);
     drawSegmentSample(design);
+    drawSeries(design);
     drawWatermark(design);
     const p = design.roles[role] || design.roles.caption;
     const y = p.pos ? p.pos.y : 0;
@@ -461,6 +501,9 @@ export function designPanel(ctx) {
       put(
         fontBlock('caption', cap.font),
         h('span', { class: 'pr-check-s', text: '프리셋을 고르면 색·외곽선·그림자·박스가 한 번에 바뀌어요. 아래에서 하나씩 미세 조정할 수 있어요.' }),
+        h('label', { class: 'dg-seg-f' }, h('span', { class: 'dg-seg-l', text: '글씨 굵기' }),
+          h('select', { class: 'pr-sel', 'aria-label': '글씨 굵기', onchange: (e) => { design.roles.caption.weight = normalizeCaptionWeight(e.target.value); design.roles.caption.preset = 'custom'; save(design); refresh(); paintRole(); } },
+            ...CAPTION_WEIGHTS.map((w) => h('option', { value: w.id, selected: cap.weight === w.id ? '' : null, text: w.label })))),
         colorRow('글자색', cap.color, (c) => { design.roles.caption.color = c; design.roles.caption.preset = 'custom'; save(design); }),
         h('div', { class: 'pr-two' },
           colorRow('외곽선 색', cap.outline.color, (c) => { design.roles.caption.outline.color = c; design.roles.caption.preset = 'custom'; save(design); }),
@@ -672,6 +715,56 @@ export function designPanel(ctx) {
         h('label', { class: 'dg-range dg-wmop' }, h('span', { class: 'dg-range-t', text: '진하기' }), op, opVal)) : null].filter((x) => x != null));
   }
 
+  /* ── 시리즈 넘버링(2026-11-30) ──────────────────────────── */
+  //  피원 요청 — '대전 청년 추천 꿀템' 시리즈를 편 번호와 함께. 편 번호는 사람이 넣는다(자동 증가 없음).
+  //  선택하면 담백한 자막 톤(꿀템 담백)과 담백 배지가 함께 켜지고, '없음'으로 되돌리면 태그만 빠진다.
+  const seriesHost = h('div', { class: 'dg-wm' });
+  function paintSeries() {
+    const s = d().series;
+    const sel = h('select', { class: 'pr-sel', 'aria-label': '시리즈' },
+      h('option', { value: '', selected: s ? null : '', text: '없음' }),
+      ...SERIES_PRESETS.map((p) => h('option', { value: p.id, selected: s && s.id === p.id ? '' : null, text: p.label })));
+    sel.addEventListener('change', () => {
+      const design = d();
+      if (!sel.value) { design.series = null; save(design); }
+      else save(applySeriesPreset(design, sel.value, s ? s.ep : SERIES_DEFAULT_EP, s ? s.soft : true));
+      refresh(); paintSeries();
+    });
+    const epIn = h('input', { class: 'pr-in', type: 'number', min: '1', max: String(SERIES_MAX_EP), step: '1', value: String(s ? s.ep : SERIES_DEFAULT_EP), 'aria-label': '시리즈 편 번호' });
+    epIn.addEventListener('input', () => {
+      if (epIn.value === '' || !d().series) return;
+      const design = d();
+      design.series = normalizeSeries({ id: design.series.id, ep: Number(epIn.value), soft: design.series.soft });
+      save(design); draw(); paintSeriesLabel();
+    });
+    epIn.addEventListener('change', () => { paintWarn(); paintSeries(); });
+    const softCb = h('input', { type: 'checkbox' });
+    softCb.checked = !!(s && s.soft);
+    softCb.disabled = !s;
+    softCb.addEventListener('change', () => {
+      if (!d().series) return;
+      const design = d();
+      design.series = normalizeSeries({ id: design.series.id, ep: design.series.ep, soft: softCb.checked });
+      save(design); draw(); paintSeries();
+    });
+    const labelLine = h('span', { class: 'pr-check-s', text: s ? '태그 문구: ' + seriesLabel(s) : '시리즈를 고르면 영상 위쪽에 편 번호 태그가 붙어요(검은 판 없이 글자 + 밑줄).' });
+    seriesHost.replaceChildren(
+      h('label', { class: 'pr-check' }, h('span', null,
+        h('span', { class: 'pr-check-t', text: '시리즈 넘버링' }),
+        labelLine)),
+      h('div', { class: 'dg-wmrow' },
+        h('label', { class: 'dg-seg-f' }, h('span', { class: 'dg-seg-l', text: '시리즈' }), sel),
+        s ? h('label', { class: 'dg-seg-f' }, h('span', { class: 'dg-seg-l', text: '편 번호' }), epIn) : null,
+        s ? h('label', { class: 'pr-check' }, softCb, h('span', null, h('span', { class: 'pr-check-t', text: '담백 모드' }), h('span', { class: 'pr-check-s', text: '검정 알약 대신 밑줄, 브랜드 뱃지는 둥근 모서리' }))) : null));
+    paintSeriesLabel(labelLine, s);
+  }
+  function paintSeriesLabel(line, s) {
+    if (!line) return;
+    const cur = s === undefined ? d().series : s;
+    line.textContent = cur ? '태그 문구: ' + seriesLabel(cur) : '시리즈를 고르면 영상 위쪽에 편 번호 태그가 붙어요(검은 판 없이 글자 + 밑줄).';
+  }
+  function seriesBlock() { paintSeries(); return seriesHost; }
+
   /* ── 조립 ─────────────────────────────────────────────────── */
   const root = h('div', { class: 'pr-field dg' },
     h('div', { class: 'dg-head' },
@@ -690,6 +783,7 @@ export function designPanel(ctx) {
         tabs,
         roleBox)),
     watermarkBlock(),
+    seriesBlock(),
     h('div', { class: 'dg-segwrap' },
       h('div', { class: 'dg-seghead' },
         h('span', { class: 'pr-label', text: '구간 제목 · 배지 (최대 ' + MAX_SEGMENTS + '개)' }),

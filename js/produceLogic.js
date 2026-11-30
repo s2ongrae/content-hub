@@ -13,9 +13,9 @@
  * 영상 바이트를 읽거나 보내는 일은 js/uploadVideo.js 가 한다(여기는 계산만).
  */
 
-import { tcToSec } from './yt/edl.js?v=20261130c';
+import { tcToSec } from './yt/edl.js?v=20261130d';
 import { buildTemplateFields, TEMPLATE_IDS } from './videoTemplate.js?v=20261126c';
-import { hasDesign, normalizeDesign, defaultDesign, KARAOKE_DEFAULT, KARAOKE_IDS, normalizeKaraoke } from './designModel.js?v=20261130c';
+import { hasDesign, normalizeDesign, defaultDesign, KARAOKE_DEFAULT, KARAOKE_IDS, normalizeKaraoke } from './designModel.js?v=20261130d';
 import { MODES as PLATFORM_MODES, choicePlatform } from './safezone.js?v=20261129b';
 import { normalizeQrOverlay } from './shoppingConnect.js?v=20261130a';
 import { isDeployGap } from './uiState.js?v=20261126a';
@@ -411,6 +411,10 @@ export function buildRenderPayload({ contentId, brand, inputs, profile, cropX, c
     if (FITS.indexOf(f) < 0) errors.push('프레이밍(fit)은 ' + FITS.join(' · ') + ' 중 하나여야 해요');
     else payload.fit = f;
   }
+  // 시리즈(2026-11-30) — 풀블리드: 사진/영상이 여백·테두리 없이 화면을 꽉 채운다.
+  //   사용자가 프레이밍을 직접 고르면 그 값이 이긴다. 사진으로 만드는 영상은 켄번즈가 이미 꽉 채운다.
+  const seriesOn = !!(design && typeof design === 'object' && design.series && design.series.id);
+  if (seriesOn && !payload.fit) payload.fit = 'crop';
   if (cuts !== undefined && cuts !== null) {
     if (!Array.isArray(cuts)) errors.push('cuts 는 구간 목록이어야 해요');
     else if (cuts.length > MAX_CUTS) errors.push('컷은 ' + MAX_CUTS + '곳까지예요');
