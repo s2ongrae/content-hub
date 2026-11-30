@@ -42,8 +42,8 @@ import { peekSeoSeed, clearSeoSeed } from './blogSeo.js?v=20261123c';
 import { paintAiClip } from './aiClip.js?v=20261123c';
 import { copyText } from './clipboard.js?v=20261126a';
 /* 카드에 올린 영상 선택 · 혼합 순서 · 자막 크기 (2026-11-30, P2) */
-import { videoMediaPanel } from './videoMediaPanel.js?v=20261130a';
-import { videoMediaOrder, mediaSummary, mediaNotes } from './videoMediaPlan.js?v=20261130a';
+import { videoMediaPanel } from './videoMediaPanel.js?v=20261130b';
+import { videoMediaOrder, mediaSummary, mediaNotes } from './videoMediaPlan.js?v=20261130b';
 
 const LS_MAT = 'contenthub.studio.v1.';
 const LS_CARD = 'contenthub.studio.card.';
@@ -549,10 +549,14 @@ function cardRow(ctx, format, ui) {
  *  · 카드가 없으면 create_content 로 하나 만든다(시트 칸은 늘리지 않는다 — 재료는 payload 로만).
  *  · 저장은 언제나 studio.formats.<format> 안으로. 다른 포맷·구 루트 키는 건드리지 않는다.
  */
-async function ensureCard(ctx, format, ui) {
+async function ensureCard(ctx, format, ui, opts) {
   const { api } = ctx;
+  const o = opts || {};
   const m = mem.materials;
-  if (!m.place.name.trim() && !m.content.memo.trim() && !m.photos.length && !(m.video && m.video.mv && m.video.mv.on)) {
+  /* 영상 파일만 들고 시작하는 길(2026-11-30, 카드에 올린 영상 선택)은 allowEmpty 로 통과한다 —
+     올린 영상이 곷 콘텐츠다. 카드 이름은 아래처럼 날짜로 채운다. */
+  if (!o.allowEmpty && !(m.video && Array.isArray(m.video.media) && m.video.media.length)
+    && !m.place.name.trim() && !m.content.memo.trim() && !m.photos.length && !(m.video && m.video.mv && m.video.mv.on)) {
     const e = new Error('가게 이름이나 메모, 사진 중 하나는 있어야 합니다'); e.code = 'ERR_VALIDATION_FAILED'; throw e;
   }
   if (!mem.cardId) {
@@ -1215,7 +1219,7 @@ function paintNormalVideo(host, out, ctx, ui) {
     materials: m,
     api,
     save: saveMaterials,
-    ensureCard: () => ensureCard(ctx, 'video', ui),
+    ensureCard: () => ensureCard(ctx, 'video', ui, { allowEmpty: true }),
     cardId: () => mem.cardId || '',
     uploadVideo: uploadVideo,
     draft: mem.draft || null,

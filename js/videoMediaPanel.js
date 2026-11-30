@@ -18,7 +18,7 @@ import {
   VM, CAPTION_SIZES, captionSizeById, normalizeMediaList, normalizeMediaItem, mediaSummary, itemSeconds,
   tc, formatBytes, checkPickFile, captionsOf, karaokeToggle, mediaToSequence, mediaNotes, previewBox,
   CAPTION_SIZE_DEFAULT
-} from './videoMediaPlan.js?v=20261130a';
+} from './videoMediaPlan.js?v=20261130b';
 import { listUploads } from './uploadVideo.js?v=20261130d';
 import { choicePlatform } from './safezone.js?v=20261129b';
 

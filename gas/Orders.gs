@@ -185,6 +185,8 @@ const RENDER_EXT_RE = /\.(mp4|mov|m4v)$/i;
    60초 영상 15장·블로그 22장을 채우려면 8로는 모자라다(설계 §11-1). */
 const RENDER_IMAGE_EXT_RE = /\.(jpe?g|png|webp)$/i;
 const RENDER_MAX_IMAGES = 25;
+/* 사진만 고른 목록(media)의 최소 장수 — 노트북 lib/kenburns.js MIN_IMAGES 와 같은 값. */
+const RENDER_PHOTO_ONLY_MIN = 5;
 const RENDER_PROFILES = ['captions', 'bgm'];
 const RENDER_BRANDS = ['daejeon_youth', 'ppiyak_kimmary'];
 const RENDER_FITS = ['crop', 'blur', 'pad'];   // 프레이밍 — 비우면 노트북이 원본 방향으로 정한다
@@ -196,8 +198,7 @@ const RENDER_PACES = ['calm', 'standard', 'fast'];
 /* 자막 배열 4번째 = 스토리 비트(2026-11-23) — 노트북 lib/story.js 와 같은 값. */
 const RENDER_BEATS = ['hook', 'info', 'build', 'climax', 'payoff'];
 const RENDER_MOTION_QUALITY = ['standard', 'high'];   // standard = linear(≤1.15배) / high = cubic 강제
-const RENDER_MAX_INPUTS = 8;
-/* 완제품(2026-11-20): 자막 번인·내레이션. 큐 payload 4,000자 때문에 40큐까지 인라인,
+const RENDER_MAX_INPUTS = 8;/* 완제품(2026-11-20): 자막 번인·내레이션. 큐 payload 4,000자 때문에 40큐까지 인라인,
    그보다 많으면 payload_source:'drive' 로만 보내고 노트북이 카드 payload(production)에서 읽는다. */
 const RENDER_MAX_CUES = 400;
 const RENDER_MAX_CUE_TEXT = 200;
@@ -527,7 +528,15 @@ function hubRenderPayload_(payload) {
      이 함수는 payload 를 고정 키로 다시 만든다 — 여기서 안 실으면 화면에서 정한 순서가 조용히 사라진다.
      같은 뜻을 sequence 로도 싣는다(노트북이 실제로 그 순서대로 굽는 키 — lib/render.js > lib/edit_seq.js). */
   const media = hubRenderMedia_(payload.media, names, images);
-  if (media.length) out.media = media;
+  if (media.length) {
+    /* 사진만 고른 목록은 노트북이 5장부터 받는다(lib/kenburns.js MIN_IMAGES) — 여기서 막지 않으면
+       오더는 접수되고 승인 뒤 노트북에서 늦게 실패한다. */
+    const photoOnly = !media.some(function (m) { return m.kind === 'video'; });
+    if (photoOnly && images.length < RENDER_PHOTO_ONLY_MIN) {
+      throw bad('사진만으로 만드는 영상은 ' + RENDER_PHOTO_ONLY_MIN + '장 이상이 필요합니다(지금 ' + images.length + '장).');
+    }
+    out.media = media;
+  }
   const sequence = hubRenderSequence_(payload.sequence, names, images);
   if (sequence.length) out.sequence = sequence;
   const captionOptions = hubRenderCaptionOptions_(payload.caption_options);

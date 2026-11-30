@@ -36,6 +36,7 @@ export const VM = {
   PHOTO_SEC_MIN: 1,
   PHOTO_SEC_MAX: 5,
   PHOTO_SEC_DEFAULT: 2,
+  PHOTO_ONLY_MIN: 5,                  // 사진만 고른 목록의 최소 장수 — 노트북 lib/kenburns.js MIN_IMAGES
   /* 노트북 lib/edit_seq.js 와 같은 값 · sequence 한 항목의 길이 한도 */
   SEQ_ITEM_MAX_SEC: 12,
   SEQ_ITEM_MIN_SEC: 0.3,
@@ -182,6 +183,11 @@ export function mediaSummary(raw) {
   if (totalSec > VM.TOTAL_MAX_SEC) {
     /* 스펙 문구 그대로 · 예시 시각은 실제 값으로 채운다 */
     issues.push({ code: 'total_too_long', level: 'err', text: '선택한 구간이 3분을 넘었어요 (예: ' + tc(totalSec) + ' / 3:00). 컷을 줄이거나 트림해 주세요.' });
+  }
+  /* 사진만 고른 목록은 노트북이 5장부터 받는다(lib/kenburns.js MIN_IMAGES) —
+     여기서 막지 않으면 오더는 접수되고 노트북에서 늦게 실패한다(승인 뒤에 알게 된다). */
+  if (!videos.length && photos.length && photos.length < VM.PHOTO_ONLY_MIN) {
+    issues.push({ code: 'photos_too_few', level: 'err', text: '사진만으로 만드는 영상은 ' + VM.PHOTO_ONLY_MIN + '장 이상이 필요해요(지금 ' + photos.length + '장). 영상을 하나 넣거나 사진을 더 골라 주세요.' });
   }
   if (unknown.length) {
     issues.push({ code: 'unknown_duration', level: 'warn', text: '길이를 모르는 영상 ' + unknown.length + '개는 합계에서 빠져 있어요. 원본 파일을 한 번 고르면 길이·썸네일을 읽습니다.' });
