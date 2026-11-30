@@ -471,7 +471,7 @@ console.log('\n[8h-media] 카드에 올린 영상·사진 순서(media · sequen
   })());
   ok('media 만 있는 오더도 렌더 경로다(claude_prompt 로 새지 않는다)', (function () {
     const before = A.env.fetched.length;
-    const r = callHandler(A.ctx, 'handleHubOrder_', null, { type: 'content_render', content_id: 'CH-VM4', brand: 'daejeon_youth', images: ['a.jpg', 'b.jpg'], media: [{ name: 'a.jpg', kind: 'photo', order: 0, exposure_sec: 2 }] }, { brand: 'daejeon_youth' });
+    const r = callHandler(A.ctx, 'handleHubOrder_', null, { type: 'content_render', content_id: 'CH-VM4', brand: 'daejeon_youth', inputs: ['a.mp4'], media: [{ name: 'a.mp4', kind: 'video', order: 0 }] }, { brand: 'daejeon_youth' });
     return r.ok && A.env.fetched.length === before + 1 && A.env.fetched[A.env.fetched.length - 1].body.type === 'content_render';
   })());
 
@@ -480,6 +480,7 @@ console.log('\n[8h-media] 카드에 올린 영상·사진 순서(media · sequen
     try { A.ctx.hubRenderPayload_(Object.assign({}, mediaOrder, patch)); return false; }
     catch (e) { return e.code === 'ERR_VALIDATION_FAILED'; }
   };
+  ok('거부: 사진만 고른 목록이 5장 미만(노트북 kenburns MIN_IMAGES) — 승인 뒤 늦게 실패하지 않게', mBad({ inputs: [], media: [{ name: '03_메뉴판.jpg', kind: 'photo', order: 0 }] }));
   ok('거부: media 배열 아님 · 모르는 kind', mBad({ media: 'a.mp4' }) && mBad({ media: [{ name: 'a.jpg', kind: 'audio', order: 0 }] }));
   ok('거부: media 영상이 inputs 에 없음 · 사진이 images 에 없음',
     mBad({ media: [{ name: '없는영상.mp4', kind: 'video', order: 0 }] }) && mBad({ media: [{ name: '없는사진.jpg', kind: 'photo', order: 0 }] }));
