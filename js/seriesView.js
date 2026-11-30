@@ -164,6 +164,7 @@ function seedHooks(pack, brand) {
 /** 편 번호 대장 — 라운드별 편과 2차 메타(올릴 때 채울 골격). 값은 이 기기 localStorage 에만 덮어 저장한다. */
 function renderLedger(host, brand, ctx) {
   const { h, toast, friendlyError } = ctx;
+  host.replaceChildren();   // 상태·펼침을 바꾸면 이 함수를 다시 부른다 — 겹쳐 그리지 않는다
   const seed = ledgerSeed || { meta: {}, rounds: [] };
   const meta = seed.meta || {};
   const name = String(meta.name || '대전 청년 추천 꿀템');
@@ -172,7 +173,8 @@ function renderLedger(host, brand, ctx) {
   const statLine = h('p', { class: 'hint' });
   const paintStat = () => {
     const s = SL.ledgerStats(ledger);
-    statLine.textContent = `발행 ${s.published}/${s.total}편 · 남은 ${s.open}편 · 다음 편 번호 ${s.next_no} (${SL.seriesTagLine(s.next_no, name)})`;
+    statLine.textContent = `발행 ${s.published}/${s.total}편 · 남은 ${s.open}편 · 다음에 만들 편 ${s.next_produce_no} (${SL.seriesTagLine(s.next_produce_no, name)})`
+      + (s.next_produce_no === s.next_no ? '' : ` · 대장에 새로 적을 번호 ${s.next_no}`);
   };
 
   host.appendChild(h('div', { class: 'panel' },
@@ -181,7 +183,7 @@ function renderLedger(host, brand, ctx) {
     statLine,
     h('div', { class: 'row', style: 'margin-top:8px' },
       h('button', { class: 'ghost-btn sm', type: 'button', text: '⧉ 다음 편 태그 문구 복사',
-        onclick: () => copyText(SL.seriesTagLine(SL.ledgerStats(ledger).next_no, name), toast, '태그 문구 복사') })),
+        onclick: () => copyText(SL.seriesTagLine(SL.ledgerStats(ledger).next_produce_no, name), toast, '태그 문구 복사') })),
     h('p', { class: 'hint', text: '고친 값은 이 기기 브라우저에만 저장돼요(시트·드라이브에는 쓰지 않습니다). 원본 시드: ' + SL.LEDGER_URL })));
   paintStat();
 
@@ -244,7 +246,7 @@ function renderLedger(host, brand, ctx) {
 
   host.appendChild(h('div', { class: 'panel' },
     h('h3', null, '대장 읽는 법'),
-    h('p', { class: 'hint', text: '① 영상을 만들기 전에 [다음 편 태그 문구 복사]로 번호를 확인해 스튜디오 시리즈 칸에 넣어요.' }),
+    h('p', { class: 'hint', text: '① 영상을 만들기 전에 [다음 편 태그 문구 복사]로 번호를 확인해 스튜디오 시리즈 칸에 넣어요(아직 안 만든 첫 편 번호).' }),
     h('p', { class: 'hint', text: '② 올린 뒤에는 제목·링크·발행일을 채우고 상태를 [발행 완료]로 바꿔요.' }),
     h('p', { class: 'hint', text: '③ 2차처럼 메타가 미리 있는 편은 [메타]에 키워드·해시태그·채울 값을 두었어요 — 가격·소비전력 같은 사실값은 실측 전까지 [ ] 로 둡니다.' }),
     h('p', { class: 'hint', text: '숫자·링크는 확인한 값만 적어요. 확인하지 않은 값은 비워 두고, 채울 때 지어내지 않습니다.' })));
@@ -289,6 +291,7 @@ function metaBlock(e, seriesName, ctx) {
       kvRow(h, '제목 골격', m.title_formula),
       kvRow(h, '커버 문구', m.cover_text),
       kvRow(h, '첫 2초', m.hook_2s),
+      kvRow(h, '설명 골격', lines.join(' / ')),
       kvRow(h, '키워드', keywords.join(' · '), true),
       kvRow(h, '해시태그', hashtags.join(' '), true),
       kvRow(h, '채울 값', facts.join(' · '), true),

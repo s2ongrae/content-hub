@@ -5043,7 +5043,9 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
       ok('시드: 2차 메타에 해시태그·키워드·채울 값·고지가 있다', eps.slice(5).every((e) => e.meta && e.meta.hashtags.length && e.meta.keywords.length && e.meta.facts_to_measure.length && /제휴/.test(e.meta.disclosure)));
       ok('시드: 2차 메타는 가격을 지어내지 않고 [가격: 미확인] 슬롯으로 둔다', eps.slice(5).every((e) => e.meta.description_lines.join(' ').indexOf('[가격: 미확인]') >= 0));
       ok('시드: 2차 전기제품은 안전인증·소비전력 확인을 적어 둔다', eps.slice(6).slice(0, 3).every((e) => /안전인증|소비전력|문구/.test(e.meta.safety_notes.join(' '))));
-      ok('대장 다음 번호 = #11 (2차까지 적혀 있으니까)', SL2.nextEpisodeNo(seedLedger) === '#11' && SL2.ledgerStats(seedLedger).next_open_no === '#01', SL2.nextEpisodeNo(seedLedger));
+      ok('대장 새로 적을 번호 = #11 (2차까지 적혀 있으니까)', SL2.nextEpisodeNo(seedLedger) === '#11' && SL2.ledgerStats(seedLedger).next_no === '#11', SL2.nextEpisodeNo(seedLedger));
+      ok('영상에 넣을 다음 편 번호 = 아직 안 만든 첫 편 #06 (1차는 올리는 중이라 건너뛴다)', SL2.nextToProduce(seedLedger) === '#06' && SL2.ledgerStats(seedLedger).next_produce_no === '#06', SL2.nextToProduce(seedLedger));
+      ok('모두 발행·건너뜀이면 영상에 넣을 번호는 대장 끝 + 1', SL2.nextToProduce({ rounds: [{ round: 1, episodes: [{ no: '#01', status: 'PUBLISHED' }, { no: '#02', status: 'SKIPPED' }] }] }) === '#03');
 
       /* ④ 사람이 고친 값 합치기 — 원본 시드는 그대로 */
       const saved = SL2.patchEntry({ entries: {} }, '#06', { status: 'EDITING', title: '난방텐트 3만원대' });
