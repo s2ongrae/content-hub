@@ -5057,7 +5057,12 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
       const eps = SL2.flattenEpisodes(seedLedger);
       ok('시드: 1차 5편 + 2차 5편 = 10편 · 번호 #01~#10', eps.length === 10 && eps.map((e) => e.no).join(',') === '#01,#02,#03,#04,#05,#06,#07,#08,#09,#10', eps.map((e) => e.no));
       ok('시드: 1차 5종 상품명이 피원 목록과 같다', eps.slice(0, 5).map((e) => e.product).join('·') === '듀플렉스 온풍기·들꽃잠 배찜질팩·워킹보감 깔창·일리안 미니 가습기·비티일렉스 온수매트');
-      ok('시드: 2차 5종 상품명이 오더와 같다', eps.slice(5).map((e) => e.product).join('·') === '난방텐트·온열침대·파티션히터·탄소전기요·방풍비닐');
+      ok('시드: 2차 5종 상품명이 레이 님 반반 조합과 같다',
+        eps.slice(5).map((e) => e.product).join('·') === '에어보나 4L 가습기·베어샤오슝 발난로·닥터펠리스 방석·난방텐트·방풍비닐',
+        eps.slice(5).map((e) => e.product));
+      ok('시드: 2차 메타 제목 골격의 편 번호·상품명이 제 편과 맞는다',
+        eps.slice(5).every((e) => e.meta.title_formula.indexOf(SL2.seriesTagLine(e.no) + ' · ' + e.product) === 0),
+        eps.slice(5).map((e) => e.meta.title_formula));
       ok('시드: 1차 5편은 모두 발행 완료(피원이 공개 링크 확인)', eps.slice(0, 5).every((e) => e.status === 'PUBLISHED'));
       const WANT_LINKS = [
         'https://youtube.com/shorts/Cm43yl1DKg8|https://www.instagram.com/reel/DgWjG0dvh6B/|https://naver.me/5XcQbwpl',
@@ -5072,18 +5077,34 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
       ok('시드: 3채널 링크 합계 = 15건', SL2.ledgerStats(seedLedger).links === 15, SL2.ledgerStats(seedLedger).links);
       ok('시드: 제목·발행일은 확인 전이라 지어내지 않고 비워 둔다', eps.slice(0, 5).every((e) => e.title === '' && e.published_at === ''));
       ok('시드: 2차 메타에 해시태그·키워드·채울 값·고지가 있다', eps.slice(5).every((e) => e.meta && e.meta.hashtags.length && e.meta.keywords.length && e.meta.facts_to_measure.length && /제휴/.test(e.meta.disclosure)));
-      ok('시드: 2차 메타는 가격을 지어내지 않고 [가격: 미확인] 슬롯으로 둔다', eps.slice(5).every((e) => e.meta.description_lines.join(' ').indexOf('[가격: 미확인]') >= 0));
-      ok('시드: 2차 전기제품은 안전인증·소비전력 확인을 적어 둔다', eps.slice(6).slice(0, 3).every((e) => /안전인증|소비전력|문구/.test(e.meta.safety_notes.join(' '))));
+      const MEASURED = [['#06', '23,900원', '25W', '7,426건'], ['#07', '29,950원', '170W', '652건'], ['#08', '28,000원', '', '4,156건']];
+      const measuredBad = MEASURED.filter(([no, price, watt, reviews]) => {
+        const e = eps.filter((x) => x.no === no)[0];
+        const desc = e.meta.description_lines.join(' ');
+        return desc.indexOf(price) < 0 || (watt && desc.indexOf(watt) < 0) || desc.indexOf(reviews) < 0
+          || !e.meta.facts_measured || e.meta.facts_measured.length < 2;
+      });
+      ok('시드: 실측 3종(#06~#08)은 가격·소비전력·리뷰 수를 그대로 적는다', measuredBad.length === 0, measuredBad.map((x) => x[0]));
+      ok('시드: 실측한 가격은 「채울 값」에서 빼고 안전인증 같은 미확인 항목만 남긴다',
+        eps.slice(5, 8).every((e) => e.meta.facts_to_measure.indexOf('가격') < 0)
+        && eps.slice(5, 7).every((e) => e.meta.facts_to_measure.some((f) => /안전인증/.test(f))));
+      ok('시드: 실측 전인 방한 2종(#09·#10)은 [가격: 미확인] 슬롯을 그대로 둔다(지어내지 않는다)',
+        eps.slice(8).every((e) => e.meta.description_lines.join(' ').indexOf('[가격: 미확인]') >= 0 && e.meta.facts_to_measure.indexOf('가격') >= 0));
+      ok('시드: 방한 2종 메타는 기존 난방텐트·방풍비닐 골격을 그대로 쓴다(번호만 #09·#10)',
+        eps.slice(8).map((e) => e.meta.keywords[0]).join(',') === '난방텐트,방풍비닐'
+        && /환기·소비전력/.test(eps[8].meta.safety_notes.join(' ')) && /원상복구/.test(eps[9].meta.safety_notes.join(' ')));
+      ok('시드: 2차 전기제품(#06 가습기·#07 발난로)은 안전인증 확인 전 숫자 금지를 적어 둔다',
+        eps.slice(5, 7).every((e) => /안전인증/.test(e.meta.safety_notes.join(' '))));
       ok('대장 새로 적을 번호 = #11 (2차까지 적혀 있으니까)', SL2.nextEpisodeNo(seedLedger) === '#11' && SL2.ledgerStats(seedLedger).next_no === '#11', SL2.nextEpisodeNo(seedLedger));
       ok('영상에 넣을 다음 편 번호 = 아직 안 만든 첫 편 #06 (1차는 발행 완료라 건너뛴다)', SL2.nextToProduce(seedLedger) === '#06' && SL2.ledgerStats(seedLedger).next_produce_no === '#06', SL2.nextToProduce(seedLedger));
       ok('모두 발행·건너뜀이면 영상에 넣을 번호는 대장 끝 + 1', SL2.nextToProduce({ rounds: [{ round: 1, episodes: [{ no: '#01', status: 'PUBLISHED' }, { no: '#02', status: 'SKIPPED' }] }] }) === '#03');
 
       /* ④ 사람이 고친 값 합치기 — 원본 시드는 그대로 */
-      const saved = SL2.patchEntry({ entries: {} }, '#06', { status: 'EDITING', title: '난방텐트 3만원대' });
+      const saved = SL2.patchEntry({ entries: {} }, '#06', { status: 'EDITING', title: '가습기 2만원대 후기' });
       const merged = SL2.mergeSaved(seedLedger, saved);
       const m6 = SL2.flattenEpisodes(merged).filter((e) => e.no === '#06')[0];
       const seed6 = SL2.flattenEpisodes(seedLedger).filter((e) => e.no === '#06')[0];
-      ok('대장: 고친 상태·제목이 덮어쓰이고 함께 둔 메타도 남는다', m6.status === 'EDITING' && m6.title === '난방텐트 3만원대' && m6.product === '난방텐트' && !!m6.meta && m6.meta.hashtags.length > 0, m6);
+      ok('대장: 고친 상태·제목이 덮어쓰이고 함께 둔 메타도 남는다', m6.status === 'EDITING' && m6.title === '가습기 2만원대 후기' && m6.product === '에어보나 4L 가습기' && !!m6.meta && m6.meta.hashtags.length > 0, m6);
       ok('대장: 라운드가 다른 같은 모양 편이 서로 섞이지 않는다(1차 #01 은 그대로)', SL2.flattenEpisodes(merged).filter((e) => e.no === '#01')[0].status === 'PUBLISHED');
       ok('대장: 시드 원본은 바뀌지 않는다', seed6.status === 'PLANNED' && seed6.title === '');
       ok('대장: 저장값이 깨져 있으면 빈 대장(예외 없음)', SL2.readSaved({ getItem: () => '{broken' }).entries && Object.keys(SL2.readSaved({ getItem: () => '{broken' }).entries).length === 0);
