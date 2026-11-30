@@ -17,7 +17,7 @@ import { renderStudio } from './studioView.js?v=20261126c';
 import { loadFormulas, scoreHook } from './yt/hookscore.js';
 import { loadingPanel, errorPanel } from './uiState.js?v=20261126a';
 import { copyText } from './clipboard.js?v=20261126a';
-import * as SL from './seriesLedger.js?v=20261130e';
+import * as SL from './seriesLedger.js?v=20261130f';
 import { aiLabelState, publishChecklist, uploadCopyText } from './publishMeta.js?v=20261130e';
 
 const PACK_URL = 'seeds/series_pack_2026w47.json';
