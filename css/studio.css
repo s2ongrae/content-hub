@@ -99,7 +99,10 @@
 @media (max-width: 520px) { .st-kp { grid-template-columns: 1fr; } .st-track-row { align-items: flex-start; } }
 
 /* ── 만들기 버튼·결과 ── */
-.st-actions { margin-bottom: 12px; }
+/* [만들기]는 카드가 아니라 **섹션 제목 + 그 아래 카드들**이다(2026-11-30, nested-cards 해소).
+   카드로 두면 공개 표시·AI 초안 방식·결과가 카드 안 카드로 겹쳐 읽힌다. */
+.st-actions { margin-bottom: 12px; background: transparent; border: 0; padding: 0; }
+.st-actions > h3 { padding: 0 2px; }
 .st-cardline { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line-soft); }
 .st-order {
   margin: 8px 0 0; padding: 9px 11px; border-radius: var(--radius-sm); font-size: 12px;
@@ -198,4 +201,97 @@
   .st-two, .st-cards { grid-template-columns: 1fr; }
   .st-field-row { flex-direction: column; align-items: stretch; }
   .st-field-row > .field-label { margin: 0 0 2px; }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   일반 영상 › 카드에 올린 영상 선택 (2026-11-30, P2 — js/videoMediaPanel.js)
+   폰 360·390px 1열 · 가로 스크롤 0 · 누를 것 44px · 썸네일은 줄바꿈(가로 스크롤 없음)
+   ══════════════════════════════════════════════════════════════════════════ */
+.vm-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 4px; min-width: 0; }
+.vm-row .btn { min-height: 44px; }
+.vm-file { display: none; }
+.vm-notice { min-height: 0; }
+.vm-notice:empty { display: none; }
+
+/* 카드에 올린 것 고르기 */
+.vm-pick { display: grid; gap: 6px; margin: 6px 0 10px; min-width: 0; }
+.vm-pickrow {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 8px 0; border-bottom: 1px solid var(--line-soft); min-width: 0;
+}
+.vm-pickrow:last-child { border-bottom: 0; }
+.vm-pickname { flex: 1 1 140px; min-width: 0; font-size: 12.5px; color: var(--tx-2); overflow-wrap: anywhere; }
+.vm-picksize { font-size: 11px; color: var(--tx-3); font-variant-numeric: tabular-nums; }
+.vm-pickrow .btn { min-height: 44px; }
+
+/* 고른 순서 */
+.vm-list { display: grid; gap: 8px; margin-top: 8px; min-width: 0; }
+.vm-item { border: 1px solid var(--line-soft); border-radius: 12px; padding: 10px 11px; min-width: 0; }
+.vm-item.is-video { border-left: 3px solid var(--accent); }
+.vm-item.is-photo { border-left: 3px solid var(--line); }
+.vm-rowhead { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.vm-no {
+  flex: 0 0 auto; min-width: 22px; text-align: center; font-size: 11px; font-weight: 800;
+  color: var(--tx-3); font-variant-numeric: tabular-nums;
+}
+.vm-kind { flex: 0 0 auto; font-size: 13px; }
+.vm-name { flex: 1 1 100px; min-width: 0; font-size: 12.5px; color: var(--tx); overflow-wrap: anywhere; }
+.vm-ops { flex: 0 0 auto; display: flex; gap: 4px; }
+/* 터치 대상 44×44 — 폰에서 손가락으로 정확히 누를 수 있게 */
+.vm-op {
+  min-width: 44px; min-height: 44px; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--bg-soft); color: var(--tx-2);
+  font-size: 15px; line-height: 1; cursor: pointer;
+}
+.vm-op:hover { border-color: var(--accent); color: var(--tx); }
+.vm-op[disabled] { opacity: .4; cursor: default; }
+.vm-op.danger { color: #ff9b9b; }
+.vm-body { margin-top: 8px; min-width: 0; }
+
+/* 썸네일 — 3초 간격 스토리보드. 가로 스크롤 없이 줄바꿈만. */
+.vm-thumbs { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.vm-thumb {
+  display: grid; gap: 2px; width: 72px; min-width: 0;
+  border-radius: 8px; overflow: hidden; background: var(--surface-2); border: 1px solid var(--line-soft);
+}
+.vm-thumb img { display: block; width: 100%; height: auto; }
+.vm-thumb i { font-size: 11px; font-style: normal; color: var(--tx-3); text-align: center; padding-bottom: 2px; }
+.vm-video, .vm-photo { display: grid; gap: 8px; min-width: 0; }
+.vm-photo { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+/* 트림 — 손가락 높이 44px, 글자는 줄바꿈 허용 */
+.vm-trim { display: grid; gap: 6px; min-width: 0; }
+.vm-trimlab { display: grid; gap: 2px; font-size: 11.5px; color: var(--tx-3); min-width: 0; }
+.vm-range { width: 100%; min-width: 0; height: 44px; margin: 0; accent-color: var(--accent); }
+.vm-tc { font-size: 11.5px; color: var(--tx-2); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.vm-num { flex: 0 0 84px; width: 84px; min-height: 44px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg-soft); color: var(--tx); font-size: 16px; }
+
+/* 합계 */
+.vm-sum { margin-top: 10px; display: grid; gap: 2px; min-width: 0; }
+.vm-total { margin: 0; font-size: 12.5px; font-weight: 700; color: var(--tx-2); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+/* 미리보기 — 9:16 상자 하나(폰 폭에 맞춤), 안에 세이프존·자막 자리 */
+.vm-preview { display: grid; gap: 8px; min-width: 0; }
+.vm-prev-wrap { display: grid; gap: 6px; justify-items: start; min-width: 0; }
+.vm-stage {
+  position: relative; width: 100%; max-width: 220px; aspect-ratio: 9 / 16;
+  background: var(--bg-soft); border: 0; border-radius: 12px; overflow: hidden;
+}
+.vm-crop { position: absolute; inset: 0; display: grid; place-items: center; font-size: 11px; color: var(--tx-3); }
+.vm-safe { position: absolute; border: 1px dashed var(--rule); border-radius: 6px; }
+.vm-cap {
+  position: absolute; left: 8%; right: 8%; text-align: center; color: #fff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, .8); line-height: 1.2; overflow-wrap: anywhere;
+}
+
+/* 자막 문장 목록 */
+.vm-caps { display: grid; gap: 0; margin-top: 6px; min-width: 0; }
+.vm-caprow { display: flex; gap: 8px; align-items: baseline; padding: 8px 0; border-bottom: 1px solid var(--line-soft); min-width: 0; }
+.vm-caprow:last-child { border-bottom: 0; }
+.vm-captc { flex: 0 0 auto; font-size: 11px; color: var(--tx-3); font-variant-numeric: tabular-nums; }
+.vm-captext { flex: 1 1 auto; min-width: 0; font-size: 12.5px; color: var(--tx-2); overflow-wrap: anywhere; }
+
+@media (max-width: 420px) {
+  .vm-op { min-width: 44px; min-height: 44px; }
+  .vm-stage { max-width: 200px; }
 }

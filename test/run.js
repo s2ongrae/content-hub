@@ -3427,7 +3427,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('오프라인이면 30초를 기다리지 않고 바로 ERR_OFFLINE', /navigator\.onLine === false/.test(apiSrc) && /ERR_OFFLINE/.test(apiSrc));
     ok('서버가 준 retry_after_ms 를 먼저 존중한다(최대 8초)', /retry_after_ms/.test(apiSrc) && /retryDelayMs\(err, attempt\)/.test(apiSrc) && /Math\.min\(asked, 8000\)/.test(apiSrc));
     ok('기존 재시도 규칙(429/5xx·ERR_BUSY 3회)은 그대로', /RETRY_DELAYS = \[800, 1600, 3200\]/.test(apiSrc));
-    ok('index.html 이 app.js 새 버전을 부른다', /js\/app\.js\?v=20261130h/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
+    ok('index.html 이 app.js 새 버전을 부른다', /js\/app\.js\?v=20261130i/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
   } catch (err) {
     ok('공통 실패·기다림 안내 시험', false, (err && err.stack) || err);
   }
@@ -3632,7 +3632,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('화면: 설명란 해시태그가 운영 트랙 색을 따른다', /trackTagList\(brandTrack, f\)/.test(pvSrc));
     ok('화면: 상품명·사진·특징 3칸은 트랙 패널 밖(사실 카드)에 있다 — 전환해도 지우지 않는다', /const kpEls = slotValues\.map/.test(pvSrc) && pvSrc.indexOf('switchBrand') < pvSrc.indexOf('const kpEls'));
     ok('화면: 트랙을 바꿔도 스튜디오로 넘길 브랜드가 함께 바뀐다', /let brand = brandOfTrack\(brandTrack\)/.test(pvSrc) && /brand = plan\.brand/.test(pvSrc));
-    ok('index.html: 새 화면 캐시 버전(js/app.js · studio.css c)', /js\/app\.js\?v=20261130h/.test(idxSrc) && /css\/studio\.css\?v=20261128a/.test(idxSrc));
+    ok('index.html: 새 화면 캐시 버전(js/app.js · studio.css c)', /js\/app\.js\?v=20261130i/.test(idxSrc) && /css\/studio\.css\?v=20261130a/.test(idxSrc));
 
     /* ⑩ 화면을 실제로 그려 본다(가짜 DOM) — 트랙을 바꿔도 적은 값이 남는지, 실패하면 5단계가 뜨는지 */
     {
@@ -4038,7 +4038,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('api: ig_card_draft_run · ig_card_review 를 부른다', /ig_card_draft_run/.test(apiSrc2) && /ig_card_review/.test(apiSrc2) && /newIdempotencyKey\('igreview'\)/.test(apiSrc2));
     ok('api: 재시도 규칙은 그대로(429/5xx·ERR_BUSY 3회)', /RETRY_DELAYS = \[800, 1600, 3200\]/.test(apiSrc2));
     ok('index.html: studioCanvas 를 새 버전으로 부른다', /studioCanvas\.js\?v=20261130d/.test(fs.readFileSync(path.join(ROOT, 'js', 'createStudio.js'), 'utf8') + qaSrc2));
-    ok('index.html: 새 화면 캐시 버전(app.js · style.css m2-39 · v2-m81)', /js\/app\.js\?v=20261130h/.test(html2) && /css\/style\.css\?v=m2-39/.test(html2) && /v2-m81/.test(html2));
+    ok('index.html: 새 화면 캐시 버전(app.js · style.css m2-40 · v2-m82)', /js\/app\.js\?v=20261130i/.test(html2) && /css\/style\.css\?v=m2-40/.test(html2) && /v2-m82/.test(html2));
     ok('카드뉴스 카드도 innerHTML 을 쓰지 않는다', !/\.innerHTML\s*=|outerHTML|insertAdjacentHTML/.test(qaSrc2));
   } catch (err) {
     ok('인스타 카드뉴스 초안 화면 시험', false, (err && err.stack) || err);
@@ -4274,7 +4274,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     const cssT = fs.readFileSync(path.join(ROOT, 'css', 'style.css'), 'utf8');
     ok('폰 360px: 막대는 100% 폭 · 손가락 끌기는 브라우저 스크롤을 막는다', /\.tl-bar \{[^}]*width: 100%/.test(cssT) && /\.tl-bar \{[^}]*touch-action: none/.test(cssT));
     ok('폰 360px: 9:16 무대는 300px 까지 · 고정 px 폭을 쓰지 않는다', /\.tl-stage \{[^}]*max-width: 300px/.test(cssT) && !/\.tl-(bar|stage|lane)[^{]*\{[^}]*width: (3[7-9]\d|4\d\d)px/.test(cssT));
-    ok('index.html 캐시 버전·빌드 라벨을 올렸다(style m2-39 · v2-m81)', /css\/style\.css\?v=m2-39/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')) && /v2-m81/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
+    ok('index.html 캐시 버전·빌드 라벨을 올렸다(style m2-40 · v2-m82)', /css\/style\.css\?v=m2-40/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')) && /v2-m82/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
 
     /* ⑩ 화면을 실제로 그려 본다(가짜 DOM) — 영상 없이도 컷·자막 트랙이 그려지나 */
     {
@@ -4570,7 +4570,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
 
     /* ── ⑨ 화면 배선 — 사진 렌더 버튼이 새 오더 빌더를 쓰고, TTS 는 칩으로만 켜진다 ── */
     const csS3 = fs.readFileSync(path.join(ROOT, 'js', 'createStudio.js'), 'utf8');
-    ok('사진 렌더 버튼이 photoRenderOrder 로 오더를 만든다', /const payload = photoRenderOrder\(\{/.test(csS3));
+    ok('사진 렌더 버튼이 photoRenderOrder 로 오더를 만든다(고른 목록이 있으면 videoMediaOrder — 2026-11-30)', /: photoRenderOrder\(\{ \.\.\.common/.test(csS3) && /videoMediaOrder\(\{ \.\.\.common/.test(csS3) && /const picked = vm\.list\(\)/.test(csS3));
     ok('예전처럼 대본이 있으면 무조건 내레이션을 켜지 않는다', !/payload\.narrate = !!\(draft\.narration/.test(csS3) && /narrate: wantNarrate/.test(csS3));
     ok('소리 칩: 내레이션 기본 꺼짐 · 음악 자동/없음', /내레이션\(TTS\) 꺼짐/.test(csS3) && /음악 자동/.test(csS3) && /음악 없음/.test(csS3));
     ok('보내기 전에 무음·빈 제목 경고를 띄운다', /photoRenderNotes\(payload/.test(csS3));
@@ -4731,7 +4731,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('화면: 잘렸으면 누를 때 알린다(조용히 잘리지 않게)', /plan\.note/.test(qaSrc2) && /plan\.note/.test(csSrc2));
     ok('app.js 가 새 버전을 부른다(캐시): quickApprove · createStudio',
       /quickApprove\.js\?v=20261130d/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8'))
-      && /createStudio\.js\?v=20261130d/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8')));
+      && /createStudio\.js\?v=20261130i/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8')));
     ok('설계 문서가 저장소에 있다', fs.existsSync(path.join(ROOT, 'docs', 'PHOTOPEA_P1_v1.md')));
   } catch (err) {
     ok('포토피아 열기 링크 시험', false, (err && err.stack) || err);
@@ -5124,6 +5124,219 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     } catch (err) {
       ok('발행 점검 · 편 번호 대장 시험', false, (err && err.stack) || err);
     }
+  }
+
+  /* ═══════════════════════════════════════════════════════════════
+     [27] 카드에 올린 영상 선택 · 혼합 순서 · 자막 옵션 (2026-11-30 P2)
+     - 스펙 work/content-hub-video-p2-ux-and-nested-cards-spec.md ①
+     - 화면(videoMediaPanel) → 계산(videoMediaPlan) → 오더 → GAS → 노트북 계약까지 같은 값을 보는가
+     ═══════════════════════════════════════════════════════════════ */
+  console.log('\n[27] 카드에 올린 영상 선택 · 혼합 순서 · 자막 옵션');
+  try {
+    const VP = await import('file://' + path.join(ROOT, 'js', 'videoMediaPlan.js'));
+
+    /* ① 한도 — 스펙값이 코드·GAS·노트북과 같은가 */
+    ok('한도: 영상 8개 · 클립 120초 · 합계 180초', VP.VM.MAX_VIDEOS === 8 && VP.VM.CLIP_MAX_SEC === 120 && VP.VM.TOTAL_MAX_SEC === 180);
+    ok('한도: 파일 500MB · 선택 합계 1.5GB · 최소 컷 0.5초', VP.VM.FILE_MAX_BYTES === 500 * 1024 * 1024 && VP.VM.SELECTION_MAX_BYTES === 1500 * 1024 * 1024 && VP.VM.MIN_CLIP_SEC === 0.5);
+    ok('한도: 사진 기본 2초(1~5초) · 썸네일 3초 간격', VP.VM.PHOTO_SEC_DEFAULT === 2 && VP.VM.PHOTO_SEC_MIN === 1 && VP.VM.PHOTO_SEC_MAX === 5 && VP.VM.THUMB_STEP_SEC === 3);
+    ok('한도: sequence 한 항목 12초는 노트북 edit_seq 와 같은 값', VP.VM.SEQ_ITEM_MAX_SEC === 12 && VP.VM.SEQ_MAX_ITEMS === 60);
+    const gasSrcVm = fs.readFileSync(path.join(ROOT, 'gas', 'Orders.gs'), 'utf8');
+    ok('GAS 도 같은 sequence 한도(0.3~12초 · 60항목 · 사진 0.6~15초)', /RENDER_SEQ_VIDEO_MIN = 0\.3/.test(gasSrcVm) && /RENDER_SEQ_VIDEO_MAX = 12/.test(gasSrcVm) && /RENDER_SEQ_MAX_ITEMS = 60/.test(gasSrcVm) && /RENDER_SEQ_PHOTO_MIN = 0\.6/.test(gasSrcVm) && /RENDER_SEQ_PHOTO_MAX = 15/.test(gasSrcVm));
+    /* 노트북 사본은 이 저장소에 없다 — 있으면 값이 같은지 보고, 없으면(CI) 건너뛴다. */
+    const nbSeqPath = path.join(ROOT, '..', 'hub-agent', 'notebook-agent', 'lib', 'edit_seq.js');
+    if (fs.existsSync(nbSeqPath)) {
+      const nbSeq = fs.readFileSync(nbSeqPath, 'utf8');
+      ok('노트북 edit_seq 와 값이 같다(12초·60항목·0.3·0.6~15)', /MAX_VIDEO_S = 12/.test(nbSeq) && /MAX_ITEMS = 60/.test(nbSeq) && /MIN_VIDEO_S = 0\.3/.test(nbSeq) && /MIN_PHOTO_S = 0\.6/.test(nbSeq) && /MAX_PHOTO_S = 15/.test(nbSeq));
+    } else {
+      ok('노트북 edit_seq 사본이 없는 환경(CI) — 값 대조는 로컬에서만', true);
+    }
+
+    /* ② 자막 크기 — 스펙 36/44/52 의 **비율**을 지켜 1080 캔버스로 옮겼다 */
+    ok('자막 크기 프리셋 3단계(작게·기본·크게) = 56/68/80 캔버스 px', VP.CAPTION_SIZES.map((c) => c.px).join(',') === '56,68,80' && VP.CAPTION_SIZES.map((c) => c.label).join(',') === '작게,기본,크게');
+    ok('프리셋 비율이 스펙(36:44:52)과 같다(±0.03)', (function () {
+      const a = VP.CAPTION_SIZES.map((c) => c.px / 68);
+      const b = [36 / 44, 1, 52 / 44];
+      return a.every((v, i) => Math.abs(v - b[i]) < 0.03);
+    })());
+    ok('기본 자막 크기는 노트북 세이프존 표의 68px 과 같다', VP.captionSizeById('md').px === 68 && VP.captionSizeById('모르는값').px === 68);
+    ok('미리보기 글자 크기는 캔버스와 같은 비율(390폭 → 25px)', VP.previewCaptionPx('md', 390) === Math.round((68 * 390) / 1080));
+
+    /* ③ 목록 정리 — 순서 보존 · 중복 제거 · 모르는 길이 */
+    const rawList = [
+      { name: '01_외관.mp4', kind: 'video', duration_sec: 8.64, bytes: 1200000 },
+      { name: '02_메뉴.jpg', kind: 'photo' },
+      { name: '01_외관.mp4', kind: 'video' },
+      { name: '03_주방.mov', kind: 'video', duration_sec: 30, trim_start: 2, trim_end: 18.444 }
+    ];
+    const norm = VP.normalizeMediaList(rawList);
+    ok('목록: 같은 이름은 한 번 · 처음 나온 자리를 지킨다', norm.length === 3 && norm[0].name === '01_외관.mp4' && norm[1].name === '02_메뉴.jpg', norm.map((x) => x.name));
+    ok('목록: 사진은 기본 2초 · 영상은 소수 2자리 트림', norm[1].photo_sec === 2 && norm[2].trim_start === 2 && norm[2].trim_end === 18.44, norm[2]);
+    ok('목록: 길이 없으면 0 으로 두고 지어내지 않는다', VP.normalizeMediaItem({ name: 'x.mp4', kind: 'video' }).duration_sec === 0);
+    ok('목록: 사진 노출은 1~5초로 자른다', VP.normalizeMediaItem({ name: 'a.jpg', kind: 'photo', photo_sec: 9 }).photo_sec === 5 && VP.normalizeMediaItem({ name: 'a.jpg', kind: 'photo', photo_sec: 0.2 }).photo_sec === 1);
+    ok('길이: 트림한 만큼만 센다(8.64 → 3.2~7 = 3.8)', VP.itemSeconds({ kind: 'video', duration_sec: 8.64, trim_start: 3.2, trim_end: 7 }) === 3.8);
+    ok('시각 표기 m:ss · 용량 표기', VP.tc(72) === '1:12' && VP.tc(0) === '0:00' && VP.formatBytes(524288000) === '500MB' && VP.formatBytes(1610612736) === '1.50GB');
+
+    /* ④ 요약·막는 것 — 스펙 문구 그대로 */
+    const overList = [
+      { name: 'a.mp4', kind: 'video', duration_sec: 100, trim_start: 0, trim_end: 100 },
+      { name: 'b.mp4', kind: 'video', duration_sec: 100, trim_start: 0, trim_end: 100 }
+    ];
+    const sumOver = VP.mediaSummary(overList);
+    ok('요약: 3분을 넘으면 막는다 · 문구는 스펙 그대로(예: 3:20 / 3:00)', sumOver.overTotal === true
+      && sumOver.blocking.some((b) => b.text === '선택한 구간이 3분을 넘었어요 (예: 3:20 / 3:00). 컷을 줄이거나 트림해 주세요.'), sumOver.blocking);
+    ok('요약: 영상 9개는 막는다', VP.mediaSummary(new Array(9).fill(0).map((_, i) => ({ name: 'v' + i + '.mp4', kind: 'video', duration_sec: 5 }))).overVideos === true);
+    ok('요약: 500MB 넘는 파일 · 1.5GB 넘는 합계를 막는다', VP.mediaSummary([{ name: 'big.mp4', kind: 'video', duration_sec: 5, bytes: 600 * 1024 * 1024 }]).blocking.some((b) => b.code === 'file_too_big')
+      && VP.mediaSummary([{ name: 'a.mp4', kind: 'video', duration_sec: 5, bytes: 800 * 1024 * 1024 }, { name: 'b.mp4', kind: 'video', duration_sec: 5, bytes: 800 * 1024 * 1024 }]).blocking.some((b) => b.code === 'selection_too_big'));
+    ok('요약: 길이 모르는 영상은 경고 + 합계에서 빠진다', (function () {
+      const s = VP.mediaSummary([{ name: 'a.mp4', kind: 'video' }, { name: 'p.jpg', kind: 'photo', photo_sec: 2 }]);
+      return s.unknownVideos === 1 && s.totalSec === 2 && s.issues.some((i) => i.code === 'unknown_duration' && i.level === 'warn');
+    })());
+    ok('파일 검사: mp4·mov·m4v 만 · 500MB 상한', VP.checkPickFile({ name: 'a.mkv', size: 1000 }).ok === false
+      && VP.checkPickFile({ name: 'a.mp4', size: 600 * 1024 * 1024 }).ok === false
+      && VP.checkPickFile({ name: '내 영상.mov', size: 1000 }).ok === true);
+
+    /* ⑤ 구간 쪼개기 · sequence — 노트북이 실제로 아는 계약으로 옮긴다 */
+    const chunks = VP.splitSpan(0, 20, 0);
+    ok('쪼개기: 20초 → 12초 이하 2항목 · 합은 20초', chunks.length === 2 && chunks.every((c) => c.to - c.from <= 12.0001 && c.to - c.from >= 0.3), chunks);
+    ok('쪼개기: 0.2초는 항목을 만들지 않는다(노트북 최소 0.3초)', VP.splitSpan(0, 0.2, 0).length === 0);
+    const mixed = [
+      { name: '01.mp4', kind: 'video', duration_sec: 10, trim_start: 1, trim_end: 9 },
+      { name: '02.jpg', kind: 'photo', photo_sec: 3 },
+      { name: '03.mov', kind: 'video', duration_sec: 6, trim_start: 0, trim_end: 6 },
+      { name: '04.jpg', kind: 'photo', photo_sec: 2 }
+    ];
+    const mixedSeq = VP.mediaToSequence(mixed);
+    ok('sequence: 사진·영상이 고른 순서 그대로 섞인다', mixedSeq.ok === true && mixedSeq.sequence.length === 4
+      && mixedSeq.sequence[0][2] === 0 && mixedSeq.sequence[1].image === '02.jpg' && mixedSeq.sequence[2][2] === 1 && mixedSeq.sequence[3].image === '04.jpg', mixedSeq.sequence);
+    ok('sequence: 입력 이름은 중복 없이 나온 자리 순서로', mixedSeq.inputs.join() === '01.mp4,03.mov' && mixedSeq.images.join() === '02.jpg,04.jpg', [mixedSeq.inputs, mixedSeq.images]);
+    ok('sequence: 합계 초 = 트림 + 사진 노출(8+3+6+2)', mixedSeq.totalSec === 19, mixedSeq.totalSec);
+    ok('sequence: 길이 모르는 영상이 있으면 만들지 않고 이유를 남긴다', (function () {
+      const r = VP.mediaToSequence([{ name: 'a.mp4', kind: 'video' }, { name: 'p.jpg', kind: 'photo' }]);
+      return r.ok === false && r.sequence.length === 0 && r.reason === 'unknown_duration';
+    })());
+
+    /* ⑥ 자막 — 문장은 그대로, 옵션은 오더 키로 */
+    const cues = VP.captionsOf([[0, 2, '첫 문장'], { start: 2, end: 4.5, text: ' 둘째 문장 ' }, { start: 5, end: 5, text: '버린다' }]);
+    ok('자막: 배열·객체 둘 다 받고 빈 문장·0초 큐는 버린다', cues.length === 2 && cues[1].text === '둘째 문장' && cues[1].end === 4.5, cues);
+    ok('자막 옵션: 글꼴 Pretendard · 프리셋 px · 세이프존은 올릴 곳 표를 따른다', (function () {
+      const o = VP.captionOptions({ captions: cues, sizeId: 'lg', karaokeWord: true, platformChoice: 'tiktok' });
+      return o.font === 'Pretendard' && o.size_px === 80 && o.karaoke_word === true && o.safe_zone === 'tiktok';
+    })());
+    ok('자막 옵션: 문장이 없으면 어절 카라오케는 꺼진다(켤 곳이 없다)', VP.captionOptions({ captions: [], sizeId: 'md', karaokeWord: true }).karaoke_word === false);
+    ok('카라오케 토글: 문장이 없을 때 이유를 적어 준다', VP.karaokeToggle([]).enabled === false && /대본·자막/.test(VP.karaokeToggle([]).why) && VP.karaokeToggle(cues).enabled === true);
+
+    /* ⑦ 오더 payload — 스펙 키 + 노트북 계약이 한 번에 */
+    const order = VP.videoMediaOrder({
+      contentId: 'CH-20261130-VM', brand: 'daejeon_youth', media: mixed,
+      captions: cues, sizeId: 'lg', karaokeWord: true, platform: 'tiktok',
+      title: '봉명동 미미삼겹', bgm: 'none'
+    });
+    ok('오더: content_id · media[] · captions[] · caption_options 가 모두 있다', order.content_id === 'CH-20261130-VM' && Array.isArray(order.media) && order.media.length === 4
+      && Array.isArray(order.captions) && order.captions.length === 2 && !!order.caption_options, Object.keys(order));
+    ok('오더: media 는 자리=order · 사진은 exposure_sec · 영상은 트림', order.media[1].kind === 'photo' && order.media[1].order === 1 && order.media[1].exposure_sec === 3
+      && order.media[0].trim_start === 1 && order.media[0].trim_end === 9, order.media);
+    ok('오더: caption_options 크기·어절·세이프존', order.caption_options.size_px === 80 && order.caption_options.karaoke_word === true && order.caption_options.safe_zone === 'tiktok', order.caption_options);
+    ok('오더: 노트북 계약(inputs·images·sequence)도 같이 실린다', order.inputs.join() === '01.mp4,03.mov' && order.images.join() === '02.jpg,04.jpg' && Array.isArray(order.sequence) && order.sequence.length === 4);
+    ok('오더: sequence 가 있으면 photo_seconds 는 싣지 않는다(두 값이 갈리지 않게)', order.photo_seconds === undefined);
+    ok('오더: 어절 카라오케를 끄면 karaoke off 로 실린다', VP.videoMediaOrder({ contentId: 'C1', media: mixed, captions: cues, karaokeWord: false }).karaoke === 'off');
+    ok('오더: 고른 것이 없으면 media·sequence 키를 만들지 않는다(예전 카드 그대로)', (function () {
+      const r = VP.videoMediaOrder({ contentId: 'C2', brand: 'daejeon_youth', images: ['a.jpg'], media: [] });
+      return r.media === undefined && r.sequence === undefined && r.caption_options === undefined && r.type === 'content_render';
+    })());
+    ok('오더: 길이 모르는 영상이면 sequence 없이 inputs 만(영상 먼저 → 사진)', (function () {
+      const r = VP.videoMediaOrder({ contentId: 'C3', media: [{ name: 'a.mp4', kind: 'video' }, { name: 'p.jpg', kind: 'photo' }] });
+      return r.sequence === undefined && r.inputs.join() === 'a.mp4' && r.images.join() === 'p.jpg';
+    })());
+    ok('경고: 3분 초과·길이 모름을 사람 말로 알린다', (function () {
+      const s = VP.mediaSummary(overList);
+      const notes = VP.mediaNotes(s, VP.mediaToSequence(overList));
+      return notes.some((n) => n.level === 'err' && /3분을 넘었어요/.test(n.text));
+    })());
+    ok('미리보기 상자: 세이프존 표(js/safezone.js)의 좌표·자막 밑단을 쓴다', (function () {
+      const b = VP.previewBox('all');
+      return b.x0 === 65 && b.x1 === 888 && b.y0 === 288 && b.captionCpl === 12 && b.label === '전부(3사 교집합)';
+    })());
+
+    /* ⑧ 화면 배선 — 패널이 실제로 붙었고, 렌더 버튼이 막는 것을 본다 */
+    const csVm = fs.readFileSync(path.join(ROOT, 'js', 'createStudio.js'), 'utf8');
+    const panelVm = fs.readFileSync(path.join(ROOT, 'js', 'videoMediaPanel.js'), 'utf8');
+    const planVm = fs.readFileSync(path.join(ROOT, 'js', 'videoMediaPlan.js'), 'utf8');
+    ok('화면: 일반 영상에 「카드에 올린 영상 선택」 패널을 붙인다', /카드에 올린 영상 선택/.test(panelVm) && /videoMediaPanel\(mediaHost, ctx, \{/.test(csVm));
+    ok('화면: 렌더 버튼이 막는 것(3분 초과·영상 9개)을 먼저 본다', /const blocking = vm\.blocking\(\)/.test(csVm) && /toast\(blocking\[0\]\.text/.test(csVm));
+    ok('화면: 고른 목록이 있으면 videoMediaOrder 로 오더를 만든다', /videoMediaOrder\(\{ \.\.\.common, media: picked/.test(csVm));
+    ok('화면: 새 파일은 마지막에 붙인다(파일명 자동 정렬 금지)', /새 항목은 늘 마지막에 붙인다/.test(panelVm) && !/\.sort\(/.test(panelVm));
+    ok('화면: 위/아래/빼기 버튼이 있고 터치 44px', /aria-label': \(i \+ 1\) \+ '번째를 위로'/.test(panelVm) && /\.vm-op \{[^}]*min-width: 44px/.test(fs.readFileSync(path.join(ROOT, 'css', 'studio.css'), 'utf8')));
+    ok('화면: 썸네일은 3초 간격 · 가로 스크롤 없이 줄바꿈', /THUMB_STEP_SEC/.test(panelVm) && /\.vm-thumbs \{[^}]*flex-wrap: wrap/.test(fs.readFileSync(path.join(ROOT, 'css', 'studio.css'), 'utf8')));
+    ok('화면: 두 파일 모두 innerHTML 0건', !/\.innerHTML\s*=|outerHTML|insertAdjacentHTML/.test(panelVm + planVm));
+    ok('계산 모듈은 DOM 을 만들지 않는다(노드에서 그대로 돈다)', !/document\.|createElement/.test(planVm));
+    ok('새 모듈은 버전 쿼리로 부른다(캐시 어긋남 방지)', /from '\.\/videoMediaPlan\.js\?v=\d+[a-z]'/.test(panelVm) && /from '\.\/videoMediaPanel\.js\?v=\d+[a-z]'/.test(csVm));
+    ok('재료 저장에 media 목록·자막 프리셋 자리가 있다(새로고침해도 남는다)', /media: \[\], media_caption_size: 'md'/.test(fs.readFileSync(path.join(ROOT, 'js', 'studioLogic.js'), 'utf8')));
+
+    /* ⑨ 가짜 DOM 으로 실제 그려 본다 — 고른 것이 없을 때 / 있을 때 */
+    class VN {
+      constructor(tag) { this.tag = tag; this.children = []; this.attrs = {}; this.listeners = {}; this.style = {}; this.className = ''; this._text = ''; this.hidden = false; this.disabled = false; this.value = ''; this.isConnected = true; }
+      set textContent(v) { this._text = String(v); this.children = []; }
+      get textContent() { return this._text + this.children.map((c) => (c && c.textContent) || '').join(''); }
+      get firstChild() { return this.children[0] || null; }
+      setAttribute(k, v) { this.attrs[k] = String(v); }
+      removeAttribute(k) { delete this.attrs[k]; }
+      getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }
+      addEventListener(t, f) { (this.listeners[t] = this.listeners[t] || []).push(f); }
+      removeEventListener() {}
+      append(...kids) { kids.forEach((k) => { if (k == null) return; this.children.push(typeof k === 'object' ? k : { tag: '#text', textContent: String(k), children: [] }); }); }
+      appendChild(k) { this.append(k); return k; }
+      replaceChildren(...kids) { this.children = []; this.append(...kids); }
+      click() { (this.listeners.click || []).forEach((f) => f()); }
+      querySelector() { return null; }
+      querySelectorAll() { return []; }
+      closest() { return null; }
+      remove() {}
+      focus() {}
+    }
+    const vh = (tag, attrs, ...kids) => {
+      const n = new VN(tag);
+      if (attrs) Object.keys(attrs).forEach((k) => {
+        const v = attrs[k];
+        if (v == null || v === false) return;
+        if (k === 'class') n.className = v;
+        else if (k === 'text') n.textContent = v;
+        else if (k === 'class') n.className = v;
+        else if (v === true) n.setAttribute(k, '');
+        else n.setAttribute(k, String(v));
+      });
+      (kids || []).forEach((k) => { if (k != null) n.appendChild(k); });
+      return n;
+    };
+    const VMP = await import('file://' + path.join(ROOT, 'js', 'videoMediaPanel.js'));
+    const toasts = [];
+    const ctxVm = { h: vh, toast: (m) => toasts.push(m) };
+
+    const matsEmpty = { video: { media: [], media_caption_size: 'md', media_karaoke: false, platform_choice: 'all' }, photos: [] };
+    const hostEmpty = new VN('div');
+    const apiEmpty = VMP.videoMediaPanel(hostEmpty, ctxVm, { materials: matsEmpty, api: {}, save: () => {}, cardId: () => '', ensureCard: () => 'CH-1', draft: null });
+    ok('그리기: 고른 것이 없으면 안내와 함께 그린다(예외 0)', /카드에 올린 영상 선택/.test(String(hostEmpty.textContent)) && /아직 고른 것이 없습니다/.test(String(hostEmpty.textContent)));
+    ok('그리기: 자막이 없으면 어절 카라오케 칸이 잠기고 이유가 보인다', /대본·자막/.test(String(hostEmpty.textContent)));
+    ok('그리기: 반환값이 목록·요약·막는 것·자막 옵션을 내놓는다', typeof apiEmpty.list === 'function' && apiEmpty.list().length === 0 && apiEmpty.blocking().length === 0
+      && apiEmpty.captionOptions().sizeId === 'md' && apiEmpty.captionOptions().karaokeWord === false);
+
+    const matsFull = { video: { media: mixed, media_caption_size: 'lg', media_karaoke: true, platform_choice: 'tiktok' }, photos: [] };
+    const hostFull = new VN('div');
+    const apiFull = VMP.videoMediaPanel(hostFull, ctxVm, { materials: matsFull, api: {}, save: () => {}, cardId: () => '', ensureCard: () => 'CH-1', draft: { captions: [{ start: 0, end: 2, text: '첫 문장' }] } });
+    const fullText = String(hostFull.textContent);
+    ok('그리기: 고른 4개가 차례와 이름으로 보인다', apiFull.list().length === 4 && /01\.mp4/.test(fullText) && /04\.jpg/.test(fullText));
+    ok('그리기: 합계·용량·세이프존·자막 크기가 글자로 보인다', /영상 2개 · 사진 2장 · 합계 0:19/.test(fullText) && /자막 크기/.test(fullText) && /크게 80px/.test(fullText));
+    ok('그리기: 문장이 있으면 어절 카라오케를 켤 수 있다', /어절 카라오케/.test(fullText) && apiFull.captionOptions().karaokeWord === true);
+    ok('그리기: 이 화면의 선택이 오더와 같은 값으로 나온다', (function () {
+      const co = apiFull.captionOptions();
+      const o = VP.videoMediaOrder({ contentId: 'CH-1', media: apiFull.list(), sizeId: co.sizeId, karaokeWord: co.karaokeWord, platformChoice: co.safeZone, captions: [{ start: 0, end: 2, text: '첫 문장' }] });
+      return o.caption_options.size_px === 80 && o.caption_options.karaoke_word === true && o.caption_options.safe_zone === 'tiktok' && o.sequence.length === 4;
+    })());
+
+    /* ⑩ 캐시 버전 */
+    const idxVm = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+    ok('index.html: 새 화면 캐시 버전(app.js · style.css · 빌드 라벨)을 올렸다', /js\/app\.js\?v=20261130i/.test(idxVm) && /css\/style\.css\?v=m2-40/.test(idxVm) && /v2-m82/.test(idxVm) && /css\/studio\.css\?v=20261130a/.test(idxVm));
+  } catch (err) {
+    ok('카드에 올린 영상 선택 시험', false, (err && err.stack) || err);
   }
 
   console.log('\n' + (failed ? '❌ 실패 ' + failed + '건' : '✅ content-hub 시험 전부 통과'));

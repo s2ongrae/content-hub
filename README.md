@@ -49,6 +49,8 @@ js/trackChannels.js     # 트랙별 운영 채널(seeds/track_channels.json 사�
 js/channelView.js       # #/perf 유튜브·인스타 채널 목록·카드 → 상세로 드릴다운
 js/postView.js          # #/post 콘텐츠 상세 — 지표 3개·SVG 추이·트랙 채널 비교 (docs/CHANNEL_DRILLDOWN_v1.md)
 js/lintView.js          # 발행 전 글 점검(#/lint) — 9항목 채점 화면
+js/videoMediaPlan.js    # 카드에 올린 영상·사진 순서 → 오더(media·sequence·caption_options) 계산 (docs/VIDEO_MEDIA_ORDER_v1.md)
+js/videoMediaPanel.js   # #/create/video › 「카드에 올린 영상 선택」 화면(순서·트림·썸네일·자막 크기)
 js/blogLint.js          # 글 점검 규칙 엔진(웹앱·CLI 공용)·window.BlogLint
 js/daangnView.js        # 당근 수익화 트래커·발행 전 점검 3개
 js/studioView.js        # 숏폼 공방(연재 탭) — 훅 채점·대본 뼈대·제목/썸네일·컷 리스트·댓글·바이럴

@@ -41,6 +41,9 @@ import { lintAiTone } from './blogAiTone.js?v=20261127c';
 import { peekSeoSeed, clearSeoSeed } from './blogSeo.js?v=20261123c';
 import { paintAiClip } from './aiClip.js?v=20261123c';
 import { copyText } from './clipboard.js?v=20261126a';
+/* 카드에 올린 영상 선택 · 혼합 순서 · 자막 크기 (2026-11-30, P2) */
+import { videoMediaPanel } from './videoMediaPanel.js?v=20261130a';
+import { videoMediaOrder, mediaSummary, mediaNotes } from './videoMediaPlan.js?v=20261130a';
 
 const LS_MAT = 'contenthub.studio.v1.';
 const LS_CARD = 'contenthub.studio.card.';
@@ -1103,7 +1106,7 @@ function paintNormalVideo(host, out, ctx, ui) {
   host.appendChild(h('div', { class: 'st-hint' },
     h('span', { text: '이 길이에 사진 ' + plan.target + '장 · 지금 ' + plan.count + '장 — ' + (plan.enough ? (plan.meets_target ? '충분합니다' : plan.missing + '장 더 있으면 더 좋습니다') : ('최소 ' + plan.min + '장이 필요합니다(' + (plan.min - plan.count) + '장 더)')) }),
     h('span', { text: ' · 렌더는 1080×1920 30fps, 켄번즈(장당 3.0초 이상·자막 길이에 맞춰 늘어남), 자막 번인 + 음악(BGM) 기본입니다. 내레이션은 직접 켜야 들어갑니다.' })));
-  host.appendChild(h('p', { class: 'st-hint', text: '영상이 이미 있으면 아래 [영상 편집 단계]에서 올리고 컷·자막·마무리를 하세요. 그 화면은 그대로 살아 있습니다.' }));
+  host.appendChild(h('p', { class: 'st-hint', text: '영상이 이미 있으면 아래 [카드에 올린 영상 선택]에서 카드의 영상·사진을 골라 순서대로 굽거나, [영상 편집 단계]에서 컷·자막·마무리를 하세요. 그 화면은 그대로 살아 있습니다.' }));
 
   /* ── 음악·내레이션 (2026-11-28) ──
      기본값을 바꿨다: BGM 은 보관함 첫 곡을 -18dB 로 자동으로 싣고, 내레이션(TTS)은 **끄는 것이 기본**이다
@@ -1200,6 +1203,32 @@ function paintNormalVideo(host, out, ctx, ui) {
   }
   paintStyle();
 
+  /* ── 카드에 올린 영상 선택 (2026-11-30, P2) ──
+     사진만으로 굽던 화면에 **영상·사진을 한 줄로 골라** 순서·트림·사진 노출을 정하는 단계를 둔다.
+     아무것도 고르지 않으면 지금까지대로 사진 전체로 굽는다(기존 카드·결과 100% 동일).
+     계산은 js/videoMediaPlan.js, 화면은 js/videoMediaPanel.js — 여기서는 순서·한도만 잇는다. */
+  const mediaHost = h('div', { class: 'st-media' });
+  host.appendChild(mediaHost);
+  const renderHint = h('p', { class: 'st-hint', text: '' });
+  host.appendChild(renderHint);
+  const vm = videoMediaPanel(mediaHost, ctx, {
+    materials: m,
+    api,
+    save: saveMaterials,
+    ensureCard: () => ensureCard(ctx, 'video', ui),
+    cardId: () => mem.cardId || '',
+    uploadVideo: uploadVideo,
+    draft: mem.draft || null,
+    onOrderChange: () => { try { paintRenderHint(); } catch (e) { /* hint 를 만들기 전이면 다음 그리기에서 */ } }
+  });
+  function paintRenderHint() {
+    const list = vm.list();
+    if (!list.length) { renderHint.textContent = ''; return; }
+    const s = mediaSummary(list);
+    renderHint.textContent = '지금 고른 순서로 굽습니다 · ' + mediaNotes(s, vm.sequence()).map((n) => n.text).join(' ');
+  }
+  paintRenderHint();
+
 
   const stepsHost = h('div', { class: 'st-steps-host' });
   stepsHost.hidden = true;
@@ -1260,7 +1289,12 @@ function paintNormalVideo(host, out, ctx, ui) {
 
   /* 사진만으로 완제품(content_render images[]) */
   renderBtn.addEventListener('click', async () => {
-    if (!plan.enough) { toast('사진이 ' + plan.missing + '장 모자랍니다(최소 ' + plan.min + '장)', 'err'); return; }
+    /* 카드에 올린 영상 선택(2026-11-30) — 목록을 골랐으면 그 순서·트림으로 굽고, 비었으면 예전처럼 사진 전체로 굽는다. */
+    const picked = vm.list();
+    if (picked.length) {
+      const blocking = vm.blocking();
+      if (blocking.length) { toast(blocking[0].text, 'err'); return; }
+    } else if (!plan.enough) { toast('사진이 ' + plan.missing + '장 모자랍니다(최소 ' + plan.min + '장)', 'err'); return; }
     renderBtn.disabled = true;
     try {
       const id = await ensureCard(ctx, 'video', ui);
@@ -1268,18 +1302,16 @@ function paintNormalVideo(host, out, ctx, ui) {
       let cardPayload = {};
       try { const res = await api.getContentDetail(id); cardPayload = (res && res.data && res.data.payload) || {}; } catch (e) { cardPayload = {}; }
       const names = (mem.materials.photos || []).filter((p) => p.uploaded).map((p) => p.name);
-      if (!names.length) throw new Error('올라간 사진이 없습니다');
       const draft = mem.draft || null;
       const titleText = [String(m.content.region_dong || '').trim(), String(m.place.name || '').trim()].filter(Boolean).join(' ').trim();
       const wantNarrate = vo && vo.narrate === true;
       const wantBgm = (vo && vo.bgm === 'none') ? '' : pickBgmName(vo && vo.bgm, bgmLibrary || []);
+      const capOpt = vm.captionOptions();
       // 2026-11-28 — 사진 렌더 오더를 한 곳(studioLogic.photoRenderOrder)에서 만든다.
-      //  · bgm 자동(-18dB) · title/hook/hook_sub · template(브랜드) · motion 을 실제로 싣는다
-      //  · narration 은 기본 꺼짐 · 켰을 때만(그리고 톤 칩의 톤으로) 싣는다
-      const payload = photoRenderOrder({
+      // 2026-11-30 — 고른 목록이 있으면 videoMediaOrder 가 같은 값에 순서·트림·자막 옵션을 더해 만든다.
+      const common = {
         contentId: id,
         brand: ctx.state.brand,
-        images: names.slice(0, 25),
         title: titleText,
         hook: draft && draft.hook,
         hookSub: draft && draft.hook_sub,
@@ -1289,13 +1321,19 @@ function paintNormalVideo(host, out, ctx, ui) {
         tone: m.concept.tone,
         bgm: wantBgm,
         bgmVolumeDb: vo && vo.bgm_volume_db,
-        // 올릴 곳 · 자막 연출(2026-11-29) — 기본(all · word)이면 오더에 키를 만들지 않는다.
-        karaoke: vo && vo.karaoke,
-        platform: vo && vo.platform,
         // 시리즈(2026-11-30) — 편 번호 프리셋을 오더에 싣는다. 카드에 이미 design 이 있으면 그 값을 지킨다.
         series: vo && vo.series,
         design: (readStudio(cardPayload || {}).formats.video || {}).design || null
-      });
+      };
+      const payload = picked.length
+        ? videoMediaOrder({ ...common, media: picked, karaokeWord: capOpt.karaokeWord, sizeId: capOpt.sizeId, platformChoice: vo.platform_choice || vo.platform })
+        : photoRenderOrder({ ...common,
+          images: names.slice(0, 25),
+          // 올릴 곳 · 자막 연출(2026-11-29) — 기본(all · word)이면 오더에 키를 만들지 않는다.
+          karaoke: vo && vo.karaoke,
+          platform: vo && vo.platform
+        });
+      if (!picked.length && !names.length) throw new Error('올라간 사진이 없습니다');
       // 시리즈로 만든 카드는 글자 디자인도 카드에 남긴다 — 이어서 [영상 편집 단계]에서 고칠 수 있게.
       if (payload.design) await saveMaterialsToStudio(ctx, 'video', { design: payload.design }).catch(() => {});
       const notes = photoRenderNotes(payload, { bgm: vo && vo.bgm === 'none' ? 'none' : wantBgm, bgmLibrary: bgmLibrary || [] });
