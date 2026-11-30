@@ -473,7 +473,7 @@ export async function renderLintView(main, ctx) {
 
   /* 기준 요약 */
   const guide = h('div', { class: 'panel' },
-    h('h3', null, '9항목 기준', h('span', { class: 'tag', text: '2026w48' })));  const g = h('div', { class: 'gate' });
+    h('h3', null, '9항목 기준', h('span', { class: 'tag', text: '2026w48' })));  /* gate-plain: 카드 안 카드 대신 줄 구분선(2026-11-30) */ const g = h('div', { class: 'gate gate-plain' });
   rules.rules.forEach((r) => g.appendChild(h('div', { class: 'gate-row' },
     h('span', { text: r.label }),
     h('span', { class: 'gv na', text: r.pass || '' }))));

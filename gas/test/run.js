@@ -432,6 +432,77 @@ console.log('\n[8h-mv] 뮤직비디오 payload (2026-11-21 Phase 1)');
   })()));
 }
 
+console.log('\n[8h-media] 카드에 올린 영상·사진 순서(media · sequence · caption_options) — 2026-11-30 P2');
+{
+  /* 화면(#/create/video)이 고른 순서·트림·자막 옵션이 큐까지 가는가.
+     hubRenderPayload_ 는 payload 를 고정 키로 다시 만드는 함수라, 여기서 싣지 않으면 화면의 선택이 조용히 사라진다. */
+  A.env.setFetchReply(okReply);
+  const mediaOrder = {
+    type: 'content_render', content_id: 'CH-20261130-VM1', brand: 'daejeon_youth',
+    inputs: ['01_외관.mp4', '02_주방.mov'], images: ['03_메뉴판.jpg', '04_음식.jpg'],
+    profile: 'captions',
+    media: [
+      { name: '01_외관.mp4', kind: 'video', order: 0, trim_start: 0, trim_end: 3.2, duration_sec: 8.6 },
+      { name: '03_메뉴판.jpg', kind: 'photo', order: 1, exposure_sec: 2 },
+      { name: '02_주방.mov', kind: 'video', order: 2, trim_start: 1, trim_end: 4.5, duration_sec: 6 },
+      { name: '04_음식.jpg', kind: 'photo', order: 3, exposure_sec: 3.5 }
+    ],
+    sequence: [[0, 3.2, 0], { image: '03_메뉴판.jpg', seconds: 2 }, [1, 4.5, 1], { image: '04_음식.jpg', seconds: 3.5 }],
+    caption_options: { font: 'Pretendard', size_px: 80, karaoke_word: true, safe_zone: 'tiktok' },
+    captions: [[0, 2, '첫 문장'], [2, 4, '둘째 문장']]
+  };
+  const pMedia = A.ctx.hubRenderPayload_(mediaOrder);
+  ok('media 순서가 자리·이름·종류·트림 그대로 실린다', Array.isArray(pMedia.media) && pMedia.media.length === 4
+    && pMedia.media[0].name === '01_외관.mp4' && pMedia.media[0].trim_end === 3.2 && pMedia.media[0].duration_sec === 8.6
+    && pMedia.media[1].kind === 'photo' && pMedia.media[1].exposure_sec === 2, pMedia.media);
+  ok('sequence 가 섞인 순서 그대로 실린다(영상·사진 교차)', Array.isArray(pMedia.sequence) && pMedia.sequence.length === 4
+    && Array.isArray(pMedia.sequence[0]) && pMedia.sequence[1].image === '03_메뉴판.jpg' && pMedia.sequence[3].seconds === 3.5, pMedia.sequence);
+  ok('caption_options 가 그대로 실린다(크기·어절·세이프존)', pMedia.caption_options && pMedia.caption_options.font === 'Pretendard'
+    && pMedia.caption_options.size_px === 80 && pMedia.caption_options.karaoke_word === true && pMedia.caption_options.safe_zone === 'tiktok', pMedia.caption_options);
+  ok('inputs·images 도 그대로(노트북 1세대 계약)', pMedia.inputs.join() === '01_외관.mp4,02_주방.mov' && pMedia.images.join() === '03_메뉴판.jpg,04_음식.jpg', [pMedia.inputs, pMedia.images]);
+  ok('media·sequence 가 붙고도 큐 한도(4,000자) 안', JSON.stringify(pMedia).length < 4000, JSON.stringify(pMedia).length);
+
+  /* 기본값은 키를 만들지 않는다 — 구버전 카드·오더는 글자까지 같다 */
+  const pPlain = A.ctx.hubRenderPayload_({ content_id: 'CH-20261130-VM2', brand: 'daejeon_youth', images: ['a.jpg', 'b.jpg'] });
+  ok('media·sequence·caption_options 가 없으면 키도 없다', pPlain.media === undefined && pPlain.sequence === undefined && pPlain.caption_options === undefined, Object.keys(pPlain));
+  ok('caption_options 기본값: font 만 보내도 size 68 · safe_zone all', (function () {
+    const r = A.ctx.hubRenderPayload_({ content_id: 'CH-VM3', brand: 'daejeon_youth', images: ['a.jpg'], caption_options: { font: 'Pretendard' } });
+    return r.caption_options.size_px === 68 && r.caption_options.safe_zone === 'all' && r.caption_options.karaoke_word === undefined;
+  })());
+  ok('media 만 있는 오더도 렌더 경로다(claude_prompt 로 새지 않는다)', (function () {
+    const before = A.env.fetched.length;
+    const r = callHandler(A.ctx, 'handleHubOrder_', null, { type: 'content_render', content_id: 'CH-VM4', brand: 'daejeon_youth', images: ['a.jpg', 'b.jpg'], media: [{ name: 'a.jpg', kind: 'photo', order: 0, exposure_sec: 2 }] }, { brand: 'daejeon_youth' });
+    return r.ok && A.env.fetched.length === before + 1 && A.env.fetched[A.env.fetched.length - 1].body.type === 'content_render';
+  })());
+
+  /* 거절 — 화면과 노트북이 다른 것을 굽지 않게 */
+  const mBad = (patch) => {
+    try { A.ctx.hubRenderPayload_(Object.assign({}, mediaOrder, patch)); return false; }
+    catch (e) { return e.code === 'ERR_VALIDATION_FAILED'; }
+  };
+  ok('거부: media 배열 아님 · 모르는 kind', mBad({ media: 'a.mp4' }) && mBad({ media: [{ name: 'a.jpg', kind: 'audio', order: 0 }] }));
+  ok('거부: media 영상이 inputs 에 없음 · 사진이 images 에 없음',
+    mBad({ media: [{ name: '없는영상.mp4', kind: 'video', order: 0 }] }) && mBad({ media: [{ name: '없는사진.jpg', kind: 'photo', order: 0 }] }));
+  ok('거부: kind 와 확장자 불일치(영상 자리에 사진 · 사진 자리에 영상)',
+    mBad({ media: [{ name: 'a.jpg', kind: 'video', order: 0 }] }) && mBad({ media: [{ name: 'a.mp4', kind: 'photo', order: 0 }] }));
+  ok('거부: order 가 자리와 다름 · 이름 경로',
+    mBad({ media: [{ name: '01_외관.mp4', kind: 'video', order: 3 }] }) && mBad({ media: [{ name: '../a.jpg', kind: 'photo', order: 0 }] }));
+  ok('거부: 사진 노출 0.5초 · 6초 · 트림 뒤집힘',
+    mBad({ media: [{ name: '03_메뉴판.jpg', kind: 'photo', order: 0, exposure_sec: 0.5 }] })
+    && mBad({ media: [{ name: '03_메뉴판.jpg', kind: 'photo', order: 0, exposure_sec: 6 }] })
+    && mBad({ media: [{ name: '01_외관.mp4', kind: 'video', order: 0, trim_start: 5, trim_end: 2 }] }));
+  ok('거부: 같은 파일이 media 에 두 번', mBad({ media: [{ name: '01_외관.mp4', kind: 'video', order: 0 }, { name: '01_외관.mp4', kind: 'video', order: 1 }] }));
+  ok('거부: sequence 12초 넘는 영상 한 항목 · 사진 15초 넘음 · 파일 번호 범위 밖',
+    mBad({ sequence: [[0, 13, 0]] }) && mBad({ sequence: [{ image: '03_메뉴판.jpg', seconds: 16 }] }) && mBad({ sequence: [[0, 2, 9]] }));
+  ok('거부: sequence 사진이 images 에 없음 · 배열 아님 · 61항목',
+    mBad({ sequence: [{ image: '없는.jpg', seconds: 2 }] }) && mBad({ sequence: 'x' })
+    && mBad({ sequence: new Array(61).fill([0, 1, 0]) }));
+  ok('거부: caption_options 크기 20 · 200 · 모르는 글꼴 · 모르는 세이프존 · 객체 아님',
+    mBad({ caption_options: { size_px: 20 } }) && mBad({ caption_options: { size_px: 200 } })
+    && mBad({ caption_options: { font: 'Comic Sans' } }) && mBad({ caption_options: { safe_zone: 'youtube' } }) && mBad({ caption_options: 'big' }));
+  ok('거부: caption_options.karaoke_word 문자열', mBad({ caption_options: { karaoke_word: 'yes' } }));
+}
+
 console.log('\n[8h-bgm] 사진 숏폼 BGM (2026-11-28)');
 {
   /* 2026-11-28 P0 — js/studioLogic.js photoRenderOrder 가 싣는 bgm({name, volume_db, duck_db})을

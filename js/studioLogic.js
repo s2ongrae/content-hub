@@ -453,7 +453,7 @@ export function emptyMaterials() {
       tel: '', address: '', region_dong: '', category: ''
     },
     concept: defaultConcept(),
-    video: { length_sec: 30, mv: defaultMv(), karaoke: KARAOKE_DEFAULT, platform: 'all', platform_choice: 'all' }
+    video: { length_sec: 30, mv: defaultMv(), karaoke: KARAOKE_DEFAULT, platform: 'all', platform_choice: 'all', media: [], media_caption_size: 'md', media_karaoke: false }
   };
 }
 
@@ -471,6 +471,13 @@ export function normalizeMaterials(raw) {
   const len = Number(out.video.length_sec);
   out.video.length_sec = VIDEO_LENGTHS.indexOf(len) >= 0 ? len : 30;
   out.video.mv = normalizeMv(out.video.mv);
+  /* 카드에 올린 영상 목록(2026-11-30, P2) — 값 정리는 js/videoMediaPlan.js 한 곳이 한다(여기서는 배열인지만 본다).
+     창작된·모드른 저장값이 목록을 깨지 않게 배열만 보장하고, 화면이 열릴 때 normalizeMediaList 로 다시 정리한다. */
+  out.video.media = Array.isArray(out.video.media) ? out.video.media : [];
+  /* 자막 크기 프리셋 id — 단일 원천은 js/videoMediaPlan.js CAPTION_SIZES(test/run.js 가 대조한다). */
+  const csz = String(out.video.media_caption_size || '');
+  out.video.media_caption_size = ['sm', 'md', 'lg'].indexOf(csz) >= 0 ? csz : 'md';
+  out.video.media_karaoke = out.video.media_karaoke === true;
   // 올릴 곳 · 자막 연출(2026-11-29) — 옛 저장값에는 없으므로 비면 기본(all · word).
   //   platform_choice 는 칩 위치(클립은 오더 값이 all 이라 따로 둔다), platform 은 오더에 실릴 값.
   //   옛 저장값이 platform 만 들고 있으면(칩이 없던 판) 그 값으로 칩 위치를 되살린다.

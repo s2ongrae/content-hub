@@ -9,7 +9,7 @@
 import { api, ApiError, loadConfig, saveConfig, clearToken } from './api.js';
 import { friendlyError, errorPanel, withBusy } from './uiState.js?v=20261126a';
 import { QuickApproveView } from './quickApprove.js?v=20261130d';
-import { renderSeriesView } from './seriesView.js?v=20261130h';
+import { renderSeriesView } from './seriesView.js?v=20261130i';
 import { renderPerfView, loadMetrics, kstToday } from './perfView.js?v=20261127c';
 import { renderPostView } from './postView.js?v=20261127c';
 import { trackChannelsOf } from './trackChannels.js?v=20261123k';
@@ -18,11 +18,11 @@ import { loadDaangnSeed } from './daangnView.js?v=20261123k';
 import { getAnalytics } from './analyticsView.js?v=20261126c';
 import { channelRows, cardTotals, compact, daangnWarnings, daangnGoal } from './cardPerf.js?v=20261123k';
 import { renderCreateView } from './create-view.js?v=20261126c';
-import { renderCreateStudio } from './createStudio.js?v=20261130d';
+import { renderCreateStudio } from './createStudio.js?v=20261130i';
 import { renderProductView } from './productView.js?v=20261130d';
 import { renderBlogView, loadBlogStats } from './blogView.js?v=20261127c';
 import { draftSection, draftPreview } from './draftView.js?v=20261127c';
-import { produceSection } from './produceView.js?v=20261130h';
+import { produceSection } from './produceView.js?v=20261130i';
 import {
   LINK_CHANNELS, LINK_LABEL, parseLinkText, identifyChannel, matchesChannel,
   auditLinks, auditSummary, linkPatch, publishGuard
@@ -1105,9 +1105,11 @@ function renderKnowHow(main) {
     h('p', { class: 'hint', text: '지금은 이 브라우저에만 저장됩니다. 아래 "내보내기"로 파일을 받아 두면 기획 자료로 따로 보관할 수 있어요.' }));
 
   if (!list.length) {
-    panel.appendChild(h('div', { class: 'empty', text: '아직 없습니다. 잘 된 글 하나를 골라 "왜 먹혔는지"부터 적어 보세요.' }));
+    /* 카드 안의 점선 박스(중첩 카드) 대신 한 줄 안내 — 2026-11-30 nested-cards 해소 */
+    panel.appendChild(h('p', { class: 'empty-line', text: '아직 없습니다. 잘 된 글 하나를 골라 "왜 먹혔는지"부터 적어 보세요.' }));
   } else {
-    const wrap = h('div', { class: 'list' });
+    /* 카드 안 목록은 구분선 줄로 — 카드가 아니라 같은 카드의 줄들이다(nested-cards 해소) */
+    const wrap = h('div', { class: 'list list-plain' });
     list.forEach((k) => {
       wrap.appendChild(h('div', { class: 'lrow' },
         h('div', { class: 'l-main' },

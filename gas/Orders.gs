@@ -286,7 +286,8 @@ function isRealRenderOrder_(type, payload) {
   //  images 키가 **있기만 해도**(배열이 아니어도) 렌더 경로로 보내 검증에서 거절한다 — 조용히 옛 길로 새지 않게.
   //  mode:'mv'(뮤직비디오)도 렌더다 — 모르는 mode 값도 같이 보내 거절한다.
   const mode = String(payload.mode || '').trim();
-  return Array.isArray(payload.inputs) || payload.images !== undefined || String(payload.stage || '') !== '' || mode !== '';
+  return Array.isArray(payload.inputs) || payload.images !== undefined || String(payload.stage || '') !== '' || mode !== ''
+    || payload.media !== undefined || payload.sequence !== undefined;
 }
 
 /** 사진 파일 이름 목록 — 영상과 별개. 중복은 버리고 순서는 보존한다. */
@@ -522,6 +523,15 @@ function hubRenderPayload_(payload) {
   const out = { content_id: contentId, brand: brand, profile: profile };
   if (names.length) out.inputs = names;
   if (images.length) out.images = images;
+  /* 카드에 올린 영상·사진의 한 줄 순서(2026-11-30, P2) — 화면(#/create/video)이 고른 순서·트림.
+     이 함수는 payload 를 고정 키로 다시 만든다 — 여기서 안 실으면 화면에서 정한 순서가 조용히 사라진다.
+     같은 뜻을 sequence 로도 싣는다(노트북이 실제로 그 순서대로 굽는 키 — lib/render.js > lib/edit_seq.js). */
+  const media = hubRenderMedia_(payload.media, names, images);
+  if (media.length) out.media = media;
+  const sequence = hubRenderSequence_(payload.sequence, names, images);
+  if (sequence.length) out.sequence = sequence;
+  const captionOptions = hubRenderCaptionOptions_(payload.caption_options);
+  if (captionOptions) out.caption_options = captionOptions;
   if (payload.fit !== undefined && payload.fit !== null && payload.fit !== '') {
     const fit = String(payload.fit).trim().toLowerCase();
     if (RENDER_FITS.indexOf(fit) === -1) throw bad('fit 은 crop · blur · pad 중 하나여야 합니다.');
@@ -715,6 +725,147 @@ function hubRenderCuts_(raw, inputCount) {
       out.push([r2(from), r2(to), file]);
     }
     if (out[out.length - 1][1] <= out[out.length - 1][0]) throw bad('cuts[' + i + '] 구간이 반올림 뒤 0초가 됩니다(0.01초 이상으로).');
+  }
+  return out;
+}
+
+/**
+ * 카드에 올린 영상·사진의 **한 줄 순서**(media[]) — 2026-11-30 P2.
+ *   { name, kind:'video'|'photo', order, trim_start, trim_end, duration_sec } · 사진은 exposure_sec
+ *  · 이름은 이미 통과한 inputs(영상)·images(사진) 안에 있어야 한다(경로가 아니라 이름만 온다).
+ *  · kind 와 확장자가 어긋나면 거절한다 — 화면과 노트북이 다른 것을 굽지 않게.
+ *  · order 는 0부터 빈틈없이, 겹치지 않게(순서가 곧 결과다).
+ */
+const RENDER_MEDIA_MAX = 40;          // 영상 8 + 사진 25 + 여유
+const RENDER_MEDIA_MIN_TRIM = 0.1;
+function hubRenderMedia_(raw, inputs, images) {
+  if (raw === undefined || raw === null || raw === '') return [];
+  const bad = function (msg) { return createAppError_('ERR_VALIDATION_FAILED', msg); };
+  if (!Array.isArray(raw)) throw bad('media 는 순서 목록(배열)이어야 합니다.');
+  if (raw.length > RENDER_MEDIA_MAX) throw bad('media 는 ' + RENDER_MEDIA_MAX + '개까지입니다(지금 ' + raw.length + '개).');
+  const r2 = function (n) { return Math.round(n * 100) / 100; };
+  const out = [];
+  const seen = {};
+  for (let i = 0; i < raw.length; i++) {
+    const m = raw[i];
+    if (!m || typeof m !== 'object') throw bad('media[' + i + '] 모양이 올바르지 않습니다.');
+    const name = String(m.name === undefined || m.name === null ? '' : m.name).trim();
+    if (!RENDER_FILE_RE.test(name) || name.indexOf('..') !== -1 || name.charAt(0) === '.') {
+      throw bad('media[' + i + '] 의 파일 이름이 올바르지 않습니다: ' + name.slice(0, 40));
+    }
+    if (seen[name]) throw bad('같은 파일이 media 에 두 번 있습니다: ' + name);
+    seen[name] = true;
+    const isPhoto = RENDER_IMAGE_EXT_RE.test(name);
+    const kind = String(m.kind === undefined || m.kind === null ? '' : m.kind).trim().toLowerCase();
+    if (kind !== 'photo' && kind !== 'video') throw bad('media[' + i + '] 의 kind 는 video 또는 photo 여야 합니다.');
+    if (kind === 'photo' && !isPhoto) throw bad('media[' + i + '] 은 photo 인데 사진 확장자가 아닙니다: ' + name);
+    if (kind === 'video' && !RENDER_EXT_RE.test(name)) throw bad('media[' + i + '] 은 video 인데 영상 확장자가 아닙니다: ' + name);
+    const order = Number(m.order === undefined ? i : m.order);
+    if (!isFinite(order) || Math.floor(order) !== order || order < 0) throw bad('media[' + i + '] 의 order 는 0 이상 정수여야 합니다.');
+    if (order !== i) throw bad('media[' + i + '] 의 order 가 자리와 다릅니다(' + order + ' vs ' + i + '). 순서대로 담아 보내야 합니다.');
+    if (kind === 'video') {
+      if (inputs.indexOf(name) === -1) throw bad('media[' + i + '] 의 영상이 inputs 에 없습니다: ' + name);
+      const dur = Number(m.duration_sec);
+      if (m.duration_sec !== undefined && m.duration_sec !== null && m.duration_sec !== '' && (!isFinite(dur) || dur < 0 || dur > 3600)) {
+        throw bad('media[' + i + '] 의 duration_sec 는 0~3600 초여야 합니다.');
+      }
+      const ts = m.trim_start === undefined || m.trim_start === null || m.trim_start === '' ? 0 : Number(m.trim_start);
+      const te = m.trim_end === undefined || m.trim_end === null || m.trim_end === '' ? 0 : Number(m.trim_end);
+      if (!isFinite(ts) || ts < 0) throw bad('media[' + i + '] 의 trim_start 가 올바르지 않습니다.');
+      if (!isFinite(te) || te < 0) throw bad('media[' + i + '] 의 trim_end 가 올바르지 않습니다.');
+      if (te && te - ts < RENDER_MEDIA_MIN_TRIM) throw bad('media[' + i + '] 의 구간이 너무 짧습니다(' + RENDER_MEDIA_MIN_TRIM + '초 이상).');
+      const item = { name: name, kind: 'video', order: order };
+      if (dur) item.duration_sec = r2(dur);
+      item.trim_start = r2(ts);
+      if (te) item.trim_end = r2(te);
+      out.push(item);
+    } else {
+      if (images.indexOf(name) === -1) throw bad('media[' + i + '] 의 사진이 images 에 없습니다: ' + name);
+      const sec = m.exposure_sec === undefined || m.exposure_sec === null || m.exposure_sec === '' ? 2 : Number(m.exposure_sec);
+      if (!isFinite(sec) || sec < 1 || sec > 5) throw bad('media[' + i + '] 의 사진 노출(exposure_sec)은 1~5초여야 합니다.');
+      out.push({ name: name, kind: 'photo', order: order, exposure_sec: r2(sec) });
+    }
+  }
+  return out;
+}
+
+/**
+ * 자막 옵션(caption_options) — 2026-11-30 P2.
+ *  { font, size_px, karaoke_word, safe_zone }
+ *  · size_px 는 1080×1920 캔버스 픽셀(기본 68). 화면 프리셋 56/68/80 · 노트북 자막 표(safezone.size)와 같은 자다.
+ *  · karaoke_word 는 오더의 karaoke 키와 같은 뜻이다(둘 중 하나만 와도 된다 — 여기서는 값만 통과시킨다).
+ *  · 모르는 글꼴은 허용하지 않는다(지금 Pretendard 한 벌).
+ */
+const RENDER_CAPTION_FONTS = ['Pretendard'];
+const RENDER_CAPTION_SIZE_MIN = 40;
+const RENDER_CAPTION_SIZE_MAX = 120;
+function hubRenderCaptionOptions_(raw) {
+  if (raw === undefined || raw === null || raw === '') return null;
+  const bad = function (msg) { return createAppError_('ERR_VALIDATION_FAILED', msg); };
+  if (typeof raw !== 'object' || Array.isArray(raw)) throw bad('caption_options 는 객체여야 합니다.');
+  const font = raw.font === undefined || raw.font === null || raw.font === '' ? 'Pretendard' : String(raw.font).trim();
+  if (RENDER_CAPTION_FONTS.indexOf(font) === -1) throw bad('caption_options.font 은 ' + RENDER_CAPTION_FONTS.join(' · ') + ' 중 하나여야 합니다.');
+  const size = raw.size_px === undefined || raw.size_px === null || raw.size_px === '' ? 68 : Number(raw.size_px);
+  if (!isFinite(size) || Math.floor(size) !== size || size < RENDER_CAPTION_SIZE_MIN || size > RENDER_CAPTION_SIZE_MAX) {
+    throw bad('caption_options.size_px 는 ' + RENDER_CAPTION_SIZE_MIN + '~' + RENDER_CAPTION_SIZE_MAX + ' 사이 정수여야 합니다.');
+  }
+  if (raw.karaoke_word !== undefined && raw.karaoke_word !== null && raw.karaoke_word !== '' && typeof raw.karaoke_word !== 'boolean') {
+    throw bad('caption_options.karaoke_word 는 true·false 여야 합니다.');
+  }
+  const zone = raw.safe_zone === undefined || raw.safe_zone === null || raw.safe_zone === '' ? 'all' : String(raw.safe_zone).trim().toLowerCase();
+  if (RENDER_PLATFORMS.indexOf(zone) === -1) throw bad('caption_options.safe_zone 은 ' + RENDER_PLATFORMS.join(' · ') + ' 중 하나여야 합니다.');
+  const out = { font: font, size_px: size, safe_zone: zone };
+  if (raw.karaoke_word === true) out.karaoke_word = true;
+  return out;
+}
+
+/**
+ * 이야기 순서(sequence) — 2026-11-30 P2(노트북 lib/edit_seq.js 와 같은 값·같은 한도).
+ *   [[from, to, 파일번호], …] 또는 [{ image, seconds }, …] — 섞어도 된다.
+ *  · 한 항목 영상 0.3~12초 · 사진 0.6~15초 · 60항목까지(노트북 MAX_ITEMS).
+ *  · 파일번호는 inputs 순서, 사진 이름은 images 안에 있어야 한다.
+ */
+const RENDER_SEQ_MAX_ITEMS = 60;
+const RENDER_SEQ_VIDEO_MIN = 0.3;
+const RENDER_SEQ_VIDEO_MAX = 12;
+const RENDER_SEQ_PHOTO_MIN = 0.6;
+const RENDER_SEQ_PHOTO_MAX = 15;
+function hubRenderSequence_(raw, inputs, images) {
+  if (raw === undefined || raw === null || raw === '') return [];
+  const bad = function (msg) { return createAppError_('ERR_VALIDATION_FAILED', msg); };
+  if (!Array.isArray(raw)) throw bad('sequence 는 목록(배열)이어야 합니다.');
+  if (!raw.length) return [];
+  if (raw.length > RENDER_SEQ_MAX_ITEMS) throw bad('sequence 는 ' + RENDER_SEQ_MAX_ITEMS + '개까지입니다(지금 ' + raw.length + '개).');
+  const r2 = function (n) { return Math.round(n * 100) / 100; };
+  const out = [];
+  for (let i = 0; i < raw.length; i++) {
+    const it = raw[i];
+    if (Array.isArray(it)) {
+      const from = Number(it[0]);
+      const to = Number(it[1]);
+      const idx = it.length > 2 && it[2] !== null && it[2] !== undefined ? Number(it[2]) : 0;
+      if (!isFinite(from) || !isFinite(to) || from < 0 || to <= from) throw bad('sequence[' + i + '] 의 시작·끝(초)이 올바르지 않습니다.');
+      if (to - from < RENDER_SEQ_VIDEO_MIN || to - from > RENDER_SEQ_VIDEO_MAX) throw bad('sequence[' + i + '] 영상 구간은 ' + RENDER_SEQ_VIDEO_MIN + '~' + RENDER_SEQ_VIDEO_MAX + '초여야 합니다.');
+      if (Math.floor(idx) !== idx || idx < 0 || idx >= inputs.length) throw bad('sequence[' + i + '] 의 파일 번호가 inputs 범위를 벗어났습니다.');
+      out.push([r2(from), r2(to), idx]);
+      continue;
+    }
+    if (!it || typeof it !== 'object') throw bad('sequence[' + i + '] 모양이 올바르지 않습니다.');
+    if (it.image !== undefined && it.image !== null && it.image !== '') {
+      const name = String(it.image);
+      if (images.indexOf(name) === -1) throw bad('sequence[' + i + '] 의 사진이 images 에 없습니다: ' + name.slice(0, 40));
+      const sec = Number(it.seconds);
+      if (!isFinite(sec) || sec < RENDER_SEQ_PHOTO_MIN || sec > RENDER_SEQ_PHOTO_MAX) throw bad('sequence[' + i + '] 의 사진 길이는 ' + RENDER_SEQ_PHOTO_MIN + '~' + RENDER_SEQ_PHOTO_MAX + '초여야 합니다.');
+      out.push({ image: name, seconds: r2(sec) });
+      continue;
+    }
+    const idx = Number(it.index);
+    const from = Number(it.from);
+    const to = Number(it.to);
+    if (!isFinite(from) || !isFinite(to) || from < 0 || to <= from) throw bad('sequence[' + i + '] 의 from·to(초)가 올바르지 않습니다.');
+    if (to - from < RENDER_SEQ_VIDEO_MIN || to - from > RENDER_SEQ_VIDEO_MAX) throw bad('sequence[' + i + '] 영상 구간은 ' + RENDER_SEQ_VIDEO_MIN + '~' + RENDER_SEQ_VIDEO_MAX + '초여야 합니다.');
+    if (Math.floor(idx) !== idx || idx < 0 || idx >= inputs.length) throw bad('sequence[' + i + '] 의 파일 번호가 inputs 범위를 벗어났습니다.');
+    out.push([r2(from), r2(to), idx]);
   }
   return out;
 }
