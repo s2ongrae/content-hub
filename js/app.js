@@ -9,7 +9,7 @@
 import { api, ApiError, loadConfig, saveConfig, clearToken } from './api.js';
 import { friendlyError, errorPanel, withBusy } from './uiState.js?v=20261126a';
 import { QuickApproveView } from './quickApprove.js?v=20261130d';
-import { renderSeriesView } from './seriesView.js?v=20261130f';
+import { renderSeriesView } from './seriesView.js?v=20261130g';
 import { renderPerfView, loadMetrics, kstToday } from './perfView.js?v=20261127c';
 import { renderPostView } from './postView.js?v=20261127c';
 import { trackChannelsOf } from './trackChannels.js?v=20261123k';
