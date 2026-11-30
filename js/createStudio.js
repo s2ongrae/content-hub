@@ -14,8 +14,8 @@
  * 렌더링은 createElement/textContent 만(h()). 폰 360px 에서 가로 스크롤이 없어야 한다(css/studio.css).
  */
 
-import { produceSection } from './produceView.js?v=20261130a';
-import { uploadPhoto, deleteUpload, isPhotoFile, PHOTO_MAX_COUNT, bytesToBase64, uploadVideo, listUploads } from './uploadVideo.js?v=20261130a';
+import { produceSection } from './produceView.js?v=20261130b';
+import { uploadPhoto, deleteUpload, isPhotoFile, PHOTO_MAX_COUNT, bytesToBase64, uploadVideo, listUploads } from './uploadVideo.js?v=20261130b';
 import {
   FORMATS, TRACK_B_NOTE, formatsFor, formatLabel, CONCEPT_KINDS, TONES, VIDEO_LENGTHS,
   normalizeMaterials, materialSummary, hasMaterial, autoOrderPhotos, photoRole,
@@ -30,7 +30,7 @@ import {
 import { drawCard, canvasToPng, downloadBlob, cardFileName, FILTER_PRESETS, CARD_THEME, CARD_WATERMARK_DEFAULT, warmCardFonts } from './studioCanvas.js?v=20261128a';
 import { saveCardsInOrder, exportHintText, exportProgressText, exportResultText, exportGapMs, isIosLike, CARD_EXPORT_GAP_MS } from './cardExport.js?v=20261127a';
 import { photopeaPlan, photopeaHintText } from './photopeaLink.js?v=20261129b';
-import { WATERMARK_POSITIONS, KARAOKE_CHOICES, normalizeKaraoke } from './designModel.js?v=20261129b';
+import { WATERMARK_POSITIONS, KARAOKE_CHOICES, normalizeKaraoke } from './designModel.js?v=20261130b';
 import { PLATFORM_CHOICES, profile as safeProfile, caption as safeCaption } from './safezone.js?v=20261129b';
 import { applyBlogRhythm, rhythmStats, lintRhythm, RHYTHM, PRESETS as TONE_PRESETS } from './blogTone.js?v=20261127c';
 import { DISCLOSURE_TEXT } from './blogCompliance.js?v=20261124b';

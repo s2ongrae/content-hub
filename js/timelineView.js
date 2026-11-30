@@ -23,7 +23,7 @@ import {
   clipTotals, cueList, overlayAt, captionLines, formatTime, timeTicks,
   clipNameOf, clipOf, normalizeCut, cutsForLane, cutAwayAt, toOutputTime, toSourceTime
 } from './timeline.js?v=20261127a';
-import { normalizeDesign, captionLayout, watermarkPoint, canvasFontFamily, W, H } from './designModel.js?v=20261129b';
+import { normalizeDesign, captionLayout, watermarkPoint, canvasFontFamily, W, H } from './designModel.js?v=20261130b';
 import { parseSrt } from './srtRules.js?v=20261127c';
 
 const round2 = (n) => Math.round(Number(n) * 100) / 100;
@@ -527,7 +527,8 @@ export function timelinePanel(ctx) {
   function laneCutsNow() { return cutsForLane(state.cut_list, inputs(), mem.lane, state.cut_input); }
   function drawOverlay() {
     if (!g) return;
-    const design = normalizeDesign(state.design);
+    // 트랙(2026-11-30) — 워터마크 기본 문구가 이 카드의 트랙 계정과 같아야 미리보기 = 결과다.
+    const design = normalizeDesign(state.design, ctx.brand);
     const size = state.sub_style === 'long' ? 56 : 68;
     try {
       g.clearRect(0, 0, W, H);

@@ -13,9 +13,9 @@
  * 영상 바이트를 읽거나 보내는 일은 js/uploadVideo.js 가 한다(여기는 계산만).
  */
 
-import { tcToSec } from './yt/edl.js?v=20261130a';
+import { tcToSec } from './yt/edl.js?v=20261130b';
 import { buildTemplateFields, TEMPLATE_IDS } from './videoTemplate.js?v=20261126c';
-import { hasDesign, normalizeDesign, defaultDesign, KARAOKE_DEFAULT, KARAOKE_IDS, normalizeKaraoke } from './designModel.js?v=20261129b';
+import { hasDesign, normalizeDesign, defaultDesign, KARAOKE_DEFAULT, KARAOKE_IDS, normalizeKaraoke } from './designModel.js?v=20261130b';
 import { MODES as PLATFORM_MODES, choicePlatform } from './safezone.js?v=20261129b';
 import { normalizeQrOverlay } from './shoppingConnect.js?v=20261130a';
 import { isDeployGap } from './uiState.js?v=20261126a';
@@ -147,7 +147,8 @@ export function defaultState() {
 }
 
 /** 저장된 값을 믿지 않고 모양을 다시 맞춘다(손상·옛 버전 방어). */
-export function normalizeState(raw) {
+/** 브랜드 트랙 값을 받는다(2026-11-30) — 워터마크 기본 문구가 트랙 계정이다(A @daejeon_daily · B @s2ongrae). */
+export function normalizeState(raw, brand) {
   const s = defaultState();
   if (!raw || typeof raw !== 'object') return s;
   if (Array.isArray(raw.inputs)) s.inputs = raw.inputs.filter((x) => typeof x === 'string').slice(0, MAX_INPUTS);
@@ -209,8 +210,8 @@ export function normalizeState(raw) {
   // 글자 디자인·워터마크(2026-11-25) — 기본값(워터마크 ON)과 같으면 null 로 둔다.
   //   null 이면 '기본값'이라는 뜻이고, 렌더는 기본값으로 워터마크를 넣는다(카드 payload 를 키우지 않는다).
   (function () {
-    const d = raw.design && typeof raw.design === 'object' ? normalizeDesign(raw.design) : null;
-    s.design = d && JSON.stringify(d) !== JSON.stringify(defaultDesign()) ? d : null;
+    const d = raw.design && typeof raw.design === 'object' ? normalizeDesign(raw.design, brand) : null;
+    s.design = d && JSON.stringify(d) !== JSON.stringify(defaultDesign(brand)) ? d : null;
   })();
   if (raw.review && typeof raw.review === 'object') {
     Object.keys(raw.review).forEach((k) => { if (/^r[1-7]$/.test(k)) s.review[k] = raw.review[k] === true; });
@@ -436,7 +437,7 @@ export function buildRenderPayload({ contentId, brand, inputs, profile, cropX, c
   // 글자 디자인·워터마크(2026-11-25) — 값은 카드(studio.formats.video.design)에만 있다. 큐는 고정 키로 payload 를 다시 만들므로
   //   디자인을 실으면 조용히 사라진다 → 오더에는 payload_source:'drive' 만 싣고 노트북이 카드에서 읽는다(기획안 §4).
   //   워터마크가 기본 ON 이라 '값이 없어도' designOn 이다. 자막이 없으면 구울 것이 없으니 카드로 보내지 않는다.
-  const designOn = hasDesign(design);
+  const designOn = hasDesign(design, brand);
   if (designOn && cap.cues.length > 0) source = 'drive';
   if (errors.length) return { ok: false, errors };
   if (source === 'drive') {
@@ -543,7 +544,7 @@ export function buildStagePayload(stage, { contentId, brand, state, qrOverlay })
   if (!CONTENT_ID_RE.test(String(contentId || ''))) errors.push('콘텐츠 ID 형식이 맞지 않아요(영문·숫자·_·- 40자 이내)');
   if (brand !== 'daejeon_youth' && brand !== 'ppiyak_kimmary') errors.push('트랙을 알 수 없어요');
   if (stage !== 'transcribe' && stage !== 'finish') errors.push('단계를 알 수 없어요');
-  const st = normalizeState(state);
+  const st = normalizeState(state, brand);
   const payload = { content_id: String(contentId || ''), brand, stage };
   if (stage === 'finish') {
     const m = st.make;
@@ -847,7 +848,7 @@ export function compareStandard(report, profile) {
 
 /** 단계별 완료 여부 — 화면 머리의 진행 표시용. 렌더는 '오더 접수'가 아니라 '규격 대조 FAIL 0'이어야 끝이다. */
 export function stepStatus(state, brand) {
-  const s = normalizeState(state);
+  const s = normalizeState(state, brand);
   const parsed = parseInputs(s.inputs.join('\n'));
   const rep = s.render && s.render.report;
   let renderDone = false;

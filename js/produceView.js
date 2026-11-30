@@ -21,8 +21,8 @@
 
 import { api } from './api.js';
 import { openSeriesTab } from './seriesView.js?v=20261126c';
-import { buildEDL } from './yt/edl.js?v=20261130a';
-import { uploadVideo, listUploads, deleteUpload, uploadVoice } from './uploadVideo.js?v=20261130a';
+import { buildEDL } from './yt/edl.js?v=20261130b';
+import { uploadVideo, listUploads, deleteUpload, uploadVoice } from './uploadVideo.js?v=20261130b';
 import {
   STEPS, PROFILES, MAX_INPUTS, MAX_CUTS, finishOf, reviewSteps, normalizeState, parseInputs, buildRenderPayload,
   parseReport, reportIsFresh, compareStandard, stepStatus, orderStatusLabel, normalizeCues, SUB_STYLES, MAX_CUES_INLINE,
@@ -31,16 +31,16 @@ import {
   buildStagePayload, ORDER_KEY_OF_STEP, BGM_NAME_RE, BGM_QUICK_TERMS, fmtDuration, cleanBgmQuery, RESULT_NAME_RE,
   MOTION_IDS, MOTION_LABELS, buildRecordingCard, checkVoiceFile, voiceLengthGap, VOICE_LONG_WARN_S,
   PACE_IDS, PACE_LABELS, PACE_NOTES, PLATFORM_CHIPS, platformOfChoice
-} from './produceLogic.js?v=20261130a';
+} from './produceLogic.js?v=20261130b';
 import { analyzeSrt, textHash } from './srtRules.js?v=20261127c';
 import { readStudio, mergeFormat } from './studioLogic.js?v=20261129b';
 import { TEMPLATE_IDS, TEMPLATE_LABELS, templateHint, HOOK_POSITIONS, HOOK_HOLDS, DEFAULT_HOOK_POS, DEFAULT_HOOK_HOLD, checkHookForm, HOOK_QUESTION } from './videoTemplate.js?v=20261126c';
-import { designPanel } from './designView.js?v=20261129b';
-import { timelinePanel } from './timelineView.js?v=20261129b';
+import { designPanel } from './designView.js?v=20261130b';
+import { timelinePanel } from './timelineView.js?v=20261130b';
 import { PLATFORM_CHOICES, profile as safeProfile, caption as safeCaption } from './safezone.js?v=20261129b';
-import { KARAOKE_CHOICES } from './designModel.js?v=20261129b';
+import { KARAOKE_CHOICES } from './designModel.js?v=20261130b';
 import { clipNameOf } from './timeline.js?v=20261127a';
-import { hasCaptionDesign, normalizeDesign } from './designModel.js?v=20261129b';
+import { hasCaptionDesign, normalizeDesign } from './designModel.js?v=20261130b';
 import { copyText } from './clipboard.js?v=20261126a';
 import { errorInfo } from './uiState.js?v=20261126a';
 import { qrOverlayOf } from './shoppingConnect.js?v=20261130a';
@@ -67,7 +67,7 @@ export function produceSection(ctx) {
   const opened = readStudio(detail.payload);
   let studioRoot = opened.studio;
   const lsKey = LS_PREFIX + contentId;
-  let state = normalizeState(opened.video);
+  let state = normalizeState(opened.video, brand);
   // 완제품(2026-11-20): 카드 payload 의 production 에 저장된 자막·내레이션 대본을 읽는다(수정은 다른 화면 몫).
   const production = (detail.payload && detail.payload.production) || {};
   const cardCaptions = production.captions !== undefined ? production.captions : (detail.payload && detail.payload.captions);
@@ -79,7 +79,7 @@ export function produceSection(ctx) {
   let unsaved = false;
   try {
     const raw = lsGet(lsKey);
-    if (raw) { state = normalizeState(JSON.parse(raw)); unsaved = true; }
+    if (raw) { state = normalizeState(JSON.parse(raw), brand); unsaved = true; }
   } catch (e) { lsDel(lsKey); }
 
   let renderWarn = null;      // 오더를 보낸 직후의 경고(다시 그려도 남도록 여기 둔다)
@@ -1019,6 +1019,8 @@ export function produceSection(ctx) {
     const designCtx = {
       h, state, change, toast, contentId, api,   // api — ⑥ 내 폰트 보관함(font_list·font_put)을 함께 본다
       cues: capRes.cues,
+      // 트랙(2026-11-30) — 워터마크 기본 문구가 이 카드의 트랙 계정으로 정해진다(A @daejeon_daily · B @s2ongrae).
+      brand,
       size: state.sub_style === 'long' ? 56 : 68,
       duration: repDur || lastCueEnd || 0,
       // 오프닝 훅 구간에는 구간 제목을 놓지 않는다 — 트랙 A 이고 템플릿이 켜져 있을 때만.
@@ -1029,8 +1031,8 @@ export function produceSection(ctx) {
     };
     box.append(designPanel(designCtx));
     // 워터마크는 기본값이라 늘 켜져 있다 — 카드에서 읽는다는 안내는 '자막 디자인·구간'을 실제로 건드렸을 때만.
-    const designNow = normalizeDesign(state.design);
-    if (hasCaptionDesign(designNow) || designNow.segments.length) {
+    const designNow = normalizeDesign(state.design, brand);
+    if (hasCaptionDesign(designNow, brand) || designNow.segments.length) {
       // ④ 는 카드에서 읽고, ⑥ 마무리는 오더 값으로 싣는다(노트북 finish 는 카드를 읽지 않는다 — 2026-11-29).
       box.append(h('span', { class: 'pr-check-s', text: '글자 디자인·구간이 켜져 있어요 — ④ 오더는 카드에서 읽어요(큐에 디자인을 싣지 않아요). 카드 저장이 끝난 뒤 보내 주세요.' }));
     }

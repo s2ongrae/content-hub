@@ -37,7 +37,7 @@ import {
 } from './productShorts.js?v=20261129a';
 import { stepProgressText, isOrderDone } from './orderProgress.js?v=20261128a';
 import { copyButton } from './clipboard.js?v=20261126a';
-import { uploadPhoto, isPhotoFile, PHOTO_MAX_COUNT } from './uploadVideo.js?v=20261130a';
+import { uploadPhoto, isPhotoFile, PHOTO_MAX_COUNT } from './uploadVideo.js?v=20261130b';
 import {
   BRAND_TRACKS, trackById, normalizeBrandTrack, brandOfTrack, channelsOfTrack, channelLabelOf,
   channelPlan, trackSwitchPlan, trackTagList, readBrandTrack, writeBrandTrack
