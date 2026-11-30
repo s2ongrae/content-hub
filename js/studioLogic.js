@@ -16,7 +16,7 @@ import { rhythmStats, lintRhythm, splitLongBlock } from './blogTone.js?v=2026112
 import { analyzeCompliance, withDisclosureNote, stripProfitLinks, nativeSteps, mergePasteSteps, DISCLOSURE_TEXT } from './blogCompliance.js?v=20261124b';
 import { buildStyleSkeleton, lintVoice as lintVoiceOf, lintQuality as lintQualityOf, kindOf as styleKindOf, titleOptions as styleTitleOptions, clipChars, clipLine, STYLE_DNA } from './blogStyle.js?v=20261127c';
 import { shortErrorText } from './uiState.js?v=20261126a';
-import { KARAOKE_DEFAULT, normalizeKaraoke } from './designModel.js?v=20261129b';
+import { KARAOKE_DEFAULT, normalizeKaraoke } from './designModel.js?v=20261130b';
 import { MODES as PLATFORM_MODES, choicePlatform, PLATFORM_CHOICES } from './safezone.js?v=20261129b';
 
 /* ────────────────────────── 포맷 ────────────────────────── */

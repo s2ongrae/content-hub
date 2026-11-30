@@ -14,7 +14,7 @@
  *  · 굵기 위계 복원(400/500/600/700) + 자간 -0.02em + 숫자/핵심어 액센트 밑줄.
  */
 
-import { PHOTO_WATERMARK_DEFAULT, watermarkPoint } from './designModel.js?v=20261129b';
+import { PHOTO_WATERMARK_DEFAULT, watermarkPoint } from './designModel.js?v=20261130b';
 
 export const CARD_W = 1080;
 export const CARD_H = 1350;

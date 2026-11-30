@@ -97,7 +97,17 @@ export function karaokeLabel(id) {
 
 // 워터마크(2026-11-25 사용자 지시 "내 사진이나 영상에 워터마크처럼 @s2ongrae 다 넣게끔") — 기본 ON.
 //   노트북 lib/design.js 와 같은 값. 영상은 오른쪽 위(브랜드 뱃지 왼쪽 위·구간 제목 가운데를 피한다).
-export const WATERMARK_DEFAULT = { enabled: true, text: '@s2ongrae', opacity: 45, position: 'top-right', size: 34 };
+//   2026-11-30 레이 님 지시(피원 Q-20261130-125406-s06d) — 영상 기본 워터마크는 **트랙 계정**이다.
+//   · A 대전 청년 = @daejeon_daily (쇼핑커넥트·대전 채널 · 유튜브 쇼츠·인스타 릴스 계정, CLAUDE.md §2)
+//   · B 삐약 김메리 = @s2ongrae (기존 값 유지 — 2026-11-30 기준 바꾸라는 지시 없음)
+//   트랙 분기는 brand 하나로만 한다(CLAUDE.md §2) — 모르는 brand 는 첫 사용 기본 A 로 본다.
+export const WATERMARK_BY_BRAND = { daejeon_youth: '@daejeon_daily', ppiyak_kimmary: '@s2ongrae' };
+export const WATERMARK_BRAND_DEFAULT = 'daejeon_youth';
+export function watermarkTextFor(brand) {
+  const k = String(brand == null ? '' : brand).trim();
+  return WATERMARK_BY_BRAND[k] || WATERMARK_BY_BRAND[WATERMARK_BRAND_DEFAULT];
+}
+export const WATERMARK_DEFAULT = { enabled: true, text: watermarkTextFor(''), opacity: 45, position: 'top-right', size: 34 };
 export const WATERMARK_POSITIONS = [
   { id: 'top-right', label: '오른쪽 위' },
   { id: 'top-left', label: '왼쪽 위' },
@@ -106,6 +116,7 @@ export const WATERMARK_POSITIONS = [
 ];
 export const WATERMARK_POSITION_IDS = WATERMARK_POSITIONS.map((p) => p.id);
 // 사진·카드뉴스(1080×1350) 기본값 — 사진 아래 브랜드 이름과 반대쪽(오른쪽 아래)에 옅게.
+//   2026-11-30 변경 범위는 **영상**만이다 — 사진 카드는 지금 값(@s2ongrae)을 그대로 둔다.
 export const PHOTO_WATERMARK_DEFAULT = { enabled: true, text: '@s2ongrae', opacity: 45, position: 'bottom-right', size: 30 };
 // 색 스와치 — 흰색·노랑·민트·트랙 주황·분홍·연두 (자유 색은 <input type=color>)
 export const COLOR_SWATCHES = ['#FFFFFF', '#FFE84D', '#8FF5D2', '#FF7A1A', '#FF9ECD', '#B6F36B'];
@@ -287,27 +298,29 @@ export function defaultCaption() {
   };
 }
 
-export function defaultWatermark() {
-  return { enabled: true, text: '@s2ongrae', opacity: 45, position: 'top-right', size: 34 };
+export function defaultWatermark(brand) {
+  return { enabled: true, text: watermarkTextFor(brand), opacity: 45, position: 'top-right', size: 34 };
 }
 
-export function normalizeWatermark(raw) {
+/** brand: 트랙 값('daejeon_youth' | 'ppiyak_kimmary'). 비우면 첫 사용 기본 A. 문구를 직접 넣었으면 그 값이 이긴다. */
+export function normalizeWatermark(raw, brand) {
   const o = raw && typeof raw === 'object' ? raw : {};
   const on = o.enabled !== false;
   const pos = String(o.position == null ? '' : o.position).trim();
+  const defText = watermarkTextFor(brand);
   return {
     enabled: on,
-    text: cleanSegText(o.text == null ? (on ? WATERMARK_DEFAULT.text : '') : o.text, 24) || (on ? WATERMARK_DEFAULT.text : ''),
+    text: cleanSegText(o.text == null ? (on ? defText : '') : o.text, 24) || (on ? defText : ''),
     opacity: Math.round(clampNum(o.opacity, 5, 100, WATERMARK_DEFAULT.opacity)),
     position: WATERMARK_POSITION_IDS.indexOf(pos) >= 0 ? pos : WATERMARK_DEFAULT.position,
     size: Math.round(clampNum(o.size, 16, 72, WATERMARK_DEFAULT.size))
   };
 }
 
-export function defaultDesign() {
+export function defaultDesign(brand) {
   return {
     v: 1,
-    watermark: defaultWatermark(),
+    watermark: defaultWatermark(brand),
     roles: {
       caption: defaultCaption(),
       title: { font: 'Pretendard', color: '#FFE84D', size: 78, pos: { x: 0, y: 372 } },
@@ -377,8 +390,8 @@ function normalizeSegment(raw) {
   return { start: round2(start), end: round2(end), title, badge };
 }
 
-export function normalizeDesign(raw) {
-  const base = defaultDesign();
+export function normalizeDesign(raw, brand) {
+  const base = defaultDesign(brand);
   const o = raw && typeof raw === 'object' ? raw : {};
   const roles = o.roles && typeof o.roles === 'object' ? o.roles : {};
   const t = roles.title && typeof roles.title === 'object' ? roles.title : {};
@@ -406,43 +419,43 @@ export function normalizeDesign(raw) {
     if (s.end - from < MIN_SEG_S) return;
     outSegs.push({ start: round2(from), end: round2(s.end), title: s.title, badge: s.badge });
   });
-  return { v: 1, watermark: normalizeWatermark(o.watermark), roles: { caption, title, badge }, segments: outSegs };
+  return { v: 1, watermark: normalizeWatermark(o.watermark, brand), roles: { caption, title, badge }, segments: outSegs };
 }
 
 /** 워터마크만 끈 design — '아무것도 안 건드린 상태'의 비교 기준(2026-11-25 이전 동작). */
-function plainDesign() {
-  const d = defaultDesign();
-  d.watermark = Object.assign(defaultWatermark(), { enabled: false, text: '' });
+function plainDesign(brand) {
+  const d = defaultDesign(brand);
+  d.watermark = Object.assign(defaultWatermark(brand), { enabled: false, text: '' });
   return d;
 }
 
 /** 자막 역할을 사용자가 건드렸는가 — 안 건드렸으면 자막 스타일은 예전 그대로 둔다(워터마크만 얹는다). */
-export function hasCaptionDesign(raw) {
-  const d = normalizeDesign(raw);
+export function hasCaptionDesign(raw, brand) {
+  const d = normalizeDesign(raw, brand);
   return json(d.roles.caption) !== json(defaultCaption());
 }
 
 const json = (v) => JSON.stringify(v);
 
-export function isDefaultDesign(raw) {
-  return json(normalizeDesign(raw)) === json(defaultDesign());
+export function isDefaultDesign(raw, brand) {
+  return json(normalizeDesign(raw, brand)) === json(defaultDesign(brand));
 }
 
 /**
  * 렌더에 design 을 적용해야 하는가.
- *  · 2026-11-25부터 워터마크가 기본 ON 이라 **값이 없어도 true** 다(모든 영상에 @s2ongrae).
+ *  · 2026-11-25부터 워터마크가 기본 ON 이라 **값이 없어도 true** 다(모든 영상에 그 트랙 계정 — 2026-11-30).
  *  · 워터마크를 끄고 글자 디자인도 안 건드렸을 때만 false — 그때가 예전과 100% 같은 출력이다.
  *  · true 면 오더는 payload_source:'drive' 만 싣고 노트북이 카드에서 읽는다(큐는 고정 키로 payload 를 다시 만든다).
  */
-export function hasDesign(raw) {
+export function hasDesign(raw, brand) {
   if (raw !== undefined && raw !== null && typeof raw !== 'object') return false;
-  return json(normalizeDesign(raw)) !== json(plainDesign());
+  return json(normalizeDesign(raw, brand)) !== json(plainDesign(brand));
 }
 
 /** 구간을 실제 타임라인에 맞춘다(훅 끝에서 시작·영상 길이에서 자름). 노트북 lib/design.js applyTimeline 과 같다. */
 export function applyTimeline(raw, ctx) {
-  const d = normalizeDesign(raw);
   const c = ctx || {};
+  const d = normalizeDesign(raw, c.brand);
   const duration = Number(c.duration) > 0 ? Number(c.duration) : 0;
   const hookEnd = Number(c.hookEnd) > 0 ? round2(Number(c.hookEnd)) : 0;
   const warnings = [];
@@ -483,8 +496,8 @@ export function readabilityOk(caption) {
 
 /** 화면 아래에 그대로 보여 줄 경고(막지 않는다). 노트북 lib/design.js designWarnings 와 같은 문구. */
 export function designWarnings(raw, ctx) {
-  const d = normalizeDesign(raw);
   const c = ctx || {};
+  const d = normalizeDesign(raw, c.brand);
   const out = [];
   const cap = d.roles.caption;
   if (!readabilityOk(cap)) out.push({ code: 'contrast', level: 'warn', msg: '가독성 하한 미달 — 외곽선 2px 이상 · 검정 박스 40% 이상 · 진한 그림자(70%+번짐 4 이하) 중 하나를 켜 주세요. 밝은 음식 화면에서 글자가 묻혀요.' });
@@ -576,10 +589,10 @@ export function designSummary(raw) {
 }
 
 /** 카드 payload(studio.formats.video.design)에 넣을 값 — 기본값이면 null(키를 만들지 않는다). */
-export function designForCard(raw) {
+export function designForCard(raw, brand) {
   if (!raw || typeof raw !== 'object') return null;
-  const d = normalizeDesign(raw);
-  return isDefaultDesign(d) ? null : d;   // 기본값(워터마크 ON 포함)은 카드에 쓰지 않는다 — 키를 만들지 않는다
+  const d = normalizeDesign(raw, brand);
+  return isDefaultDesign(d, brand) ? null : d;   // 기본값(워터마크 ON 포함)은 카드에 쓰지 않는다 — 키를 만들지 않는다
 }
 
 /** 구간을 자막 큐 경계로 스냅한다('자막 범위로'). 큐가 없으면 그대로. */

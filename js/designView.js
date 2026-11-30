@@ -14,11 +14,11 @@ import {
   PRESETS, COLOR_SWATCHES, ROLE_LABELS, MAX_SEGMENTS, MAX_SEG_TITLE, MAX_SEG_BADGE,
   normalizeDesign, defaultDesign, applyPreset, applyTimeline, designWarnings, captionLayout, designSummary,
   snapSegmentToCues, SAFE_TOP, SAFE_BOTTOM, SAFE_SIDE, CAPTION_DEFAULT_Y, W, H,
-  WATERMARK_POSITIONS, watermarkPoint,
+  WATERMARK_POSITIONS, watermarkPoint, watermarkTextFor,
   FONT_STACK, BUILTIN_FONT, FONT_LICENSES, checkFontLicense, fontLabel, fontRenderNote,
   isBuiltinFont, canvasFontFamily, customFontAlias
-} from './designModel.js?v=20261129b';
-import { listFonts, uploadFont, fetchFontBytes, isFontFile } from './uploadVideo.js?v=20261130a';
+} from './designModel.js?v=20261130b';
+import { listFonts, uploadFont, fetchFontBytes, isFontFile } from './uploadVideo.js?v=20261130b';
 import { wrapText } from './wrapKo.js?v=20261127c';
 import * as SZ from './safezone.js?v=20261129b';
 
@@ -38,6 +38,9 @@ export function designPanel(ctx) {
   const duration = Number(ctx.duration) > 0 ? Number(ctx.duration) : 0;
   const hookEnd = Number(ctx.hookEnd) > 0 ? Number(ctx.hookEnd) : 0;
   const brandBadge = ctx.brandBadge !== false;
+  // 트랙(2026-11-30) — 워터마크 기본 문구는 이 카드의 트랙 계정이다(A @daejeon_daily · B @s2ongrae).
+  const brand = ctx.brand == null ? '' : String(ctx.brand).trim();
+  const wmDefaultText = watermarkTextFor(brand);
   // [올릴 곳] 칩이 고른 플랫폼 — 미리보기 자막 자리·안전 상자가 결과와 같아진다(2026-11-29).
   const platform = ctx.platform === undefined ? 'all' : ctx.platform;
   const szProfile = SZ.profile(platform);
@@ -47,7 +50,7 @@ export function designPanel(ctx) {
   let bg = null;            // 배경(Image 또는 Video) — 이 기기 메모리에만 있다
   let bgUrl = '';
 
-  const d = () => normalizeDesign(state.design);
+  const d = () => normalizeDesign(state.design, brand);
   const save = (next) => change((s) => { s.design = next; });
 
   /* ── 내 폰트(2026-11-27) ─────────────────────────────────── */
@@ -357,7 +360,7 @@ export function designPanel(ctx) {
     if (role === 'caption' && Math.abs(ny - CAPTION_DEFAULT_Y) <= 14) ny = CAPTION_DEFAULT_Y;
     if (role === 'title' && Math.abs(ny - 372) <= 14) ny = 372;
     target.pos = { x: nx, y: ny };
-    state.design = normalizeDesign(design);
+    state.design = normalizeDesign(design, brand);
     draw();
     e.preventDefault();
   });
@@ -484,7 +487,7 @@ export function designPanel(ctx) {
           }),
           h('button', {
             class: 'btn sm', type: 'button', text: '디자인 초기화',
-            onclick: () => { const keep = d().segments; const base = defaultDesign(); base.segments = keep; save(base); refresh(); toast('글자 디자인을 기본값으로 되돌렸어요(구간은 그대로)', 'ok'); }
+            onclick: () => { const keep = d().segments; const base = defaultDesign(brand); base.segments = keep; save(base); refresh(); toast('글자 디자인을 기본값으로 되돌렸어요(구간은 그대로)', 'ok'); }
           })));
     } else if (role === 'title') {
       put(
@@ -558,7 +561,7 @@ export function designPanel(ctx) {
   }
   /** 구간 목록을 통째로 커밋한다. full=false 면 줄을 다시 그리지 않는다(입력 중 커서 보호). */
   function commitSegs(list, full) {
-    const design = normalizeDesign(state.design);
+    const design = normalizeDesign(state.design, brand);
     design.segments = list.slice(0, MAX_SEGMENTS).map((s) => ({
       start: Math.max(0, Number(s.start) || 0),
       end: Math.max(0, Number(s.end) || 0),
@@ -653,7 +656,7 @@ export function designPanel(ctx) {
     const on = h('input', { type: 'checkbox' });
     on.checked = wmEl.enabled;
     on.addEventListener('change', () => { commitWm({ enabled: on.checked }, true); paintWm(); });
-    const textEl = h('input', { class: 'pr-in', type: 'text', maxlength: '24', value: wmEl.text, placeholder: '@s2ongrae', 'aria-label': '워터마크 문구' });
+    const textEl = h('input', { class: 'pr-in', type: 'text', maxlength: '24', value: wmEl.text, placeholder: wmDefaultText, 'aria-label': '워터마크 문구' });
     textEl.addEventListener('input', () => { commitWm({ text: textEl.value }, false); });
     textEl.addEventListener('change', () => { commitWm({ text: textEl.value }, true); });
     const posEl = h('select', { class: 'pr-sel', 'aria-label': '워터마크 위치', onchange: () => commitWm({ position: posEl.value }, true) },
@@ -662,7 +665,7 @@ export function designPanel(ctx) {
     const opVal = h('span', { class: 'dg-val', text: wmEl.opacity + '%' });
     op.addEventListener('input', () => { opVal.textContent = op.value + '%'; commitWm({ opacity: Number(op.value) }, false); });
     wmHost.replaceChildren(...[h('label', { class: 'pr-check' }, on,
-        h('span', null, h('span', { class: 'pr-check-t', text: '내 계정 워터마크 (영상 전체)' }), h('span', { class: 'pr-check-s', text: '기본 @s2ongrae · 옅은 흰 글씨 + 얇은 그림자 — 자막·아웃트로·브랜드 뱃지와 겹치지 않는 모서리에 넣어요.' }))),
+        h('span', null, h('span', { class: 'pr-check-t', text: '내 계정 워터마크 (영상 전체)' }), h('span', { class: 'pr-check-s', text: '기본 ' + wmDefaultText + ' (이 카드의 트랙 계정) · 옅은 흰 글씨 + 얇은 그림자 — 자막·아웃트로·브랜드 뱃지와 겹치지 않는 모서리에 넣어요.' }))),
       on.checked ? h('div', { class: 'dg-wmrow' },
         h('label', { class: 'dg-seg-f' }, h('span', { class: 'dg-seg-l', text: '문구' }), textEl),
         h('label', { class: 'dg-seg-f' }, h('span', { class: 'dg-seg-l', text: '위치' }), posEl),
