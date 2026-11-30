@@ -125,6 +125,11 @@
   },
   "ai_disclosure": {
     "youtube_shorts": "no",
+    "youtube_upload": {
+      "containsSyntheticMedia": false,
+      "alteredContent": false,
+      "note": "2026-11-30 — '대전 청년 추천 꿀템' 시리즈는 직접 찍은 사진·영상만 쓴다. 유튜브 '변경된 콘텐츠' 라벨은 끔. AI 로 만든 장면을 넣었다면 켠다(js/publishMeta.js youtubeMeta({aiGenerated:true}))."
+    },
     "instagram_reels": "yes_ai_label",
     "naver_clip": "ai_used_on",
     "blog": "embed_plus_original_photos"

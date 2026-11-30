@@ -2052,7 +2052,48 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     const dm = await import('file://' + path.join(ROOT, 'js', 'designModel.js'));
     const PL = await import('file://' + path.join(ROOT, 'js', 'produceLogic.js'));
     const seed = JSON.parse(fs.readFileSync(path.join(ROOT, 'seeds', 'video_template.json'), 'utf8'));
-    ok('프리셋 앞 5종(노트북 lib/design.js 와 공유) = seeds/video_template.json', JSON.stringify(dm.PRESETS.slice(0, 5).map((p) => ({ id: p.id, label: p.label, caption: p.caption }))) === JSON.stringify(seed.design.presets) && dm.PRESET_IDS.indexOf('karaoke') >= 0 && dm.PRESET_IDS.indexOf('karaoke_calm') >= 0);
+    ok('프리셋 앞 6종(노트북 lib/design.js 와 공유) = seeds/video_template.json', JSON.stringify(dm.PRESETS.slice(0, 6).map((p) => ({ id: p.id, label: p.label, caption: p.caption }))) === JSON.stringify(seed.design.presets) && dm.PRESET_IDS.indexOf('karaoke') >= 0 && dm.PRESET_IDS.indexOf('karaoke_calm') >= 0 && dm.PRESET_IDS.indexOf('kkultem') >= 0);
+    /* 시리즈 넘버링(2026-11-30, 피원 Q-20261130-133543-ov0f) — '대전 청년 추천 꿀템' 편 번호 + 담백 톤 */
+    ok('시리즈 프리셋 1종 · 넘버링 문구', dm.SERIES_PRESETS.length === 1 && dm.SERIES_IDS.join() === 'kkultem' && dm.seriesLabel({ id: 'kkultem', ep: 3 }) === '대전 청년 추천 꿀템 #3' && dm.seriesLabel(null) === '' && dm.seriesLabel({ id: 'nope', ep: 1 }) === '');
+    ok('편 번호는 1~999로 맞춘다(0·음수는 1, 넘치면 999 · 소수는 반올림)', dm.normalizeSeries({ id: 'kkultem', ep: 0 }).ep === 1 && dm.normalizeSeries({ id: 'kkultem', ep: -4 }).ep === 1 && dm.normalizeSeries({ id: 'kkultem', ep: 1200 }).ep === 999 && dm.normalizeSeries({ id: 'kkultem', ep: 2.6 }).ep === 3 && dm.normalizeSeries({ id: 'kkultem' }).ep === 1);
+    ok('시리즈를 안 쓰면 지금까지 그대로(기본값·hasDesign 은 시리즈 때문에만 바뀐다)', dm.normalizeDesign({}).series === null && dm.defaultDesign().series === null && dm.hasDesign(dm.defaultDesign()) === true && dm.isDefaultDesign(dm.defaultDesign()) === true && dm.isDefaultDesign(dm.normalizeDesign({ series: { id: 'kkultem', ep: 1 } })) === false);
+    ok('시리즈를 고르면 담백 자막 톤 + 담백 모드가 함께 켜진다', (() => {
+      const d = dm.applySeriesPreset(dm.defaultDesign('daejeon_youth'), 'kkultem', 2);
+      return d.roles.caption.preset === 'kkultem' && d.roles.caption.box.on === false && d.roles.caption.outline.px === 2 && d.roles.title.color === '#FFFDF7' && d.series.id === 'kkultem' && d.series.ep === 2 && d.series.soft === true && dm.readabilityOk(d.roles.caption);
+    })());
+    ok('담백 모드는 끄고 켤 수 있고, 시리즈를 떼면 태그만 빠진다', (() => {
+      const offSoft = dm.applySeriesPreset(dm.defaultDesign('daejeon_youth'), 'kkultem', 1, false);
+      const removed = dm.applySeriesPreset(offSoft, '', 1);
+      return offSoft.series.soft === false && removed.series === null && removed.roles.caption.preset === 'kkultem';
+    })());
+    ok('시리즈 태그 자리·문구표가 seeds/video_template.json 과 같다', JSON.stringify({ size: dm.SERIES_TAG.size, y: dm.SERIES_TAG.y, color: dm.SERIES_TAG.color, rule: dm.SERIES_TAG.rule }) === JSON.stringify(seed.design.series.tag) && JSON.stringify(dm.SERIES_PRESETS.map((p) => ({ id: p.id, label: p.label, name: p.name, brand: p.brand, captionPreset: p.captionPreset }))) === JSON.stringify(seed.design.series.presets) && dm.SERIES_MAX_EP === seed.design.series.max_ep && dm.SERIES_DEFAULT_EP === seed.design.series.default_ep);
+    ok('다른 트랙에 시리즈를 붙이면 경고(막지 않는다)', dm.designWarnings({ series: { id: 'kkultem', ep: 1 } }, { brand: 'ppiyak_kimmary' }).some((w) => w.code === 'series_brand') && !dm.designWarnings({ series: { id: 'kkultem', ep: 1 } }, { brand: 'daejeon_youth' }).some((w) => w.code === 'series_brand'));
+    ok('시리즈 요약에 편 번호가 보인다', dm.designSummary(dm.normalizeDesign({ series: { id: 'kkultem', ep: 4 }, watermark: { enabled: false } })).indexOf('대전 청년 추천 꿀템 #4') >= 0);
+    ok('카드에는 시리즈가 있을 때만 design 이 실린다(기본값은 null)', dm.designForCard({ series: { id: 'kkultem', ep: 1 } }, 'daejeon_youth') !== null && dm.designForCard(null) === null);
+    /* 사진으로 만드는 영상(photoRenderOrder) — 시리즈면 풀블리드 + 담백 자막 + 넘버링이 오더에 실린다 */
+    const SL = await import('file://' + path.join(ROOT, 'js', 'studioLogic.js'));
+    ok('사진 오더: 시리즈면 풀블리드(fit=crop) · 담백 자막 · 편 번호가 함께 간다', (() => {
+      const p = SL.photoRenderOrder({ contentId: 'C-SER', brand: 'daejeon_youth', images: ['a.jpg', 'b.jpg', 'c.jpg'], series: { id: 'kkultem', ep: 3 } });
+      return p.fit === 'crop' && p.design && p.design.series && p.design.series.ep === 3 && p.design.roles.caption.weight === 'regular' && p.design.roles.caption.preset === 'kkultem' && p.design.roles.caption.box.on === false && p.design.watermark.text === '@daejeon_daily';
+    })());
+    ok('사진 오더: 시리즈가 없으면 예전 그대로(fit·design 키를 만들지 않는다)', (() => {
+      const p = SL.photoRenderOrder({ contentId: 'C-PLAIN', brand: 'daejeon_youth', images: ['a.jpg', 'b.jpg', 'c.jpg'] });
+      return p.fit === undefined && p.design === undefined;
+    })());
+    /* 영상 오더(produceLogic) — 시리즈면 프레이밍을 crop 으로(프레임을 직접 고르면 그 값이 이긴다) */
+    ok('영상 오더: 시리즈면 fit=crop · 직접 고른 프레임이 이긴다', (() => {
+      const base = { contentId: 'C-V', brand: 'daejeon_youth', inputs: ['a.mp4'], captions: [{ start: 1, end: 3, text: '자막' }], template: 'daejeon_youth' };
+      const auto = PL.buildRenderPayload(Object.assign({}, base, { design: { series: { id: 'kkultem', ep: 1 } } }));
+      const forced = PL.buildRenderPayload(Object.assign({}, base, { design: { series: { id: 'kkultem', ep: 1 } }, fit: 'blur' }));
+      const none = PL.buildRenderPayload(base);
+      return auto.ok && auto.payload.fit === 'crop' && forced.payload.fit === 'blur' && none.ok && none.payload.fit === undefined;
+    })());
+    /* 유튜브 AI 라벨(2026-11-30) — 시리즈 기본은 OFF. AI 로 만든 장면을 넣었다고 하면 켠다(조용히 덮지 않는다). */
+    const PM = await import('file://' + path.join(ROOT, 'js', 'publishMeta.js'));
+    ok('유튜브 AI 라벨 기본 OFF · AI 장면이면 켠다', PM.youtubeMeta({}).containsSyntheticMedia === false && PM.youtubeMeta({}).alteredContent === false && PM.youtubeMeta({ aiGenerated: true }).containsSyntheticMedia === true && PM.youtubeMeta({ aiGenerated: true }).alteredContent === true);
+    const rsSeed = JSON.parse(fs.readFileSync(path.join(ROOT, 'seeds', 'render_standard_v2.json'), 'utf8'));
+    ok('유튜브 AI 라벨 값이 seeds/render_standard_v2.json 과 같다', rsSeed.ai_disclosure.youtube_upload.containsSyntheticMedia === PM.YOUTUBE_AI_FIELDS.containsSyntheticMedia && rsSeed.ai_disclosure.youtube_upload.alteredContent === PM.YOUTUBE_AI_FIELDS.alteredContent && rsSeed.ai_disclosure.youtube_shorts === 'no');
+    ok('업로드 메타: 제목 100자·태그 30개 상한', PM.youtubeMeta({ title: 'x'.repeat(150), tags: Array.from({ length: 40 }, (_, i) => 't' + i) }).title.length === 100 && PM.youtubeMeta({ tags: Array.from({ length: 40 }, (_, i) => 't' + i) }).tags.length === 30);
     ok('기본값 = 현행 자막(Y1419 · base) + 워터마크 ON', dm.isDefaultDesign(dm.defaultDesign()) && dm.defaultDesign().roles.caption.pos.y === 1419 && dm.defaultDesign().watermark.enabled === true && dm.defaultDesign().watermark.text === '@daejeon_daily');
     ok('워터마크 기본 문구 = 트랙 계정(A @daejeon_daily · B @m2ow.mari · 모르는 값은 A)', dm.WATERMARK_BY_BRAND.daejeon_youth === '@daejeon_daily' && dm.WATERMARK_BY_BRAND.ppiyak_kimmary === '@m2ow.mari' && dm.watermarkTextFor('daejeon_youth') === '@daejeon_daily' && dm.watermarkTextFor('ppiyak_kimmary') === '@m2ow.mari' && dm.watermarkTextFor('zzz') === '@daejeon_daily' && dm.watermarkTextFor() === '@daejeon_daily');
     ok('트랙별 기본 디자인: A/B', dm.defaultDesign('daejeon_youth').watermark.text === '@daejeon_daily' && dm.defaultDesign('ppiyak_kimmary').watermark.text === '@m2ow.mari' && dm.isDefaultDesign(dm.defaultDesign('ppiyak_kimmary'), 'ppiyak_kimmary') === true);
@@ -2166,9 +2207,12 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     const nbPath = path.join(ROOT, '..', 'hub-agent', 'notebook-agent', 'lib', 'design.js');
     if (fs.existsSync(nbPath)) {
       const nb = require(nbPath);
-      // 2026-11-29 — 허브에만 카라오케 프리셋 2종(karaoke·karaoke_calm)을 더했다. 앞 5종은 노트북과 같은 값이고,
-      //   허브 전용 id 는 노트북이 'custom' 으로 읽지만 색·외곽선·박스 값을 그대로 쓰므로 결과는 같다.
-      ok('노트북과 프리셋이 같다(앞 5종 · 허브 전용 카라오케 2종은 값만)', JSON.stringify(nb.PRESETS.map((p) => ({ id: p.id, label: p.label, caption: p.caption }))) === JSON.stringify(dm.PRESETS.slice(0, 5).map((p) => ({ id: p.id, label: p.label, caption: p.caption }))));
+      // 2026-11-29 — 허브에만 카라오케 프리셋 2종(karaoke·karaoke_calm)을 더했다. 2026-11-30 — 양쪽에 꿀템 담백(kkultem)을 더했다.
+      //   같은 id 의 값이 같은지로 본다(허브 전용 id 는 노트북이 'custom' 으로 읽지만 색·외곽선·박스 값을 그대로 쓰므로 결과는 같다).
+      const sharedIds = nb.PRESET_IDS.filter((id) => dm.PRESET_IDS.indexOf(id) >= 0);
+      const flatPreset = (list) => JSON.stringify(list.map((p) => ({ id: p.id, label: p.label, caption: p.caption })));
+      ok('노트북과 프리셋이 같다(공통 id 는 값까지 같다 · 허브 전용 카라오케는 빠진다)', sharedIds.join() === 'base,clean,neon,box,mint,kkultem' && flatPreset(nb.PRESETS.filter((p) => sharedIds.indexOf(p.id) >= 0)) === flatPreset(dm.PRESETS.filter((p) => sharedIds.indexOf(p.id) >= 0)));
+      ok('시리즈 표·태그 자리·담백 모드 읽기가 노트북과 같다', JSON.stringify(nb.SERIES_PRESETS) === JSON.stringify(dm.SERIES_PRESETS) && JSON.stringify(nb.SERIES_TAG) === JSON.stringify(dm.SERIES_TAG) && nb.SERIES_MAX_EP === dm.SERIES_MAX_EP && JSON.stringify(nb.normalizeDesign({ series: { id: 'kkultem', ep: 7 }, watermark: { enabled: false } }).series) === JSON.stringify(dm.normalizeDesign({ series: { id: 'kkultem', ep: 7 }, watermark: { enabled: false } }).series) && nb.seriesLabel({ id: 'kkultem', ep: 7 }) === dm.seriesLabel({ id: 'kkultem', ep: 7 }));
       ok('허브 전용 카라오케 프리셋도 노트북이 같은 색·외곽선으로 읽는다(결과가 달라지지 않는다)', (() => {
         const h = dm.normalizeDesign({ roles: { caption: dm.applyPreset(dm.defaultCaption(), 'karaoke') } });
         const n = nb.normalizeDesign({ roles: { caption: h.roles.caption } });
@@ -2398,7 +2442,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     eq('어절 확대율 기본 112%(노트북과 같은 값)', dm.KARAOKE_SCALE_DEFAULT, 112);
 
     /* ④ 카라오케 프리셋 2종 — 앞의 5종은 노트북과 같은 표(seed) 그대로 */
-    eq('프리셋 앞 5종은 seeds/video_template.json 그대로', JSON.stringify(dm.PRESETS.slice(0, 5).map((p) => ({ id: p.id, label: p.label, caption: p.caption }))), JSON.stringify(JSON.parse(fs.readFileSync(path.join(ROOT, 'seeds', 'video_template.json'), 'utf8')).design.presets));
+    eq('프리셋 앞 6종은 seeds/video_template.json 그대로', JSON.stringify(dm.PRESETS.slice(0, 6).map((p) => ({ id: p.id, label: p.label, caption: p.caption }))), JSON.stringify(JSON.parse(fs.readFileSync(path.join(ROOT, 'seeds', 'video_template.json'), 'utf8')).design.presets));
     ok('카라오케 프리셋 2종이 있다(허브 전용 · 값은 색·외곽선으로 그대로 실린다)', ['karaoke', 'karaoke_calm'].every((id) => dm.PRESET_IDS.indexOf(id) >= 0));
     ok('카라오케 프리셋은 가독성 하한을 넘는다(외곽선 2px 이상)', ['karaoke', 'karaoke_calm'].every((id) => dm.readabilityOk(dm.applyPreset(dm.defaultCaption(), id))));
     ok('프리셋을 적용해도 자막 위치는 지킨다', (() => { const a = dm.applyPreset(dm.normalizeCaption({ pos: { x: 30, y: 1350 } }), 'karaoke'); return a.pos.y === 1350 && a.pos.x === 30 && a.preset === 'karaoke' && a.outline.px === 4; })());
@@ -3383,7 +3427,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('오프라인이면 30초를 기다리지 않고 바로 ERR_OFFLINE', /navigator\.onLine === false/.test(apiSrc) && /ERR_OFFLINE/.test(apiSrc));
     ok('서버가 준 retry_after_ms 를 먼저 존중한다(최대 8초)', /retry_after_ms/.test(apiSrc) && /retryDelayMs\(err, attempt\)/.test(apiSrc) && /Math\.min\(asked, 8000\)/.test(apiSrc));
     ok('기존 재시도 규칙(429/5xx·ERR_BUSY 3회)은 그대로', /RETRY_DELAYS = \[800, 1600, 3200\]/.test(apiSrc));
-    ok('index.html 이 app.js 새 버전을 부른다', /js\/app\.js\?v=20261130c/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
+    ok('index.html 이 app.js 새 버전을 부른다', /js\/app\.js\?v=20261130d/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
   } catch (err) {
     ok('공통 실패·기다림 안내 시험', false, (err && err.stack) || err);
   }
@@ -3588,7 +3632,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('화면: 설명란 해시태그가 운영 트랙 색을 따른다', /trackTagList\(brandTrack, f\)/.test(pvSrc));
     ok('화면: 상품명·사진·특징 3칸은 트랙 패널 밖(사실 카드)에 있다 — 전환해도 지우지 않는다', /const kpEls = slotValues\.map/.test(pvSrc) && pvSrc.indexOf('switchBrand') < pvSrc.indexOf('const kpEls'));
     ok('화면: 트랙을 바꿔도 스튜디오로 넘길 브랜드가 함께 바뀐다', /let brand = brandOfTrack\(brandTrack\)/.test(pvSrc) && /brand = plan\.brand/.test(pvSrc));
-    ok('index.html: 새 화면 캐시 버전(js/app.js · studio.css c)', /js\/app\.js\?v=20261130c/.test(idxSrc) && /css\/studio\.css\?v=20261128a/.test(idxSrc));
+    ok('index.html: 새 화면 캐시 버전(js/app.js · studio.css c)', /js\/app\.js\?v=20261130d/.test(idxSrc) && /css\/studio\.css\?v=20261128a/.test(idxSrc));
 
     /* ⑩ 화면을 실제로 그려 본다(가짜 DOM) — 트랙을 바꿔도 적은 값이 남는지, 실패하면 5단계가 뜨는지 */
     {
@@ -3993,8 +4037,8 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('quickApprove: 승인·반려를 전용 액션으로 보낸다', /igCardApprove\(/.test(qaSrc2) && /igCardReject\(/.test(qaSrc2));
     ok('api: ig_card_draft_run · ig_card_review 를 부른다', /ig_card_draft_run/.test(apiSrc2) && /ig_card_review/.test(apiSrc2) && /newIdempotencyKey\('igreview'\)/.test(apiSrc2));
     ok('api: 재시도 규칙은 그대로(429/5xx·ERR_BUSY 3회)', /RETRY_DELAYS = \[800, 1600, 3200\]/.test(apiSrc2));
-    ok('index.html: studioCanvas 를 새 버전으로 부른다', /studioCanvas\.js\?v=20261130c/.test(fs.readFileSync(path.join(ROOT, 'js', 'createStudio.js'), 'utf8') + qaSrc2));
-    ok('index.html: 새 화면 캐시 버전(app.js · style.css m2-39 · v2-m76)', /js\/app\.js\?v=20261130c/.test(html2) && /css\/style\.css\?v=m2-39/.test(html2) && /v2-m76/.test(html2));
+    ok('index.html: studioCanvas 를 새 버전으로 부른다', /studioCanvas\.js\?v=20261130d/.test(fs.readFileSync(path.join(ROOT, 'js', 'createStudio.js'), 'utf8') + qaSrc2));
+    ok('index.html: 새 화면 캐시 버전(app.js · style.css m2-39 · v2-m77)', /js\/app\.js\?v=20261130d/.test(html2) && /css\/style\.css\?v=m2-39/.test(html2) && /v2-m77/.test(html2));
     ok('카드뉴스 카드도 innerHTML 을 쓰지 않는다', !/\.innerHTML\s*=|outerHTML|insertAdjacentHTML/.test(qaSrc2));
   } catch (err) {
     ok('인스타 카드뉴스 초안 화면 시험', false, (err && err.stack) || err);
@@ -4230,7 +4274,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     const cssT = fs.readFileSync(path.join(ROOT, 'css', 'style.css'), 'utf8');
     ok('폰 360px: 막대는 100% 폭 · 손가락 끌기는 브라우저 스크롤을 막는다', /\.tl-bar \{[^}]*width: 100%/.test(cssT) && /\.tl-bar \{[^}]*touch-action: none/.test(cssT));
     ok('폰 360px: 9:16 무대는 300px 까지 · 고정 px 폭을 쓰지 않는다', /\.tl-stage \{[^}]*max-width: 300px/.test(cssT) && !/\.tl-(bar|stage|lane)[^{]*\{[^}]*width: (3[7-9]\d|4\d\d)px/.test(cssT));
-    ok('index.html 캐시 버전·빌드 라벨을 올렸다(style m2-39 · v2-m76)', /css\/style\.css\?v=m2-39/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')) && /v2-m76/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
+    ok('index.html 캐시 버전·빌드 라벨을 올렸다(style m2-39 · v2-m77)', /css\/style\.css\?v=m2-39/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')) && /v2-m77/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
 
     /* ⑩ 화면을 실제로 그려 본다(가짜 DOM) — 영상 없이도 컷·자막 트랙이 그려지나 */
     {
@@ -4487,7 +4531,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     eq('자리가 숫자가 아니면 0', QA3.saveIndexOf({ _saveIndex: 'x' }, 3), 0);
     const qaSaveSrc = fs.readFileSync(path.join(ROOT, 'js', 'quickApprove.js'), 'utf8');
     ok('전체 저장이 복제본을 indexOf 로 찾지 않는다', !/cards\.indexOf\(c\)/.test(qaSaveSrc) && /saveIndexOf\(c, cards\.length\)/.test(qaSaveSrc));
-    ok('app.js 가 quickApprove 새 버전을 부른다(캐시)', /quickApprove\.js\?v=20261130c/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8')));
+    ok('app.js 가 quickApprove 새 버전을 부른다(캐시)', /quickApprove\.js\?v=20261130d/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8')));
 
     const realPost3 = apimod3.api.post;
     const asked3 = [];
@@ -4686,8 +4730,8 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('화면: 스튜디오 피드 카드에도 포토피아 링크가 붙는다', /photopeaCardLink\(card, ctx\)/.test(csSrc2) && /포토피아/.test(csSrc2));
     ok('화면: 잘렸으면 누를 때 알린다(조용히 잘리지 않게)', /plan\.note/.test(qaSrc2) && /plan\.note/.test(csSrc2));
     ok('app.js 가 새 버전을 부른다(캐시): quickApprove · createStudio',
-      /quickApprove\.js\?v=20261130c/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8'))
-      && /createStudio\.js\?v=20261130c/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8')));
+      /quickApprove\.js\?v=20261130d/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8'))
+      && /createStudio\.js\?v=20261130d/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8')));
     ok('설계 문서가 저장소에 있다', fs.existsSync(path.join(ROOT, 'docs', 'PHOTOPEA_P1_v1.md')));
   } catch (err) {
     ok('포토피아 열기 링크 시험', false, (err && err.stack) || err);

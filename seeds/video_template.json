@@ -33,8 +33,21 @@
       { "id": "box", "label": "자막 검정 박스",
         "caption": { "color": "#FFFFFF", "outline": { "color": "#000000", "px": 0 }, "shadow": { "on": false, "alpha": 0, "x": 0, "y": 0, "blur": 0 }, "box": { "on": true, "alpha": 70, "radius": 18 } } },
       { "id": "mint", "label": "민트 포인트",
-        "caption": { "color": "#8FF5D2", "outline": { "color": "#0E2B24", "px": 3 }, "shadow": { "on": true, "alpha": 60, "x": 1, "y": 4, "blur": 5 }, "box": { "on": false, "alpha": 70, "radius": 18 } } }
+        "caption": { "color": "#8FF5D2", "outline": { "color": "#0E2B24", "px": 3 }, "shadow": { "on": true, "alpha": 60, "x": 1, "y": 4, "blur": 5 }, "box": { "on": false, "alpha": 70, "radius": 18 } } },
+      { "id": "kkultem", "label": "꿀템 담백",
+        "caption": { "color": "#FFFDF7", "outline": { "color": "#1A1510", "px": 2 }, "shadow": { "on": true, "alpha": 62, "x": 0, "y": 3, "blur": 5 }, "box": { "on": false, "alpha": 70, "radius": 18 } } }
     ],
+    "series": {
+      "note": "2026-11-30 피원 Q-20261130-133543-ov0f — '대전 청년 추천 꿀템' 시리즈 넘버링 + 담백 모드. 시리즈를 안 쓰면 지금까지의 출력 그대로.",
+      "presets": [
+        { "id": "kkultem", "label": "대전 청년 추천 꿀템", "name": "대전 청년 추천 꿀템", "brand": "daejeon_youth", "captionPreset": "kkultem" }
+      ],
+      "default_ep": 1,
+      "max_ep": 999,
+      "label_format": "{name} #{ep}",
+      "tag": { "size": 30, "y": 256, "color": "#FFF6EA", "rule": { "w": 64, "h": 3, "gap": 10, "color": "#FF7A1A" } },
+      "soft": "담백 모드 기본 켜짐 — 구간 배지는 검정 알약 대신 밑줄, 브랜드 뱃지는 둥근 모서리 + 살짝 비친 판, 훅 박스도 둥글게."
+    },
     "defaults": {
       "caption_pos": { "x": 0, "y": 1419 },
       "title": { "color": "#FFE84D", "size": 78, "pos": { "x": 0, "y": 372 } },

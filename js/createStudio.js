@@ -14,8 +14,8 @@
  * 렌더링은 createElement/textContent 만(h()). 폰 360px 에서 가로 스크롤이 없어야 한다(css/studio.css).
  */
 
-import { produceSection } from './produceView.js?v=20261130c';
-import { uploadPhoto, deleteUpload, isPhotoFile, PHOTO_MAX_COUNT, bytesToBase64, uploadVideo, listUploads } from './uploadVideo.js?v=20261130c';
+import { produceSection } from './produceView.js?v=20261130d';
+import { uploadPhoto, deleteUpload, isPhotoFile, PHOTO_MAX_COUNT, bytesToBase64, uploadVideo, listUploads } from './uploadVideo.js?v=20261130d';
 import {
   FORMATS, TRACK_B_NOTE, formatsFor, formatLabel, CONCEPT_KINDS, TONES, VIDEO_LENGTHS,
   normalizeMaterials, materialSummary, hasMaterial, autoOrderPhotos, photoRole,
@@ -26,11 +26,14 @@ import {
   photoRenderOrder, photoRenderNotes, pickBgmName, toneLabel,
   MV_DENSITIES, MV_MOODS, MV_LYRIC_MODES, MV_LENGTHS, MV_AUDIO_MAX_BYTES, MV_CHUNK_BYTES, mvLyricLines, mvOrderPayload, mvAudioFileName,
   MV_MAX_CLIPS, MV_VIDEO_EXT_RE, mvClipNames, mvMediaPlan
-} from './studioLogic.js?v=20261130c';
-import { drawCard, canvasToPng, downloadBlob, cardFileName, FILTER_PRESETS, CARD_THEME, warmCardFonts } from './studioCanvas.js?v=20261130c';
+} from './studioLogic.js?v=20261130d';
+import { drawCard, canvasToPng, downloadBlob, cardFileName, FILTER_PRESETS, CARD_THEME, warmCardFonts } from './studioCanvas.js?v=20261130d';
 import { saveCardsInOrder, exportHintText, exportProgressText, exportResultText, exportGapMs, isIosLike, CARD_EXPORT_GAP_MS } from './cardExport.js?v=20261127a';
-import { photopeaPlan, photopeaHintText } from './photopeaLink.js?v=20261130c';
-import { WATERMARK_POSITIONS, KARAOKE_CHOICES, normalizeKaraoke, photoWatermarkFor, normalizePhotoWatermark } from './designModel.js?v=20261130c';
+import { photopeaPlan, photopeaHintText } from './photopeaLink.js?v=20261130d';
+import {
+  WATERMARK_POSITIONS, KARAOKE_CHOICES, normalizeKaraoke, photoWatermarkFor, normalizePhotoWatermark,
+  SERIES_PRESETS, SERIES_DEFAULT_EP, SERIES_MAX_EP, normalizeSeries, seriesLabel
+} from './designModel.js?v=20261130d';
 import { PLATFORM_CHOICES, profile as safeProfile, caption as safeCaption } from './safezone.js?v=20261129b';
 import { applyBlogRhythm, rhythmStats, lintRhythm, RHYTHM, PRESETS as TONE_PRESETS } from './blogTone.js?v=20261127c';
 import { DISCLOSURE_TEXT } from './blogCompliance.js?v=20261124b';
@@ -1165,13 +1168,35 @@ function paintNormalVideo(host, out, ctx, ui) {
     const choice = PLATFORM_CHOICES.filter((c) => c.id === choiceId)[0] || PLATFORM_CHOICES[0];
     const szp = safeProfile(choice.platform);
     const sz = szp ? safeCaption(szp) : null;
+    // 시리즈(2026-11-30) — '대전 청년 추천 꿀템' 편 번호. 고르면 풀블리드 · 얇은 흰 자막 · 배지 제거 + 넘버링이 함께 간다.
+    const series = vo.series && typeof vo.series === 'object' ? normalizeSeries(vo.series) : null;
+    const seriesChips = h('div', { class: 'st-chips' },
+      chip('없음', !series, () => { delete vo.series; saveMaterials(); paintStyle(); }),
+      ...SERIES_PRESETS.map((preset) => chip(preset.label, !!(series && series.id === preset.id), () => {
+        vo.series = { id: preset.id, ep: series ? series.ep : SERIES_DEFAULT_EP, soft: true };
+        saveMaterials(); paintStyle();
+      })));
+    const epIn = series ? h('input', {
+      class: 'pr-in', type: 'number', min: '1', max: String(SERIES_MAX_EP), step: '1', value: String(series.ep), 'aria-label': '시리즈 편 번호'
+    }) : null;
+    if (epIn) {
+      epIn.addEventListener('input', () => {
+        if (epIn.value === '' || !vo.series) return;
+        vo.series = Object.assign({}, vo.series, { ep: Number(epIn.value) });
+        saveMaterials();
+      });
+      epIn.addEventListener('change', () => paintStyle());
+    }
     styleHost.replaceChildren(
+      h('div', { class: 'st-field-row' }, h('span', { class: 'field-label', text: '시리즈' }),
+        seriesChips, epIn || h('span', { class: 'st-hint', text: '꿀템 시리즈면 편 번호를 넣으세요' })),
       h('div', { class: 'st-field-row' }, h('span', { class: 'field-label', text: '자막 연출' }),
         h('div', { class: 'st-chips' }, ...KARAOKE_CHOICES.map((c) => chip(c.label, karaoke.id === c.id, () => { vo.karaoke = c.id; saveMaterials(); paintStyle(); })))),
       h('div', { class: 'st-field-row' }, h('span', { class: 'field-label', text: '올릴 곳' }),
         h('div', { class: 'st-chips' }, ...PLATFORM_CHOICES.map((c) => chip(c.label, choiceId === c.id, () => { vo.platform_choice = c.id; vo.platform = c.platform; saveMaterials(); paintStyle(); })))),
       h('p', { class: 'st-hint', text: karaoke.note + ' · ' + choice.note
-        + (sz ? ' — 자막 한 줄 ' + sz.cpl + '자 · 밑단 y' + sz.bottomY : '') }));
+        + (sz ? ' — 자막 한 줄 ' + sz.cpl + '자 · 밑단 y' + sz.bottomY : '')
+        + (series ? ' · 시리즈 ' + seriesLabel(series) + ': 사진은 여백 없이 꽉 채우고, 자막은 얇은 흰 글씨·박스 없이, 배지는 담백하게 굽습니다.' : '') }));
   }
   paintStyle();
 
@@ -1239,6 +1264,9 @@ function paintNormalVideo(host, out, ctx, ui) {
     renderBtn.disabled = true;
     try {
       const id = await ensureCard(ctx, 'video', ui);
+      // 카드에 이미 저장된 글자 디자인(시리즈 포함)이 있으면 그 값을 오더에 지킨다.
+      let cardPayload = {};
+      try { const res = await api.getContentDetail(id); cardPayload = (res && res.data && res.data.payload) || {}; } catch (e) { cardPayload = {}; }
       const names = (mem.materials.photos || []).filter((p) => p.uploaded).map((p) => p.name);
       if (!names.length) throw new Error('올라간 사진이 없습니다');
       const draft = mem.draft || null;
@@ -1263,8 +1291,13 @@ function paintNormalVideo(host, out, ctx, ui) {
         bgmVolumeDb: vo && vo.bgm_volume_db,
         // 올릴 곳 · 자막 연출(2026-11-29) — 기본(all · word)이면 오더에 키를 만들지 않는다.
         karaoke: vo && vo.karaoke,
-        platform: vo && vo.platform
+        platform: vo && vo.platform,
+        // 시리즈(2026-11-30) — 편 번호 프리셋을 오더에 싣는다. 카드에 이미 design 이 있으면 그 값을 지킨다.
+        series: vo && vo.series,
+        design: (readStudio(cardPayload || {}).formats.video || {}).design || null
       });
+      // 시리즈로 만든 카드는 글자 디자인도 카드에 남긴다 — 이어서 [영상 편집 단계]에서 고칠 수 있게.
+      if (payload.design) await saveMaterialsToStudio(ctx, 'video', { design: payload.design }).catch(() => {});
       const notes = photoRenderNotes(payload, { bgm: vo && vo.bgm === 'none' ? 'none' : wantBgm, bgmLibrary: bgmLibrary || [] });
       const warnings = notes.filter((n) => n.level === 'warn');
       if (warnings.length) toast(warnings[0].text, 'err');
