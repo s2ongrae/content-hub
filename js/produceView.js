@@ -20,7 +20,7 @@
  */
 
 import { api } from './api.js';
-import { openSeriesTab } from './seriesView.js?v=20261130g';
+import { openSeriesTab } from './seriesView.js?v=20261130h';
 import { buildEDL } from './yt/edl.js?v=20261130d';
 import { uploadVideo, listUploads, deleteUpload, uploadVoice } from './uploadVideo.js?v=20261130d';
 import {

@@ -8,6 +8,8 @@
  *
  * 이 파일이 하는 일
  *  · seeds/series_ledger_kkultem.json(원본)을 읽어 라운드·편 목록을 만든다.
+ *  · 편 하나가 여러 채널에 올라가므로 링크는 `links: { youtube, instagram, clip }` 로 적는다
+ *    (2026-11-30 1차 5편 3채널 15건 반영). 채널 표는 LEDGER_CHANNELS 하나만 본다.
  *  · 사람이 화면에서 고친 값(제목·상태·발행일·링크)은 이 기기의 localStorage 에만 덮어 저장한다.
  *    → 시트·Drive 에 쓰지 않는다(원본 시드는 건드리지 않는다). 기기를 바꾸면 원본 값이 보인다.
  *  · 다음 편 번호·발행 편수·남은 편수를 계산한다(화면·시험이 같은 함수를 본다).
@@ -33,6 +35,45 @@ export const LEDGER_STATUS = [
 ];
 export const LEDGER_STATUS_IDS = LEDGER_STATUS.map((s) => s.id);
 export const LEDGER_STATUS_DEFAULT = 'PLANNED';
+
+/**
+ * 채널 링크 — 편 하나가 여러 곳에 올라간다(유튜브·인스타·클립).
+ * 화면·시험이 같은 표를 본다: 라벨과 그리는 순서를 여기서만 정한다.
+ */
+export const LEDGER_CHANNELS = [
+  { id: 'youtube', label: '유튜브', placeholder: 'https://youtube.com/shorts/…' },
+  { id: 'instagram', label: '인스타', placeholder: 'https://www.instagram.com/reel/…' },
+  { id: 'clip', label: '클립', placeholder: 'https://naver.me/…' }
+];
+export const LEDGER_CHANNEL_IDS = LEDGER_CHANNELS.map((c) => c.id);
+
+/** 링크 묶음 정리 — 빈 칸은 빼고 문자열만 남긴다(모르는 채널 키는 그대로 두되 화면은 위 표만 그린다). */
+export function normalizeLinks(raw) {
+  const r = raw && typeof raw === 'object' ? raw : {};
+  const out = {};
+  Object.keys(r).forEach((k) => {
+    const v = String(r[k] == null ? '' : r[k]).trim();
+    if (v) out[k] = v;
+  });
+  return out;
+}
+
+/** 채널 이름 — 모르는 id 는 id 그대로. */
+export function channelLabel(id) {
+  const hit = LEDGER_CHANNELS.filter((c) => c.id === id)[0];
+  return hit ? hit.label : String(id == null ? '' : id);
+}
+
+/** 편의 링크 목록 — 화면이 그리는 순서(유튜브·인스타·클립)로, 있는 것만. */
+export function episodeLinks(ep) {
+  const links = normalizeLinks(ep && ep.links);
+  return LEDGER_CHANNELS.filter((c) => links[c.id]).map((c) => ({ channel: c.id, label: c.label, url: links[c.id] }));
+}
+
+/** http(s) 링크인지 — 확인한 링크만 적었는지 검사에 쓴다. */
+export function isHttpUrl(v) {
+  return /^https?:\/\/\S+$/i.test(String(v == null ? '' : v).trim());
+}
 
 export function statusLabel(id) {
   const hit = LEDGER_STATUS.filter((s) => s.id === id)[0];
@@ -71,6 +112,7 @@ export function normalizeEntry(raw, fallback) {
     product: String(pick('product') == null ? '' : pick('product')).trim(),
     title: String(pick('title') == null ? '' : pick('title')).trim(),
     url: String(pick('url') == null ? '' : pick('url')).trim(),
+    links: normalizeLinks(pick('links')),
     status: normalizeStatus(pick('status')),
     published_at: String(pick('published_at') == null ? '' : pick('published_at')).trim(),
     note: String(pick('note') == null ? '' : pick('note')).trim()
@@ -105,10 +147,16 @@ export function validateLedger(ledger) {
   const eps = flattenEpisodes(ledger);
   if (!eps.length) errors.push('편이 하나도 없습니다');
   const seen = {};
+  const seenLinks = {};
   eps.forEach((e) => {
     if (parseNo(e.no) === null) errors.push('편 번호가 이상합니다: ' + e.no);
     if (seen[e.no]) errors.push('편 번호가 겹칩니다: ' + e.no);
     seen[e.no] = true;
+    episodeLinks(e).forEach((L) => {
+      if (!isHttpUrl(L.url)) errors.push(e.no + ' ' + L.label + ' 링크가 http(s) 주소가 아닙니다');
+      if (seenLinks[L.url]) errors.push('같은 링크가 두 편에 적혀 있습니다: ' + L.url);
+      seenLinks[L.url] = true;
+    });
   });
   return { ok: errors.length === 0, errors };
 }
@@ -134,10 +182,12 @@ export function ledgerStats(ledger) {
   const published = eps.filter((e) => e.status === 'PUBLISHED').length;
   const skipped = eps.filter((e) => e.status === 'SKIPPED').length;
   const nextOpen = eps.filter((e) => e.status !== 'PUBLISHED' && e.status !== 'SKIPPED')[0];
+  const links = eps.reduce((n, e) => n + episodeLinks(e).length, 0);
   return {
     total: eps.length,
     published: published,
     skipped: skipped,
+    links: links,
     open: eps.length - published - skipped,
     next_no: nextEpisodeNo(ledger),          // 새로 적을 번호(대장 끝 + 1)
     next_produce_no: nextToProduce(ledger),  // 영상에 넣을 번호(아직 안 만든 첫 편)
