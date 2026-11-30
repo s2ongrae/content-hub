@@ -1,0 +1,186 @@
+{
+  "meta": {
+    "ledger_id": "KKULTEM-LEDGER",
+    "version": "1.0",
+    "updated_at": "2026-11-30",
+    "series_id": "kkultem",
+    "name": "대전 청년 추천 꿀템",
+    "account": "@daejeon_daily",
+    "brand": "daejeon_youth",
+    "numbering": "continue",
+    "numbering_note": "1차 5편이 #01~#05 이므로 2차는 #06부터 이어 센다. 라운드마다 #01로 다시 세려면 이 파일의 no 를 바꾼다(화면·태그는 파일의 no 를 그대로 쓴다).",
+    "source": "피원 오더 Q-20261130-170448-thko. 1차 5편 상품명은 2026-11-30 13:44 클론(피원: 본계정 측에서 1차 업로드 마무리)으로 받은 목록이다.",
+    "rule": "사람이 확인한 값만 적는다(업로드 완료·링크·발행일). 확인하지 않은 제목·링크는 빈 칸으로 둔다. 허브는 이 대장을 시트·Drive 로 쓰지 않는다."
+  },
+  "rounds": [
+    {
+      "round": 1,
+      "label": "1차",
+      "note": "쇼핑커넥트 5편. 상품명만 확인돼 제목·링크는 비어 있다. 발행 완료 여부가 확인되면 상태와 발행일을 바꾼다.",
+      "episodes": [
+        {
+          "no": "#01",
+          "round_ep": 1,
+          "product": "듀플렉스",
+          "title": "",
+          "url": "",
+          "status": "UPLOADING",
+          "published_at": "",
+          "note": "2026-11-30 13:44 피원 — 본계정 측에서 1차 5편 업로드 마무리 중. 업로드 완료·링크는 아직 확인되지 않았다."
+        },
+        {
+          "no": "#02",
+          "round_ep": 2,
+          "product": "들꽃잠",
+          "title": "",
+          "url": "",
+          "status": "UPLOADING",
+          "published_at": "",
+          "note": "위와 같음 — 발행 완료 확인 전에는 PUBLISHED 로 바꾸지 않는다."
+        },
+        {
+          "no": "#03",
+          "round_ep": 3,
+          "product": "깔창",
+          "title": "",
+          "url": "",
+          "status": "UPLOADING",
+          "published_at": "",
+          "note": "위와 같음."
+        },
+        {
+          "no": "#04",
+          "round_ep": 4,
+          "product": "가습기",
+          "title": "",
+          "url": "",
+          "status": "UPLOADING",
+          "published_at": "",
+          "note": "위와 같음."
+        },
+        {
+          "no": "#05",
+          "round_ep": 5,
+          "product": "온수매트",
+          "title": "",
+          "url": "",
+          "status": "UPLOADING",
+          "published_at": "",
+          "note": "위와 같음."
+        }
+      ]
+    },
+    {
+      "round": 2,
+      "label": "2차",
+      "note": "2026-11-30 피원 오더로 받은 2차 5종. 아래 meta 는 올릴 때 채울 골격이다 — 가격·소비전력·인증 같은 사실값은 실측 전까지 [ ] 슬롯으로 둔다.",
+      "episodes": [
+        {
+          "no": "#06",
+          "round_ep": 1,
+          "product": "난방텐트",
+          "title": "",
+          "url": "",
+          "status": "PLANNED",
+          "published_at": "",
+          "note": "1차 업로드가 끝나면 이 편부터 찍는다.",
+          "meta": {
+            "title_formula": "대전 청년 추천 꿀템 #06 · 난방텐트 [한 줄 후기]",
+            "cover_text": "[커버 문구: 첫 자막과 같은 숫자·같은 약속]",
+            "hook_2s": "[첫 2초: 이 텐트 없이 겨울 난 적 없음]",
+            "keywords": ["난방텐트", "원룸 난방텐트", "겨울 난방"],
+            "hashtags": ["#대전청년", "#꿀템추천", "#난방텐트", "#겨울나기"],
+            "description_lines": ["직접 써 보고 남기는 난방텐트 후기", "[가격: 미확인]", "[제휴·협찬 여부: 미확인]"],
+            "facts_to_measure": ["가격", "설치 면적(사이즈)", "보온 방식"],
+            "safety_notes": ["난방기구를 텐트 안에서 쓸 경우 환기·소비전력을 확인한 뒤 자막에 쓴다."],
+            "disclosure": "제휴·협찬 여부를 확인한 뒤 설명란에 표시한다."
+          }
+        },
+        {
+          "no": "#07",
+          "round_ep": 2,
+          "product": "온열침대",
+          "title": "",
+          "url": "",
+          "status": "PLANNED",
+          "published_at": "",
+          "note": "",
+          "meta": {
+            "title_formula": "대전 청년 추천 꿀템 #07 · 온열침대 [한 줄 후기]",
+            "cover_text": "[커버 문구]",
+            "hook_2s": "[첫 2초: 전기요 버리고 이걸로 갈아탄 이유]",
+            "keywords": ["온열침대", "온열매트", "겨울 침대 난방"],
+            "hashtags": ["#대전청년", "#꿀템추천", "#온열침대", "#겨울나기"],
+            "description_lines": ["직접 써 보고 남기는 온열침대 후기", "[가격: 미확인]", "[제휴·협찬 여부: 미확인]"],
+            "facts_to_measure": ["가격", "소비전력", "온도 단계·타이머", "전기용품 안전인증"],
+            "safety_notes": ["전기용품은 안전인증(KC) 번호와 소비전력을 확인하기 전에는 화면에 숫자로 쓰지 않는다."],
+            "disclosure": "제휴·협찬 여부를 확인한 뒤 설명란에 표시한다."
+          }
+        },
+        {
+          "no": "#08",
+          "round_ep": 3,
+          "product": "파티션히터",
+          "title": "",
+          "url": "",
+          "status": "PLANNED",
+          "published_at": "",
+          "note": "",
+          "meta": {
+            "title_formula": "대전 청년 추천 꿀템 #08 · 파티션히터 [한 줄 후기]",
+            "cover_text": "[커버 문구]",
+            "hook_2s": "[첫 2초: 원룸 난방비 줄인 방법]",
+            "keywords": ["파티션히터", "원룸 히터", "복사난방"],
+            "hashtags": ["#대전청년", "#꿀템추천", "#파티션히터", "#원룸살림"],
+            "description_lines": ["직접 써 보고 남기는 파티션히터 후기", "[가격: 미확인]", "[제휴·협찬 여부: 미확인]"],
+            "facts_to_measure": ["가격", "소비전력", "발열 방식(복사·대류)", "전기용품 안전인증"],
+            "safety_notes": ["화상·과열 주의 문구는 제조사 설명서 기준으로만 쓴다(추측 금지)."],
+            "disclosure": "제휴·협찬 여부를 확인한 뒤 설명란에 표시한다."
+          }
+        },
+        {
+          "no": "#09",
+          "round_ep": 4,
+          "product": "탄소전기요",
+          "title": "",
+          "url": "",
+          "status": "PLANNED",
+          "published_at": "",
+          "note": "",
+          "meta": {
+            "title_formula": "대전 청년 추천 꿀템 #09 · 탄소전기요 [한 줄 후기]",
+            "cover_text": "[커버 문구]",
+            "hook_2s": "[첫 2초: 전기요 전기세 얼마 나오는지 봤어요]",
+            "keywords": ["탄소전기요", "전기요", "겨울 전기요 추천"],
+            "hashtags": ["#대전청년", "#꿀템추천", "#탄소전기요", "#겨울나기"],
+            "description_lines": ["직접 써 보고 남기는 탄소전기요 후기", "[가격: 미확인]", "[제휴·협찬 여부: 미확인]"],
+            "facts_to_measure": ["가격", "소비전력", "온도 단계·자동 끄기", "전기용품 안전인증"],
+            "safety_notes": ["소비전력·요금은 실측(계량기·앱) 없이 추정치를 말하지 않는다."],
+            "disclosure": "제휴·협찬 여부를 확인한 뒤 설명란에 표시한다."
+          }
+        },
+        {
+          "no": "#10",
+          "round_ep": 5,
+          "product": "방풍비닐",
+          "title": "",
+          "url": "",
+          "status": "PLANNED",
+          "published_at": "",
+          "note": "",
+          "meta": {
+            "title_formula": "대전 청년 추천 꿀템 #10 · 방풍비닐 [한 줄 후기]",
+            "cover_text": "[커버 문구]",
+            "hook_2s": "[첫 2초: 창문 하나로 집이 이만큼 달라져요]",
+            "keywords": ["방풍비닐", "창문 방풍비닐", "겨울 외풍 막기"],
+            "hashtags": ["#대전청년", "#꿀템추천", "#방풍비닐", "#겨울나기"],
+            "description_lines": ["직접 붙여 보고 남기는 방풍비닐 후기", "[가격: 미확인]", "[제휴·협찬 여부: 미확인]"],
+            "facts_to_measure": ["가격", "규격(폭·길이)", "부착 방식"],
+            "safety_notes": ["임대 주택이면 원상복구 가능한 부착 방식인지 먼저 확인해 자막에 쓴다."],
+            "disclosure": "제휴·협찬 여부를 확인한 뒤 설명란에 표시한다."
+          }
+        }
+      ]
+    }
+  ]
+}

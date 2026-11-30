@@ -5,6 +5,9 @@
  *  · 시리즈: 10편의 커버 문구·첫 2초 훅·20초 대본·해시태그·크로스 포인트. 여기서 바로 DRAFT 콘텐츠를 만들 수 있다.
  *  · 키워드팩: 네이버 자동완성 실측값과 제목 공식. 검색량 수치가 아님을 화면에도 적는다.
  *  · 훅 A/B: 발행 전 체크리스트(편별 저장)와 A/B 설계·판정 규칙.
+ *  · 발행 대장(2026-11-30, 피원 Q-20261130-170448-thko): '대전 청년 추천 꿀템' 편 번호(#01~) 대장과
+ *    2차 5종 메타. 편 번호는 자동 증가가 아니라 사람이 넣으므로, 어디까지 썼는지 적어 두는 곳이다.
+ *    대장 원본은 seeds/series_ledger_kkultem.json 이고, 화면에서 고친 값은 이 기기 localStorage 에만 남는다.
  *
  * 원칙: 렌더링은 textContent/createElement 만 쓴다(innerHTML 금지). 시드는 읽기 전용이며 여기서 수정하지 않는다.
  */
@@ -14,18 +17,22 @@ import { renderStudio } from './studioView.js?v=20261126c';
 import { loadFormulas, scoreHook } from './yt/hookscore.js';
 import { loadingPanel, errorPanel } from './uiState.js?v=20261126a';
 import { copyText } from './clipboard.js?v=20261126a';
+import * as SL from './seriesLedger.js?v=20261130e';
+import { aiLabelState, publishChecklist, uploadCopyText } from './publishMeta.js?v=20261130e';
 
 const PACK_URL = 'seeds/series_pack_2026w47.json';
 const AB_KEY = 'contenthub.hook_ab.v1';
 
 let packCache = null;
+let ledgerSeed = null;   // 발행 대장 원본(시드) — 화면에서 고친 값과 합쳐서 그린다
 let openKey = null;      // 열려 있는 편 (seriesId:ep)
-let subTab = 'series';   // series | studio | keywords | hooks
+let subTab = 'series';   // series | ledger | studio | keywords | hooks
 let abTarget = null;     // 체크리스트 대상 편
+let ledgerOpen = null;   // 대장에서 펼쳐 둔 편 번호('#06')
 
 /** 다른 화면(카드 상세 '제작' 탭)에서 연재 화면의 하위 탭을 정해 두고 들어올 때 쓴다. */
 export function openSeriesTab(key) {
-  if (['series', 'studio', 'keywords', 'hooks'].indexOf(key) >= 0) subTab = key;
+  if (['series', 'ledger', 'studio', 'keywords', 'hooks'].indexOf(key) >= 0) subTab = key;
 }
 
 export async function loadPack(force) {
@@ -34,6 +41,15 @@ export async function loadPack(force) {
   if (!res.ok) throw new Error(`기획 파일을 불러오지 못했습니다 (HTTP ${res.status})`);
   packCache = await res.json();
   return packCache;
+}
+
+/** 발행 대장 원본 — 저장이 아니라 읽기만 한다. */
+export async function loadLedger(force) {
+  if (ledgerSeed && !force) return ledgerSeed;
+  const res = await fetch(`${SL.LEDGER_URL}?v=20261130`, { cache: 'no-cache' });
+  if (!res.ok) throw new Error(`발행 대장을 불러오지 못했습니다 (HTTP ${res.status})`);
+  ledgerSeed = await res.json();
+  return ledgerSeed;
 }
 
 const STATUS_LABEL = {
@@ -88,7 +104,7 @@ export function renderSeriesView(main, ctx) {
       h('span', { class: 'tag', text: brand === 'ppiyak_kimmary' ? '삐약 김메리' : '대전 청년' }))));
 
   const seg = h('div', { class: 'seg', role: 'tablist', 'aria-label': '시리즈 화면 전환' });
-  [['series', '연재 대본'], ['studio', '숏폼 작업실'], ['keywords', '검색어'], ['hooks', '첫 문장']].forEach(([key, label]) => {
+  [['series', '연재 대본'], ['ledger', '발행 대장'], ['studio', '숏폼 작업실'], ['keywords', '검색어'], ['hooks', '첫 문장']].forEach(([key, label]) => {
     seg.appendChild(h('button', {
       type: 'button', class: 'seg-btn', role: 'tab', 'data-sub': key,
       'aria-selected': subTab === key ? 'true' : 'false',
@@ -103,6 +119,20 @@ export function renderSeriesView(main, ctx) {
   host.appendChild(loadingPanel(h, '기획 파일을 불러오는 중이에요…'));
 
   ctx.main = main;
+
+  /* 발행 대장은 기획 파일(series_pack)을 쓰지 않는다 — 자기 시드(series_ledger_kkultem)만 읽는다. */
+  if (subTab === 'ledger') {
+    loadLedger()
+      .then(() => { host.replaceChildren(); renderLedger(host, brand, ctx); })
+      .catch((err) => host.replaceChildren(errorPanel(h, err, {
+        title: '발행 대장을 불러오지 못했어요',
+        hint: 'seeds/series_ledger_kkultem.json 이 함께 배포됐는지 확인하세요.',
+        onRetry: () => { loadLedger(true).then(() => renderSeriesView(main, ctx)).catch(() => renderSeriesView(main, ctx)); },
+        forceRetry: true
+      })));
+    return;
+  }
+
   loadPack().then((pack) => {
     host.replaceChildren();
     if (subTab === 'series') renderSeries(host, pack, brand, ctx);
@@ -127,6 +157,147 @@ function seedHooks(pack, brand) {
     if (v && out.indexOf(v) < 0 && out.length < 8) out.push(v);
   }));
   return out;
+}
+
+/* ────────────────────────── 발행 대장 ────────────────────────── */
+
+/** 편 번호 대장 — 라운드별 편과 2차 메타(올릴 때 채울 골격). 값은 이 기기 localStorage 에만 덮어 저장한다. */
+function renderLedger(host, brand, ctx) {
+  const { h, toast, friendlyError } = ctx;
+  const seed = ledgerSeed || { meta: {}, rounds: [] };
+  const meta = seed.meta || {};
+  const name = String(meta.name || '대전 청년 추천 꿀템');
+  let ledger = SL.mergeSaved(seed, SL.readSaved());
+
+  const statLine = h('p', { class: 'hint' });
+  const paintStat = () => {
+    const s = SL.ledgerStats(ledger);
+    statLine.textContent = `발행 ${s.published}/${s.total}편 · 남은 ${s.open}편 · 다음 편 번호 ${s.next_no} (${SL.seriesTagLine(s.next_no, name)})`;
+  };
+
+  host.appendChild(h('div', { class: 'panel' },
+    h('h3', null, '발행 대장', h('span', { class: 'tag', text: name }), meta.account ? h('span', { class: 'tag', text: String(meta.account) }) : null),
+    h('p', { class: 'hint', text: '편 번호는 자동으로 늘지 않아요. 영상에 넣을 번호를 여기서 확인하세요 — 같은 번호를 두 번 쓰거나 건너뛰는 걸 막는 대장이에요.' }),
+    statLine,
+    h('div', { class: 'row', style: 'margin-top:8px' },
+      h('button', { class: 'ghost-btn sm', type: 'button', text: '⧉ 다음 편 태그 문구 복사',
+        onclick: () => copyText(SL.seriesTagLine(SL.ledgerStats(ledger).next_no, name), toast, '태그 문구 복사') })),
+    h('p', { class: 'hint', text: '고친 값은 이 기기 브라우저에만 저장돼요(시트·드라이브에는 쓰지 않습니다). 원본 시드: ' + SL.LEDGER_URL })));
+  paintStat();
+
+  /* 저장은 원본 시드를 건드리지 않는다 — 덮어쓸 값만 localStorage 에 쌓고 다시 합쳐서 그린다. */
+  const save = (no, patch) => {
+    const next = SL.patchEntry(SL.readSaved(), no, patch);
+    SL.writeSaved(next);
+    ledger = SL.mergeSaved(seed, next);
+    paintStat();
+  };
+
+  const episodesOf = (rd) => ledger.rounds.filter((x) => Number(x.round) === Number(rd.round))[0] || rd;
+
+  ledger.rounds.forEach((rd) => {
+    const live = episodesOf(rd);
+    const eps = Array.isArray(live.episodes) ? live.episodes : [];
+    const done = eps.filter((e) => e.status === 'PUBLISHED').length;
+    const panel = h('div', { class: 'panel' },
+      h('h3', null, `${live.label || rd.round + '차'} 편 번호`, h('span', { class: 'tag', text: eps.length + '편' }), h('span', { class: 'tag', text: '발행 ' + done })),
+      live.note ? h('p', { class: 'hint', text: String(live.note) }) : null);
+
+    eps.forEach((e) => {
+      const open = ledgerOpen === e.no;
+      const badge = h('span', { class: 'badge ' + (e.status === 'PUBLISHED' ? 'LINKED' : (e.status === 'READY' || e.status === 'UPLOADING') ? 'READY' : 'DRAFT'), text: SL.statusLabel(e.status) });
+
+      const titleIn = h('input', { class: 'pr-in', type: 'text', maxlength: '120', value: e.title, 'aria-label': e.no + ' 제목', placeholder: '발행한 제목 그대로(비워 두면 미기재)' });
+      titleIn.addEventListener('change', () => { const v = titleIn.value.trim(); e.title = v; save(e.no, { title: v }); });
+      const urlIn = h('input', { class: 'pr-in', type: 'url', inputmode: 'url', maxlength: '300', value: e.url, 'aria-label': e.no + ' 링크', placeholder: 'https://youtube.com/shorts/…' });
+      urlIn.addEventListener('change', () => { const v = urlIn.value.trim(); e.url = v; save(e.no, { url: v }); });
+      const dateIn = h('input', { class: 'pr-in', type: 'date', value: e.published_at, 'aria-label': e.no + ' 발행일' });
+      dateIn.addEventListener('change', () => { const v = dateIn.value; e.published_at = v; save(e.no, { published_at: v }); });
+      const statusSel = h('select', { class: 'pr-sel', 'aria-label': e.no + ' 상태' },
+        ...SL.LEDGER_STATUS.map((s) => h('option', { value: s.id, selected: s.id === e.status ? '' : null, text: s.label })));
+      statusSel.addEventListener('change', () => {
+        const v = SL.normalizeStatus(statusSel.value);
+        e.status = v;
+        badge.textContent = SL.statusLabel(v);
+        save(e.no, { status: v });
+      });
+
+      const box = h('div', { class: 'seed-block' },
+        h('div', { class: 'row' },
+          h('strong', { text: e.no + ' · ' + (e.product || '(상품 미정)') }),
+          h('span', { class: 'spacer' }),
+          badge,
+          h('button', { class: 'ghost-btn sm', type: 'button', text: open ? '접기' : '자세히', 'aria-expanded': open ? 'true' : 'false',
+            onclick: () => { ledgerOpen = open ? null : e.no; renderLedger(host, brand, ctx); } })),
+        open ? h('div', { style: 'margin-top:8px' },
+          h('label', { class: 'pr-field' }, h('span', { class: 'pr-label', text: '제목(발행한 그대로)' }), titleIn),
+          h('label', { class: 'pr-field' }, h('span', { class: 'pr-label', text: '링크' }), urlIn),
+          h('div', { class: 'pr-two' },
+            h('label', { class: 'pr-field' }, h('span', { class: 'pr-label', text: '발행일' }), dateIn),
+            h('label', { class: 'pr-field' }, h('span', { class: 'pr-label', text: '상태' }), statusSel)),
+          metaBlock(e, name, ctx)) : null,
+        e.note ? h('p', { class: 'hint', text: e.note }) : null);
+      panel.appendChild(box);
+    });
+    host.appendChild(panel);
+  });
+
+  host.appendChild(h('div', { class: 'panel' },
+    h('h3', null, '대장 읽는 법'),
+    h('p', { class: 'hint', text: '① 영상을 만들기 전에 [다음 편 태그 문구 복사]로 번호를 확인해 스튜디오 시리즈 칸에 넣어요.' }),
+    h('p', { class: 'hint', text: '② 올린 뒤에는 제목·링크·발행일을 채우고 상태를 [발행 완료]로 바꿔요.' }),
+    h('p', { class: 'hint', text: '③ 2차처럼 메타가 미리 있는 편은 [메타]에 키워드·해시태그·채울 값을 두었어요 — 가격·소비전력 같은 사실값은 실측 전까지 [ ] 로 둡니다.' }),
+    h('p', { class: 'hint', text: '숫자·링크는 확인한 값만 적어요. 확인하지 않은 값은 비워 두고, 채울 때 지어내지 않습니다.' })));
+}
+
+/** 2차 편의 메타 — 새 화면을 만들지 않고 편 안에서 접어 보여 준다. */
+function metaBlock(e, seriesName, ctx) {
+  const { h, toast, friendlyError } = ctx;
+  const m = e.meta && typeof e.meta === 'object' ? e.meta : null;
+  if (!m) return null;
+  const seriesLabel = SL.seriesTagLine(e.no, seriesName);
+  const lines = Array.isArray(m.description_lines) ? m.description_lines : [];
+  const keywords = Array.isArray(m.keywords) ? m.keywords : [];
+  const hashtags = Array.isArray(m.hashtags) ? m.hashtags : [];
+  const facts = Array.isArray(m.facts_to_measure) ? m.facts_to_measure : [];
+  const safety = Array.isArray(m.safety_notes) ? m.safety_notes : [];
+
+  const createBtn = h('button', { class: 'btn sm primary', type: 'button', text: '＋ 현황 보드에 초안 카드로 넣기',
+    onclick: async () => {
+      createBtn.disabled = true;
+      try {
+        await api.createContent({
+          brand: 'daejeon_youth',
+          place_name: seriesLabel + ' · ' + e.product,
+          cluster_id: seriesName,
+          category: '쇼핑쇼츠',
+          target_keywords: keywords.join(', '),
+          allow_partial_shortform: false
+        });
+        toast('현황 보드의 초안 칸에 넣었어요 — 거기서 이어서 채우세요', 'ok');
+      } catch (err) {
+        toast(friendlyError(err) || String(err), 'err');
+      } finally {
+        createBtn.disabled = false;
+      }
+    } });
+
+  return h('div', { style: 'margin-top:10px' },
+    h('span', { class: 'field-label', text: '올릴 때 메타(초안)' }),
+    h('div', { class: 'kv-grid', style: 'margin-top:6px' },
+      kvRow(h, '태그 문구', seriesLabel, true),
+      kvRow(h, '제목 골격', m.title_formula),
+      kvRow(h, '커버 문구', m.cover_text),
+      kvRow(h, '첫 2초', m.hook_2s),
+      kvRow(h, '키워드', keywords.join(' · '), true),
+      kvRow(h, '해시태그', hashtags.join(' '), true),
+      kvRow(h, '채울 값', facts.join(' · '), true),
+      kvRow(h, '주의', safety.join(' / ')),
+      kvRow(h, '고지', m.disclosure)),
+    h('div', { class: 'row', style: 'margin-top:8px' },
+      h('button', { class: 'ghost-btn sm', type: 'button', text: '⧉ 업로드 문구 복사',
+        onclick: () => copyText(uploadCopyText({ seriesLabel: seriesLabel, hashtags: hashtags, description: lines.join('\n') }), toast, '업로드 문구 복사') }),
+      createBtn));
 }
 
 /* ────────────────────────── 시리즈 ────────────────────────── */
@@ -367,6 +538,52 @@ function renderHooks(host, pack, brand, ctx) {
       renderSeriesView(ctx.main, ctx);
     } })));
   host.appendChild(panel);
+
+  /* 올릴 때 점검 — 유튜브 (2026-11-30, 피원 Q-20261130-170448-thko)
+     · 항목 문구는 js/publishMeta.js 한 곳에서만 고친다(제작 화면 ⑦ 과 같은 문구).
+     · 값만 있던 AI 라벨 OFF 를 사람이 실제로 확인하는 체크로 이어 붙인다.
+     · 이 블록은 첫 문장 체크리스트와 별도로 저장한다(key+':pub') — 기존 11항목 점수를 건드리지 않는다. */
+  const pubKey = key + ':pub';
+  const ai = aiLabelState({ aiGenerated: false });
+  const pubItems = publishChecklist({});
+  const pubBook = (stateAB[pubKey] && typeof stateAB[pubKey] === 'object') ? stateAB[pubKey] : {};
+  const pubList = h('div', { class: 'check-list' });
+  const pubScore = h('p', { class: 'hint', style: 'margin-top:10px' });
+  const paintPubScore = () => {
+    const cur = readAB();
+    const book = (cur[pubKey] && typeof cur[pubKey] === 'object') ? cur[pubKey] : {};
+    const okN = pubItems.filter((it) => book[it.id] === true).length;
+    pubScore.textContent = `${okN} / ${pubItems.length} 확인` + (okN === pubItems.length ? ' — 올릴 때 이대로 보면 돼요' : ' — 올리기 전에 남은 항목을 확인하세요');
+  };
+  pubItems.forEach((it) => {
+    const cb = h('input', {
+      type: 'checkbox', checked: pubBook[it.id] ? true : null,
+      onchange: (ev) => {
+        const cur = readAB();
+        const book = (cur[pubKey] && typeof cur[pubKey] === 'object') ? cur[pubKey] : {};
+        cur[pubKey] = Object.assign({}, book, { [it.id]: ev.target.checked });
+        writeAB(cur);
+        paintPubScore();
+      }
+    });
+    pubList.appendChild(h('label', { class: 'check-row' }, cb, h('span', null,
+      h('span', { text: it.label }), h('span', { class: 'pr-check-s', text: it.note }))));
+  });
+  const pubPanel = h('div', { class: 'panel' },
+    h('h3', null, '올릴 때 점검 — 유튜브', h('span', { class: 'tag', text: '라벨 ' + ai.state })),
+    h('p', { class: 'hint', text: ai.note }),
+    pubList,
+    pubScore);
+  paintPubScore();
+  pubPanel.appendChild(h('div', { class: 'row', style: 'margin-top:8px' },
+    h('button', { class: 'ghost-btn sm', type: 'button', text: '⧉ 업로드 문구 복사',
+      onclick: () => copyText(uploadCopyText({ seriesLabel: '', hashtags: target.e.hashtags || [] }), toast, '업로드 문구 복사') }),
+    h('button', { class: 'ghost-btn sm', type: 'button', text: '전체 초기화', onclick: () => {
+      const cur = readAB(); delete cur[pubKey]; writeAB(cur);
+      toast('올릴 때 점검을 초기화했습니다', 'ok');
+      renderSeriesView(ctx.main, ctx);
+    } })));
+  host.appendChild(pubPanel);
 
   host.appendChild(h('div', { class: 'panel' },
     h('h3', null, 'A/B 설계와 판정'),

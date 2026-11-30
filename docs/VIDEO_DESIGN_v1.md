@@ -156,6 +156,8 @@ kind: doc
 | 풀블리드 | `photoRenderOrder` · `buildRenderPayload` · 노트북 `render.validate` | 사진은 여백·테두리 없이 꽉 채우고(켄번즈), 영상 입력이면 `fit:'crop'` — 직접 고른 프레임이 이긴다 |
 | 워터마크 | 기존 트랙 기본값 | `@daejeon_daily`(2026-11-30 반영분 그대로) |
 | 유튜브 AI 라벨 | `js/publishMeta.js` · `seeds/render_standard_v2.json` | 기본 **OFF**(`containsSyntheticMedia:false`, `alteredContent:false`) — AI 장면을 넣었다고 넘기면 켠다 |
+| 올릴 때 점검 | `publishChecklist()` → ⑦ 사람 확인 · 연재 첫 문장 탭 | 라벨 OFF·편 번호·자막 AI 보조·워터마크·BGM 5항목. 문구는 `js/publishMeta.js` 한 곳에서만 고친다 |
+| 편 번호 대장 | `#/series` → 발행 대장 · `seeds/series_ledger_kkultem.json` | 1차 `#01`~`#05`, 2차 `#06`~`#10`. 고친 값은 이 기기 localStorage 에만 (`docs/SERIES_LEDGER_v1.md`) |
 
 - 화면: 글자 디자인 패널의 **시리즈 넘버링** 칸(시리즈·편 번호·담백 모드) + 사진 스튜디오의 **시리즈** 칩. 시리즈를 고르면 자막 톤·굵기·태그가 함께 켜지고, '없음'으로 되돌리면 태그만 빠진다.
 - 노트북: `seriesAss()` 가 `SeriesTag`/`SeriesRule` 을 같은 ASS 한 장에 넣고, `report.design.series`(id·ep·label·burned·soft)를 남긴다. 시리즈가 없으면 0건 — 한 바이트도 달라지지 않는다.
