@@ -20,7 +20,7 @@
  */
 
 import { api } from './api.js';
-import { openSeriesTab } from './seriesView.js?v=20261126c';
+import { openSeriesTab } from './seriesView.js?v=20261130e';
 import { buildEDL } from './yt/edl.js?v=20261130d';
 import { uploadVideo, listUploads, deleteUpload, uploadVoice } from './uploadVideo.js?v=20261130d';
 import {
@@ -40,7 +40,8 @@ import { timelinePanel } from './timelineView.js?v=20261130d';
 import { PLATFORM_CHOICES, profile as safeProfile, caption as safeCaption } from './safezone.js?v=20261129b';
 import { KARAOKE_CHOICES } from './designModel.js?v=20261130d';
 import { clipNameOf } from './timeline.js?v=20261127a';
-import { hasCaptionDesign, normalizeDesign } from './designModel.js?v=20261130d';
+import { hasCaptionDesign, normalizeDesign, seriesLabel } from './designModel.js?v=20261130d';
+import { aiLabelState, publishChecklist, uploadCopyText } from './publishMeta.js?v=20261130e';
 import { copyText } from './clipboard.js?v=20261126a';
 import { errorInfo } from './uiState.js?v=20261126a';
 import { qrOverlayOf } from './shoppingConnect.js?v=20261130a';
@@ -1726,6 +1727,41 @@ export function produceSection(ctx) {
     reviewSteps(brand, { voiceMode: state.voice_mode }).forEach((rs, i) => {
       box.appendChild(check((i + 1) + '. ' + rs.title, state.review[rs.id] === true, (v) => change((s) => { s.review[rs.id] = v; }), rs.rule));
     });
+
+    /* 올릴 때 점검 — 유튜브 (2026-11-30, 피원 Q-20261130-170448-thko)
+       값만 있던 AI 라벨 OFF(js/publishMeta.js)를 사람이 실제로 확인하는 자리에 이었다.
+       · 항목 문구는 publishMeta 한 곳에서만 고친다(연재 첫 문장 탭과 같은 문구).
+       · 저장은 state.review['pub_<id>'] — 기존 7항목 확인 상태를 건드리지 않는다(이미 끝낸 카드를 되돌리지 않기 위해).
+       · 허브는 아무것도 올리지 않는다 — 복사해 사람이 업로드 화면에 붙여 넣을 문구만 만든다. */
+    const sLabel = state.design && state.design.series ? seriesLabel(state.design.series) : '';
+    const ai = aiLabelState({ aiGenerated: false });
+    const pubItems = publishChecklist({ seriesLabel: sLabel });
+    const pubScore = h('p', { class: 'pr-brand', style: 'margin-top:6px' });
+    const paintPubScore = () => {
+      const okN = pubItems.filter((it) => state.review['pub_' + it.id] === true).length;
+      pubScore.textContent = '올릴 때 점검 ' + okN + ' / ' + pubItems.length + ' 확인'
+        + (okN === pubItems.length ? ' — 이대로 올리면 돼요' : ' — 남은 항목은 올리기 전에 확인하세요');
+    };
+
+    box.appendChild(h('h4', { class: 'pr-h4', text: '올릴 때 점검 — 유튜브' }));
+    box.appendChild(note(ai.label + ' — ' + ai.note));
+    pubItems.forEach((it) => {
+      box.appendChild(check(it.label, state.review['pub_' + it.id] === true, (v) => {
+        change((s) => { s.review['pub_' + it.id] = v; });
+        paintPubScore();
+      }, it.note));
+    });
+    paintPubScore();
+    box.appendChild(pubScore);
+    box.appendChild(h('div', { class: 'row', style: 'margin-top:8px' },
+      h('button', { class: 'ghost-btn sm', type: 'button', text: '⧉ 업로드 문구 복사(제목·설명·해시태그·라벨)',
+        onclick: () => copyLine(uploadCopyText({
+          title: state.title || detail.blog_title || '',
+          seriesLabel: sLabel,
+          hashtags: String(detail.target_keywords || '').split(',').map((x) => x.trim()).filter(Boolean).slice(0, 10)
+        }), '업로드 문구를 복사했어요') }),
+      sLabel ? goSeries('ledger', '발행 대장 보기') : null));
+
     if (state.make.bgm && state.make.bgm_credit) box.appendChild(creditBox(state.make.bgm_credit, state.make.bgm_cr === true));
     box.appendChild(h('p', { class: 'pr-brand', text: '이 카드의 트랙 값 — 글꼴 ' + f.font + ' · 강조색 ' + f.color + ' · 줄당 ' + f.cpl + '자' }));
     box.appendChild(note('발행(업로드·고정댓글·링크 삽입)은 사람이 해요. 이 화면은 어떤 것도 올리지 않아요. 효과음은 아직 허브가 하지 않아요. 내레이션(TTS·내 목소리 녹음)은 ④ 완제품 옵션에서만 넣어요(⑥ 은 클린 마스터에서 시작해서 ④ 의 내레이션이 들어가지 않아요).'));

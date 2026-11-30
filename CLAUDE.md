@@ -40,6 +40,8 @@
 | `js/igAudit.js` · `seeds/ig_audit_rules.json` | **인스타 계정 100점 진단(2026-11-23)** — `#/perf` 인스타 탭 맨 아래 카드. 프로필을 긁지 않고 사람이 넣은 값만 채점하고, 게시일(`published_at`)이 있으면 최근 게시일·30일 편수를 미리 채운다. 값은 브라우저 `localStorage`에만. `docs/IG_AUDIT_v1.md` |
 | `gas/PostDetail.gs` | `get_post_detail` · `upsert_media_meta` · `list_media_meta` + `Media_Meta` 시트(첫 올리기 때 자동 생성). 배포는 새 파일 추가 후 새 버전 |
 | `js/seriesView.js` | `#/series` — 시리즈(대본 복사·보드에 DRAFT 생성)·키워드팩·훅 A/B 체크리스트(편별 `localStorage`) |
+| `js/seriesLedger.js` | 발행 대장 계산 — `seeds/series_ledger_kkultem.json` 원본 + 이 기기 `localStorage` 덮어쓰기. 번호 계산·병합·다음 편 번호 (`docs/SERIES_LEDGER_v1.md`) |
+| `js/publishMeta.js` | 유튜브 업로드 메타·AI 라벨 상태·`publishChecklist()`(올릴 때 점검 5항목)·`uploadCopyText()`. 문구 단일 출처(⑦ 사람 확인·연재 첫 문장 탭) |
 | `manifest.webmanifest` · `icons/` | 홈 화면 앱(PWA). Service Worker 없음 |
 | `tools/make_icons.py` | 아이콘 생성기(192/512). 디자인을 바꾸면 이 스크립트로 다시 만든다 |
 | `css/style.css` | 브랜드 테마(네이비·오렌지 / 코랄·크림)·상태 배지·폰/PC 레이아웃 |
