@@ -99,13 +99,21 @@ export function karaokeLabel(id) {
 //   노트북 lib/design.js 와 같은 값. 영상은 오른쪽 위(브랜드 뱃지 왼쪽 위·구간 제목 가운데를 피한다).
 //   2026-11-30 레이 님 지시(피원 Q-20261130-125406-s06d) — 영상 기본 워터마크는 **트랙 계정**이다.
 //   · A 대전 청년 = @daejeon_daily (쇼핑커넥트·대전 채널 · 유튜브 쇼츠·인스타 릴스 계정, CLAUDE.md §2)
-//   · B 삐약 김메리 = @s2ongrae (기존 값 유지 — 2026-11-30 기준 바꾸라는 지시 없음)
+//   · B 삐약 김메리 = @m2ow.mari (인스타 릴스 계정 — 2026-11-30 레이 님 "응 그렇게해"로 확정)
 //   트랙 분기는 brand 하나로만 한다(CLAUDE.md §2) — 모르는 brand 는 첫 사용 기본 A 로 본다.
-export const WATERMARK_BY_BRAND = { daejeon_youth: '@daejeon_daily', ppiyak_kimmary: '@s2ongrae' };
+export const WATERMARK_BY_BRAND = { daejeon_youth: '@daejeon_daily', ppiyak_kimmary: '@m2ow.mari' };
 export const WATERMARK_BRAND_DEFAULT = 'daejeon_youth';
 export function watermarkTextFor(brand) {
   const k = String(brand == null ? '' : brand).trim();
   return WATERMARK_BY_BRAND[k] || WATERMARK_BY_BRAND[WATERMARK_BRAND_DEFAULT];
+}
+// 옛 기본값(2026-11-25 ~ 2026-11-30 낮) — 그때 만든 카드는 '@s2ongrae' 를 '내가 정한 문구'처럼 저장해 두었다.
+//   이제는 어느 트랙 계정도 아니므로, 정규화할 때 그 트랙 계정으로 되돌린다(기존 카드 정리, 2026-11-30).
+//   정확히 이 글자일 때만 바꾼다 — 직접 넣은 '@my_handle' 같은 문구는 그대로 둔다.
+export const LEGACY_WATERMARK_TEXTS = ['@s2ongrae'];
+export function isLegacyWatermarkText(text) {
+  const t = String(text == null ? '' : text).trim().toLowerCase();
+  return LEGACY_WATERMARK_TEXTS.indexOf(t) >= 0;
 }
 export const WATERMARK_DEFAULT = { enabled: true, text: watermarkTextFor(''), opacity: 45, position: 'top-right', size: 34 };
 export const WATERMARK_POSITIONS = [
@@ -116,8 +124,30 @@ export const WATERMARK_POSITIONS = [
 ];
 export const WATERMARK_POSITION_IDS = WATERMARK_POSITIONS.map((p) => p.id);
 // 사진·카드뉴스(1080×1350) 기본값 — 사진 아래 브랜드 이름과 반대쪽(오른쪽 아래)에 옅게.
-//   2026-11-30 변경 범위는 **영상**만이다 — 사진 카드는 지금 값(@s2ongrae)을 그대로 둔다.
-export const PHOTO_WATERMARK_DEFAULT = { enabled: true, text: '@s2ongrae', opacity: 45, position: 'bottom-right', size: 30 };
+//   2026-11-30 2차 — 사진·카드뉴스도 영상과 같은 **트랙 계정**을 기본으로 쓴다(A @daejeon_daily · B @m2ow.mari).
+//   자리·진하기·크기는 그대로(오른쪽 아래 · 45% · 30px).
+export function photoWatermarkFor(brand) {
+  return { enabled: true, text: watermarkTextFor(brand), opacity: 45, position: 'bottom-right', size: 30 };
+}
+export const PHOTO_WATERMARK_DEFAULT = photoWatermarkFor('');
+
+/** 사진·카드뉴스 워터마크 정리 — 영상과 같은 규칙(문구 24자·위치 4곳·진하기 5~100·크기 16~72), 자리만 오른쪽 아래.
+ *  옛 기본값(@s2ongrae)이 저장돼 있으면 그 트랙 계정으로 바꾼다(기존 카드 정리). */
+export function normalizePhotoWatermark(raw, brand) {
+  const base = photoWatermarkFor(brand);
+  const o = raw && typeof raw === 'object' ? raw : {};
+  const on = o.enabled !== false;
+  const pos = String(o.position == null ? '' : o.position).trim();
+  const asked = cleanSegText(o.text == null ? (on ? base.text : '') : o.text, 24);
+  const text = (asked && !isLegacyWatermarkText(asked)) ? asked : (on ? base.text : '');
+  return {
+    enabled: on,
+    text: text,
+    opacity: Math.round(clampNum(o.opacity, 5, 100, base.opacity)),
+    position: WATERMARK_POSITION_IDS.indexOf(pos) >= 0 ? pos : base.position,
+    size: Math.round(clampNum(o.size, 16, 72, base.size))
+  };
+}
 // 색 스와치 — 흰색·노랑·민트·트랙 주황·분홍·연두 (자유 색은 <input type=color>)
 export const COLOR_SWATCHES = ['#FFFFFF', '#FFE84D', '#8FF5D2', '#FF7A1A', '#FF9ECD', '#B6F36B'];
 export const ROLE_LABELS = { caption: '자막', title: '구간 제목', badge: '구간 배지' };
@@ -308,9 +338,12 @@ export function normalizeWatermark(raw, brand) {
   const on = o.enabled !== false;
   const pos = String(o.position == null ? '' : o.position).trim();
   const defText = watermarkTextFor(brand);
+  const asked = cleanSegText(o.text == null ? (on ? defText : '') : o.text, 24);
+  // 옛 기본값(@s2ongrae)은 '직접 넣은 문구'가 아니다 — 그 트랙 계정으로 되돌린다(2026-11-30 기존 카드 정리).
+  const text = (asked && !isLegacyWatermarkText(asked)) ? asked : (on ? defText : '');
   return {
     enabled: on,
-    text: cleanSegText(o.text == null ? (on ? defText : '') : o.text, 24) || (on ? defText : ''),
+    text: text,
     opacity: Math.round(clampNum(o.opacity, 5, 100, WATERMARK_DEFAULT.opacity)),
     position: WATERMARK_POSITION_IDS.indexOf(pos) >= 0 ? pos : WATERMARK_DEFAULT.position,
     size: Math.round(clampNum(o.size, 16, 72, WATERMARK_DEFAULT.size))

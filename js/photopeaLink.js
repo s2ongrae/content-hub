@@ -90,7 +90,20 @@ export const PHOTOPEA_BRANDS = {
   }
 };
 
-export const PHOTOPEA_WATERMARK = { text: '@s2ongrae', opacity: 45 };
+// 워터마크 문구 — 카드의 트랙 계정이다(2026-11-30, A @daejeon_daily · B @m2ow.mari).
+//   이 파일은 다른 모듈을 import 하지 않는 순수 계산기라 표를 따로 두고, js/designModel.js WATERMARK_BY_BRAND 와
+//   같은 값인지 시험이 대조한다(어긋나면 손에 드는 PNG 와 포토피아 문서의 계정이 달라진다).
+export const PHOTOPEA_WATERMARK_BY_BRAND = { daejeon_youth: '@daejeon_daily', ppiyak_kimmary: '@m2ow.mari' };
+export function photopeaWatermarkFor(brand) {
+  const id = photopeaBrand(brand).id;
+  return { text: PHOTOPEA_WATERMARK_BY_BRAND[id] || PHOTOPEA_WATERMARK_BY_BRAND.daejeon_youth, opacity: 45 };
+}
+export const PHOTOPEA_WATERMARK = { text: '@daejeon_daily', opacity: 45 };
+// 옛 기본값(2026-11-25~30) — js/designModel.js LEGACY_WATERMARK_TEXTS 와 같은 값. 넘겨받아도 트랙 계정으로 바꾼다.
+export const PHOTOPEA_LEGACY_WATERMARKS = ['@s2ongrae'];
+function legacyWatermark(text) {
+  return PHOTOPEA_LEGACY_WATERMARKS.indexOf(String(text == null ? '' : text).trim().toLowerCase()) >= 0;
+}
 
 export function photopeaPreset(idOrOpts) {
   const raw = (typeof idOrOpts === 'string')
@@ -202,7 +215,8 @@ export function cardLayout(card, opts) {
   const headline = String(c.headline || o.title || '').trim() || '제목을 넣으세요';
   const body = String(c.body || '').trim();
   const source = String(c.source || '').trim();
-  const water = o.watermark === false ? '' : String(o.watermarkText || PHOTOPEA_WATERMARK.text);
+  const wmAsked = String(o.watermarkText == null ? '' : o.watermarkText).trim();
+  const water = o.watermark === false ? '' : ((wmAsked && !legacyWatermark(wmAsked)) ? wmAsked : photopeaWatermarkFor(brand.id).text);
   const footerSize = preset.footer.size;
 
   const head = wrapToWidth(headline, preset.headline.size, headW, preset.headline.maxLines);

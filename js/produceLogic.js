@@ -13,9 +13,9 @@
  * 영상 바이트를 읽거나 보내는 일은 js/uploadVideo.js 가 한다(여기는 계산만).
  */
 
-import { tcToSec } from './yt/edl.js?v=20261130b';
+import { tcToSec } from './yt/edl.js?v=20261130c';
 import { buildTemplateFields, TEMPLATE_IDS } from './videoTemplate.js?v=20261126c';
-import { hasDesign, normalizeDesign, defaultDesign, KARAOKE_DEFAULT, KARAOKE_IDS, normalizeKaraoke } from './designModel.js?v=20261130b';
+import { hasDesign, normalizeDesign, defaultDesign, KARAOKE_DEFAULT, KARAOKE_IDS, normalizeKaraoke } from './designModel.js?v=20261130c';
 import { MODES as PLATFORM_MODES, choicePlatform } from './safezone.js?v=20261129b';
 import { normalizeQrOverlay } from './shoppingConnect.js?v=20261130a';
 import { isDeployGap } from './uiState.js?v=20261126a';
@@ -147,7 +147,7 @@ export function defaultState() {
 }
 
 /** 저장된 값을 믿지 않고 모양을 다시 맞춘다(손상·옛 버전 방어). */
-/** 브랜드 트랙 값을 받는다(2026-11-30) — 워터마크 기본 문구가 트랙 계정이다(A @daejeon_daily · B @s2ongrae). */
+/** 브랜드 트랙 값을 받는다(2026-11-30) — 워터마크 기본 문구가 트랙 계정이다(A @daejeon_daily · B @m2ow.mari). */
 export function normalizeState(raw, brand) {
   const s = defaultState();
   if (!raw || typeof raw !== 'object') return s;

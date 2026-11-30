@@ -14,7 +14,7 @@
  *  · 굵기 위계 복원(400/500/600/700) + 자간 -0.02em + 숫자/핵심어 액센트 밑줄.
  */
 
-import { PHOTO_WATERMARK_DEFAULT, watermarkPoint } from './designModel.js?v=20261130b';
+import { PHOTO_WATERMARK_DEFAULT, normalizePhotoWatermark, watermarkPoint } from './designModel.js?v=20261130c';
 
 export const CARD_W = 1080;
 export const CARD_H = 1350;
@@ -41,7 +41,8 @@ export function cardPreset(idOrOpts) {
   return CARD_PRESETS.find((p) => p.id === id) || CARD_PRESETS[0];
 }
 export const CARD_FONT = '"Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif';
-// 워터마크 기본값(2026-11-25) — 사진·카드뉴스에도 @s2ongrae 를 기본으로 넣는다(사용자 지시).
+// 워터마크 기본값(2026-11-25) — 사진·카드뉴스에도 트랙 계정(@daejeon_daily / @m2ow.mari)을 기본으로 넣는다.
+//   2026-11-30 2차 — 카드의 brand 가 있으면 그 트랙 계정이 기본이고, 옛 기본값(@s2ongrae)은 정규화에서 바뀐다.
 export const CARD_WATERMARK_DEFAULT = PHOTO_WATERMARK_DEFAULT;
 
 /** 카드 타입 4종 (2026-11-28) — AI 초안·사람이 card.type 으로 고른다. */
@@ -616,7 +617,7 @@ function paintCard(canvas, card, image, opts) {
   else paintCover(ctx, c, image, theme, pass, W, H);
 
   // 워터마크(2026-11-25) — 옅은 흰 글씨 + 얇은 그림자. 브랜드 이름과 반대쪽 모서리(기본 오른쪽 아래).
-  paintWatermark(ctx, o.watermark, size);
+  paintWatermark(ctx, o.watermark, size, o.brand);
   ctx.restore();
   return true;
 }
@@ -627,8 +628,9 @@ export function cardWatermarkPoint(position, size) {
   return watermarkPoint(position, { width: s.width, height: s.height, pad: 48, yTop: 54, yBottom: s.height - 54 });
 }
 
-function paintWatermark(ctx, raw, size) {
-  const wm = raw === false ? null : Object.assign({}, CARD_WATERMARK_DEFAULT, raw && typeof raw === 'object' ? raw : {});
+function paintWatermark(ctx, raw, size, brand) {
+  if (raw === false) return;
+  const wm = normalizePhotoWatermark(raw, brand);
   if (!wm || wm.enabled === false) return;
   const text = String(wm.text || '').trim();
   if (!text) return;
