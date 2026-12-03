@@ -36,7 +36,7 @@ import {
 } from './designModel.js?v=20261130d';
 import { PLATFORM_CHOICES, profile as safeProfile, caption as safeCaption } from './safezone.js?v=20261129b';
 import { applyBlogRhythm, rhythmStats, lintRhythm, RHYTHM, PRESETS as TONE_PRESETS } from './blogTone.js?v=20261127c';
-import { DISCLOSURE_TEXT } from './blogCompliance.js?v=20261124b';
+import { DISCLOSURE_TEXT, withDisclosureNote, stripProfitLinks } from './blogCompliance.js?v=20261124b';
 import { lintAiTone } from './blogAiTone.js?v=20261127c';
 import { peekSeoSeed, clearSeoSeed } from './blogSeo.js?v=20261123c';
 import { paintAiClip } from './aiClip.js?v=20261123c';
@@ -782,7 +782,7 @@ function paintBlog(actions, out, ctx, ui) {
   free.addEventListener('click', async () => {
     free.disabled = true;
     try {
-      const kit = await signKit(buildBlogKit({ materials: m, links: m.links || [], title: seoTitleOf() }));
+      const kit = await signKit(buildBlogKit({ materials: m, links: m.links || [], title: seoTitleOf(), compliance: mem.compliance, blogseTopic: mem.compliance.blogseTopic }));
       mem.kit = kit;
       ui.out.replaceChildren();
       paintKit(out, ctx, kit, ui);
@@ -811,7 +811,7 @@ function paintBlog(actions, out, ctx, ui) {
           const draft = (st.formats.blog && (st.formats.blog.draft || st.formats.blog.ai)) || null;
           if (!draft) { toast('카드에 초안이 아직 없습니다 — 잠시 뒤 [결과 새로고침]을 눌러 주세요', 'err'); return; }
           mem.draft = draft;
-          const kit = await signKit(buildBlogKit({ materials: m, links: m.links || [], title: seoTitleOf() }));
+          const kit = await signKit(buildBlogKit({ materials: m, links: m.links || [], title: seoTitleOf(), compliance: mem.compliance, blogseTopic: mem.compliance.blogseTopic }));
           mem.kit = kit;
           paintKit(out, ctx, kit, ui, draft);
           toast(draft.mode === 'rewrite' ? 'AI 재작성본을 카드에서 가져왔습니다' : 'AI 초안을 카드에서 가져왔습니다', 'ok');
@@ -835,6 +835,13 @@ function paintBlog(actions, out, ctx, ui) {
   }
 }
 
+/** 복사·저장되는 본문에 공개 표시 규칙을 적용한다 — 평문 키트 말고 따로 조립하는 본문(내 스타일·2줄 호흡)용. */
+function withKitCompliance(text, comp) {
+  const c = comp || {};
+  const body = c.pulled_links && c.pulled_links.length ? stripProfitLinks(text).body : text;
+  return c.paid ? withDisclosureNote(body).body : body;
+}
+
 function paintKit(out, ctx, kit, ui, draft) {
   const { h } = ctx;
   const composed = draft ? composeBlogWithDraft(kit, draft) : null;
@@ -845,16 +852,17 @@ function paintKit(out, ctx, kit, ui, draft) {
   const style = kit.style;
   const panels = [];   // 🖋️ 내 스타일 본문 등 — 마지막에 box 와 함께 한 번에 그린다
   if (style && style.text) {
+    const styleText = withKitCompliance(style.text, kit.compliance);
     const kindLabel = style.kind === 'place' ? '맛집·장소' : style.kind === 'story' ? '자기서사·정산' : '정보·리뷰';
     const sBox = h('div', { class: 'panel' },
       h('h3', null, '🖋️ 내 스타일 본문 ', h('span', { class: 'tag', text: kindLabel })),
       h('p', { class: 'st-hint', text: '레이 님 발행글 문법(인용구 섹션 → ▲ 캡션 → 📌 정보카드 → ⭐ 총평 → 펀치라인 → 해시태그)으로 조립했습니다. 내가 쓴 문단은 그대로 옮겼습니다.' }),
       h('p', { class: 'st-hint' + (style.lint.warns.length ? ' err' : ''), text: '목소리 점수 ' + style.lint.score + ' · ' + style.lint.summary }),
       style.quality ? h('p', { class: 'st-hint' + (style.quality.warns.length ? ' err' : ''), text: '품질 점수 ' + style.quality.score + ' · ' + style.quality.summary + ' (' + style.quality.chars + '자, 공백 제외)' }) : null,
-      h('pre', { class: 'st-pre' }, style.text),
+      h('pre', { class: 'st-pre' }, styleText),
       h('div', { class: 'row' },
-        copyTextBtn(h, style.text, ctx.toast, '내 스타일 본문 복사'),
-        downloadBtn(h, '내스타일본문.md', style.text, ctx.toast)),
+        copyTextBtn(h, styleText, ctx.toast, '내 스타일 본문 복사'),
+        downloadBtn(h, '내스타일본문.md', styleText, ctx.toast)),
       h('p', { class: 'st-hint', text: '⟦⟧ 는 채울 자리입니다 — 직접 채우거나 [🤖 AI 초안]으로 판정 한 줄·캡션·펀치라인만 받으세요.' }));
     sBox.appendChild(h('div', { class: 'gate' }, style.lint.items
       .filter((it) => it.id !== 'slots')
@@ -972,10 +980,11 @@ function paintKit(out, ctx, kit, ui, draft) {
   const fix = h('button', { class: 'btn', type: 'button', text: '🎯 2줄 호흡으로 정리 (무료)' });
   fix.addEventListener('click', () => {
     const r = applyBlogRhythm(bodyText);
+    const rhText = withKitCompliance(r.text, kit.compliance);
     rhBox.replaceChildren(
       h('p', { class: 'st-hint', text: '정리 후 — 문단 ' + r.stats.blocks + '개 · 평균 ' + r.stats.avg + '자 · 1줄 ' + Math.round(r.stats.oneLineRatio * 100) + '% · 3줄 초과 ' + r.stats.overMax + '개' }),
-      h('pre', { class: 'st-pre' }, r.text),
-      h('div', { class: 'row' }, copyTextBtn(h, r.text, ctx.toast, '본문 복사'), downloadBtn(h, '본문_2줄호흡.md', r.text, ctx.toast)),
+      h('pre', { class: 'st-pre' }, rhText),
+      h('div', { class: 'row' }, copyTextBtn(h, rhText, ctx.toast, '본문 복사'), downloadBtn(h, '본문_2줄호흡.md', rhText, ctx.toast)),
       h('p', { class: 'st-hint', text: '⚠ 이 정리는 내가 쓴 문단까지 줄을 다시 나눕니다. 원문 해시는 위 키트 값 그대로이고, 마음에 안 들면 복사하지 않으면 됩니다.' })
     );
     ctx.toast('2줄 호흡으로 정리했습니다 — 복사해서 네이버에 붙이세요', 'ok');
