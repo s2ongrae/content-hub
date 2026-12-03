@@ -1201,6 +1201,61 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
           delete store['contenthub.studio.card.daejeon_youth'];
         }
 
+        /* 공개 표시 체크(2026-12-04) — 화면에서 고른 값이 복사되는 본문까지 가는지 버튼을 눌러 본다.
+           순수 함수 시험만 있어서 화면이 값을 넘기지 않던 결함을 놓쳤다. 메모에는 협찬·내돈내산 표현을 넣지 않는다. */
+        try {
+          const BC = await import('file://' + path.join(ROOT, 'js', 'blogCompliance.js'));
+          const draftCp = { titles: ['ㄱ', 'ㄴ', 'ㄷ'], blocks: [], bridges: [], captions: [], outro: 'AI 마무리 문단.' };
+          const runKit = async (tag, pick, aiFlow) => {
+            store['contenthub.studio.v1.daejeon_youth'] = JSON.stringify({
+              place: { name: '미미삼겹' },
+              content: { memo: '고기가 두툼했습니다. https://link.coupang.com/a/zzz\n\n반찬이 좋았습니다.', region_dong: '봉명동', category: '고기' }
+            });
+            delete store['contenthub.studio.card.daejeon_youth'];
+            const said = [];
+            const ctxCp = Object.assign(mkCtx('daejeon_youth'), { toast: (m) => said.push(m), api: {
+              createContent: async () => ({ data: { content_id: 'C-CP' } }),
+              getContentDetail: async () => ({ data: { version: 1, payload: { studio: { formats: { blog: { draft: draftCp } } } } } }),
+              updateContent: async () => ({ data: { version: 2 } }),
+              post: async () => ({ data: { order_id: 'Q-CP', status: 'RUNNING' } }),
+              hubOrderStatus: async () => ({ status: 'DONE', result: '완료' })
+            } });
+            const CSx = await import('file://' + path.join(ROOT, 'js', 'createStudio.js') + '?v=compliance-' + tag);
+            const mainX = new N('main');
+            global.location.hash = '#/create/blog';
+            CSx.renderCreateStudio(mainX, ctxCp, { format: 'blog' });
+            const find = (t, re) => { let hit = null; walk(mainX, (n) => { if (!hit && n.tag === t && re.test(n.textContent)) hit = n; }); return hit; };
+            const set = (re, ev, props) => { const el = find('label', re).children.find((c) => c.tag === 'input'); Object.assign(el, props); (el.listeners[ev] || []).forEach((f) => f({ target: el })); };
+            if (pick.paid) set(/업체에서 제공받은 글/, 'change', { checked: true });
+            if (pick.own) set(/내 돈 주고 산/, 'change', { checked: true });
+            if (pick.topic) set(/블로그씨 오늘의 주제/, 'input', { value: pick.topic });
+            const realST = global.setTimeout;
+            if (aiFlow) global.setTimeout = (fn) => realST(fn, 0);
+            try {
+              find('button', aiFlow ? /AI 초안 생성|AI 재작성/ : /바로 만들기/).click();
+              // 느린 PC 에서도 흔들리지 않게 시간을 정하지 않고 '끝났다' 안내를 기다린다(최대 10초).
+              for (let n = 0; n < 1000 && !said.some((m) => /키트를 만들었습니다|카드에서 가져왔습니다|못했습니다/.test(m)); n++) await new Promise((r) => realST(r, 10));
+            } finally { global.setTimeout = realST; }
+            const rhythmBtn = find('button', /2줄 호흡으로 정리/);
+            if (rhythmBtn) rhythmBtn.click();
+            const pres = []; walk(mainX, (n) => { if (n.tag === 'pre') pres.push(n.textContent); });
+            return { pres, said };
+          };
+          const hasNote = (p) => p.indexOf(BC.DISCLOSURE_TEXT) >= 0;
+          const off = await runKit('off', {});
+          ok('공개 표시: 체크하지 않으면 문구를 넣지 않는다', off.pres.length >= 3 && !off.pres.some(hasNote), off);
+          const paid = await runKit('paid', { paid: true });
+          ok('공개 표시: [제공받은 글]을 켜면 복사되는 본문(내 스타일·키트·2줄 호흡)에 모두 들어간다', paid.pres.length >= 3 && paid.pres.every(hasNote), paid);
+          const paidAi = await runKit('paid-ai', { paid: true }, true);
+          ok('공개 표시: AI 초안으로 만든 본문에도 들어간다', paidAi.said.some((m) => /카드에서 가져왔습니다/.test(m)) && paidAi.pres.length >= 3 && paidAi.pres.every(hasNote), paidAi);
+          const own = await runKit('own', { own: true, topic: '이번 주 절약 습관' });
+          ok('공개 표시: [내돈내산]을 켜면 본문에서 제휴 링크가 빠진다', own.pres.length >= 3
+            && own.pres.every((p) => p.split('■ 링크 카드 자리')[0].indexOf('link.coupang.com') < 0), own);
+        } finally {
+          delete store['contenthub.studio.v1.daejeon_youth'];
+          delete store['contenthub.studio.card.daejeon_youth'];
+        }
+
         // 트랙 B 에서 블로그를 요청하면 영상으로 보낸다 + 토스트
         toasts.length = 0;
         const mainB = new N('main');
@@ -3427,7 +3482,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('오프라인이면 30초를 기다리지 않고 바로 ERR_OFFLINE', /navigator\.onLine === false/.test(apiSrc) && /ERR_OFFLINE/.test(apiSrc));
     ok('서버가 준 retry_after_ms 를 먼저 존중한다(최대 8초)', /retry_after_ms/.test(apiSrc) && /retryDelayMs\(err, attempt\)/.test(apiSrc) && /Math\.min\(asked, 8000\)/.test(apiSrc));
     ok('기존 재시도 규칙(429/5xx·ERR_BUSY 3회)은 그대로', /RETRY_DELAYS = \[800, 1600, 3200\]/.test(apiSrc));
-    ok('index.html 이 app.js 새 버전을 부른다', /js\/app\.js\?v=20261130j/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
+    ok('index.html 이 app.js 새 버전을 부른다', /js\/app\.js\?v=20261204a/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
   } catch (err) {
     ok('공통 실패·기다림 안내 시험', false, (err && err.stack) || err);
   }
@@ -3632,7 +3687,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('화면: 설명란 해시태그가 운영 트랙 색을 따른다', /trackTagList\(brandTrack, f\)/.test(pvSrc));
     ok('화면: 상품명·사진·특징 3칸은 트랙 패널 밖(사실 카드)에 있다 — 전환해도 지우지 않는다', /const kpEls = slotValues\.map/.test(pvSrc) && pvSrc.indexOf('switchBrand') < pvSrc.indexOf('const kpEls'));
     ok('화면: 트랙을 바꿔도 스튜디오로 넘길 브랜드가 함께 바뀐다', /let brand = brandOfTrack\(brandTrack\)/.test(pvSrc) && /brand = plan\.brand/.test(pvSrc));
-    ok('index.html: 새 화면 캐시 버전(js/app.js · studio.css c)', /js\/app\.js\?v=20261130j/.test(idxSrc) && /css\/studio\.css\?v=20261130b/.test(idxSrc));
+    ok('index.html: 새 화면 캐시 버전(js/app.js · studio.css c)', /js\/app\.js\?v=20261204a/.test(idxSrc) && /css\/studio\.css\?v=20261130b/.test(idxSrc));
 
     /* ⑩ 화면을 실제로 그려 본다(가짜 DOM) — 트랙을 바꿔도 적은 값이 남는지, 실패하면 5단계가 뜨는지 */
     {
@@ -4038,7 +4093,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('api: ig_card_draft_run · ig_card_review 를 부른다', /ig_card_draft_run/.test(apiSrc2) && /ig_card_review/.test(apiSrc2) && /newIdempotencyKey\('igreview'\)/.test(apiSrc2));
     ok('api: 재시도 규칙은 그대로(429/5xx·ERR_BUSY 3회)', /RETRY_DELAYS = \[800, 1600, 3200\]/.test(apiSrc2));
     ok('index.html: studioCanvas 를 새 버전으로 부른다', /studioCanvas\.js\?v=20261130d/.test(fs.readFileSync(path.join(ROOT, 'js', 'createStudio.js'), 'utf8') + qaSrc2));
-    ok('index.html: 새 화면 캐시 버전(app.js · style.css m2-40 · v2-m83)', /js\/app\.js\?v=20261130j/.test(html2) && /css\/style\.css\?v=m2-40/.test(html2) && /v2-m83/.test(html2));
+    ok('index.html: 새 화면 캐시 버전(app.js · style.css m2-40 · v2-m84)', /js\/app\.js\?v=20261204a/.test(html2) && /css\/style\.css\?v=m2-40/.test(html2) && /v2-m84/.test(html2));
     ok('카드뉴스 카드도 innerHTML 을 쓰지 않는다', !/\.innerHTML\s*=|outerHTML|insertAdjacentHTML/.test(qaSrc2));
   } catch (err) {
     ok('인스타 카드뉴스 초안 화면 시험', false, (err && err.stack) || err);
@@ -4274,7 +4329,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     const cssT = fs.readFileSync(path.join(ROOT, 'css', 'style.css'), 'utf8');
     ok('폰 360px: 막대는 100% 폭 · 손가락 끌기는 브라우저 스크롤을 막는다', /\.tl-bar \{[^}]*width: 100%/.test(cssT) && /\.tl-bar \{[^}]*touch-action: none/.test(cssT));
     ok('폰 360px: 9:16 무대는 300px 까지 · 고정 px 폭을 쓰지 않는다', /\.tl-stage \{[^}]*max-width: 300px/.test(cssT) && !/\.tl-(bar|stage|lane)[^{]*\{[^}]*width: (3[7-9]\d|4\d\d)px/.test(cssT));
-    ok('index.html 캐시 버전·빌드 라벨을 올렸다(style m2-40 · v2-m83)', /css\/style\.css\?v=m2-40/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')) && /v2-m83/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
+    ok('index.html 캐시 버전·빌드 라벨을 올렸다(style m2-40 · v2-m84)', /css\/style\.css\?v=m2-40/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')) && /v2-m84/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
 
     /* ⑩ 화면을 실제로 그려 본다(가짜 DOM) — 영상 없이도 컷·자막 트랙이 그려지나 */
     {
@@ -4731,7 +4786,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('화면: 잘렸으면 누를 때 알린다(조용히 잘리지 않게)', /plan\.note/.test(qaSrc2) && /plan\.note/.test(csSrc2));
     ok('app.js 가 새 버전을 부른다(캐시): quickApprove · createStudio',
       /quickApprove\.js\?v=20261130d/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8'))
-      && /createStudio\.js\?v=20261130j/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8')));
+      && /createStudio\.js\?v=20261204a/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8')));
     ok('설계 문서가 저장소에 있다', fs.existsSync(path.join(ROOT, 'docs', 'PHOTOPEA_P1_v1.md')));
   } catch (err) {
     ok('포토피아 열기 링크 시험', false, (err && err.stack) || err);
@@ -5338,7 +5393,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
 
     /* ⑩ 캐시 버전 */
     const idxVm = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-    ok('index.html: 새 화면 캐시 버전(app.js · style.css · 빌드 라벨)을 올렸다', /js\/app\.js\?v=20261130j/.test(idxVm) && /css\/style\.css\?v=m2-40/.test(idxVm) && /v2-m83/.test(idxVm) && /css\/studio\.css\?v=20261130b/.test(idxVm));
+    ok('index.html: 새 화면 캐시 버전(app.js · style.css · 빌드 라벨)을 올렸다', /js\/app\.js\?v=20261204a/.test(idxVm) && /css\/style\.css\?v=m2-40/.test(idxVm) && /v2-m84/.test(idxVm) && /css\/studio\.css\?v=20261130b/.test(idxVm));
   } catch (err) {
     ok('카드에 올린 영상 선택 시험', false, (err && err.stack) || err);
   }
