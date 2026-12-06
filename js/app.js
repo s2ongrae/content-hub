@@ -7,6 +7,8 @@
  */
 
 import { api, ApiError, loadConfig, saveConfig, clearToken } from './api.js';
+import { maskToken } from './tokenMask.js?v=20261206a';
+import { copyButton } from './clipboard.js?v=20261126a';
 import { friendlyError, errorPanel, withBusy } from './uiState.js?v=20261126a';
 import { QuickApproveView } from './quickApprove.js?v=20261130d';
 import { renderSeriesView } from './seriesView.js?v=20261204a';
@@ -22,7 +24,7 @@ import { renderCreateStudio } from './createStudio.js?v=20261204a';
 import { renderProductView } from './productView.js?v=20261130d';
 import { renderBlogView, loadBlogStats } from './blogView.js?v=20261127c';
 import { draftSection, draftPreview } from './draftView.js?v=20261127c';
-import { produceSection } from './produceView.js?v=20261204a';
+import { produceSection } from './produceView.js?v=20261206a';
 import {
   LINK_CHANNELS, LINK_LABEL, parseLinkText, identifyChannel, matchesChannel,
   auditLinks, auditSummary, linkPatch, publishGuard
@@ -1311,10 +1313,24 @@ function renderOps(main) {
         const tok = res.data && res.data.new_token;
         tokenOut.hidden = false;
         clear(tokenOut);
+        /* 새 열쇠는 기본 가림 + [보기] + [복사]. 복사는 화면 글자가 아니라 원문(tok)을 넘긴다. */
+        const shown = h('span', { style: 'font-family:var(--mono);word-break:break-all', text: maskToken(tok) });
+        const revealBtn = h('button', {
+          class: 'ghost-btn sm', type: 'button', text: '보기', 'aria-pressed': 'false',
+          onclick: () => {
+            const reveal = revealBtn.getAttribute('aria-pressed') !== 'true';
+            revealBtn.setAttribute('aria-pressed', reveal ? 'true' : 'false');
+            revealBtn.textContent = reveal ? '숨기기' : '보기';
+            shown.textContent = reveal ? String(tok || '') : maskToken(tok);
+          }
+        });
         tokenOut.appendChild(h('div', { class: 'result ok' },
           h('strong', { text: '새 연결 열쇠 (한 번만 보입니다)' }),
-          h('p', { style: 'font-family:var(--mono);word-break:break-all;margin:6px 0', text: tok || '' }),
-          h('p', { class: 'hint', text: '지금 복사해 ⚙︎ → 연결 열쇠에 붙여넣고 저장하세요. 이 화면을 닫으면 다시 볼 수 없습니다.' })));
+          h('p', { style: 'margin:6px 0;display:flex;align-items:center;gap:8px;flex-wrap:wrap' },
+            shown,
+            tok ? copyButton(h, tok, toast, { label: '새 연결 열쇠 복사', buttonText: '복사' }) : null,
+            tok ? revealBtn : null),
+          h('p', { class: 'hint', text: '복사해 ⚙︎ → 연결 열쇠에 붙여넣고 저장하세요. 이 화면을 닫으면 다시 볼 수 없습니다.' })));
       } catch (err) {
         tokenOut.hidden = false;
         clear(tokenOut);

@@ -144,13 +144,51 @@ function showTokenOnceInDialog() {
     SpreadsheetApp.getUi().alert('토큰이 아직 생성되지 않았습니다. 먼저 초기 설치를 실행하세요.');
     return;
   }
+  // 화면 캡처·어깨너머 노출을 줄이려고 기본은 가림(type=password). 복사 버튼은 가려진 상태에서도 원문을 복사한다.
+  const safe = String(token).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const html = HtmlService.createHtmlOutput(
     '<div style="font-family:sans-serif;padding:12px;">' +
     '<p style="margin:0 0 8px;font-weight:bold;">API_SECRET_TOKEN (시트·로그에 저장되지 않음)</p>' +
-    '<input type="text" readonly value="' + token + '" style="width:100%;padding:8px;font-family:monospace;" onclick="this.select();" />' +
-    '<p style="margin:8px 0 0;font-size:12px;color:#475569;">입력칸을 클릭해 복사한 뒤 웹앱 설정창에 붙여넣으세요.</p>' +
-    '</div>'
-  ).setWidth(460).setHeight(150);
+    '<div style="display:flex;gap:6px;align-items:center;">' +
+    '<input id="tok" type="password" readonly autocomplete="off" spellcheck="false" value="' + safe + '"' +
+    ' style="flex:1;min-width:0;padding:8px;font-family:monospace;" onclick="this.select();" />' +
+    '<button type="button" id="eye" style="padding:8px 10px;cursor:pointer;"' +
+    ' aria-pressed="false" onclick="toggleToken()">보기</button>' +
+    '<button type="button" id="cp" style="padding:8px 10px;cursor:pointer;"' +
+    ' onclick="copyToken()">복사</button>' +
+    '</div>' +
+    '<p id="msg" style="margin:8px 0 0;font-size:12px;color:#475569;">보기로 내용을 확인하거나 복사를 눌러 웹앱 설정창에 붙여넣으세요.</p>' +
+    '</div>' +
+    '<script>' +
+    'function toggleToken() {' +
+    '  var i = document.getElementById("tok");' +
+    '  var b = document.getElementById("eye");' +
+    '  var show = i.type === "password";' +
+    '  i.type = show ? "text" : "password";' +
+    '  b.textContent = show ? "숨기기" : "보기";' +
+    '  b.setAttribute("aria-pressed", show ? "true" : "false");' +
+    '  if (show) { i.focus(); i.select(); }' +
+    '}' +
+    'function copyToken() {' +
+    '  var i = document.getElementById("tok");' +
+    '  var msg = document.getElementById("msg");' +
+    '  var done = function () { msg.textContent = "복사했습니다 — 웹앱 설정창에 붙여넣으세요."; };' +
+    '  var fallback = function () {' +
+    '    var wasHidden = i.type === "password";' +
+    '    try { i.type = "text"; i.focus(); i.select(); } catch (e) {}' +
+    '    var ok = false;' +
+    '    try { ok = document.execCommand("copy"); } catch (e) { ok = false; }' +
+    '    if (wasHidden) { i.type = "password"; }' +
+    '    msg.textContent = ok ? "복사했습니다 — 웹앱 설정창에 붙여넣으세요."' +
+    '      : "자동 복사가 막혔습니다 — 보기로 펼친 뒤 칸을 길게 눌러 직접 복사하세요.";' +
+    '  };' +
+    '  if (navigator.clipboard && navigator.clipboard.writeText) {' +
+    '    navigator.clipboard.writeText(i.value).then(done, fallback);' +
+    '  } else { fallback(); }' +
+    '}' +
+    '</script>'
+  ).setWidth(480).setHeight(170);
   SpreadsheetApp.getUi().showModalDialog(html, 'ContentHub OS 보안 토큰');
 }
 
