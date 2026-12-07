@@ -275,6 +275,9 @@ const M1_HANDLERS = {
   insight_trend: handleInsightTrend_,
   insight_shopping: handleInsightShopping_,
   insight_budget: handleInsightBudget_,
+  // 시즌 캘린더 (2026-12-07, gas/Season.gs) — 한국천문연구원 특일·출몰시각. 외부 호출이라 라우터 락 없음.
+  season_days: handleSeasonDays_,
+  season_sun: handleSeasonSun_,
   // AI_Brief 야간 1줄 요약 (2026-11-23) — gas/AiBrief.gs
   ai_brief_run: handleAiBriefRun_,
   ai_brief_latest: handleAiBriefLatest_,

@@ -249,6 +249,29 @@ main {
 .panel .hint { font-size: 12px; color: var(--tx-3); line-height: 1.55; }
 .panel .hint + .hint { margin-top: 6px; }
 
+/* 다가오는 날 (2026-12-07) — 취재 화면 위 카드. 목록은 카드가 아니라 구분선으로 나눈 줄이다. */
+.season-list { list-style: none; margin: 0; padding: 0; }
+.season-row {
+  display: flex; align-items: baseline; gap: 8px;
+  padding: 8px 0; border-bottom: 1px solid var(--line-soft); font-size: 13px;
+}
+.season-row:last-child { border-bottom: 0; }
+.season-date { font-variant-numeric: tabular-nums; color: var(--tx-2); font-weight: 700; white-space: nowrap; }
+.season-name { color: var(--tx); flex: 1 1 auto; min-width: 0; }
+.season-tag {
+  font-size: 11px; font-weight: 700; color: var(--accent-2);
+  border: 1px solid var(--line); border-radius: 999px; padding: 1px 7px; white-space: nowrap;
+}
+.season-dday { margin-left: auto; color: var(--tx-3); font-size: 12px; white-space: nowrap; }
+.season-idea { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line-soft); }
+.season-idea-line { font-size: 12.5px; color: var(--tx-2); line-height: 1.55; margin-bottom: 7px; }
+.season-idea-line b { color: var(--tx); }
+.season-sun { margin-top: 10px; font-size: 12.5px; color: var(--tx-2); }
+@media (max-width: 380px) {
+  .season-row { gap: 6px; }
+  .season-name { font-size: 12.5px; }
+}
+
 .grid-2 { display: grid; gap: 12px; }
 @media (min-width: 760px) { .grid-2 { grid-template-columns: 1fr 1fr; } }
 

@@ -216,6 +216,11 @@ export class ContentHubApi {
   insightShopping(data) { return this.post('insight_shopping', data, null, { timeoutMs: 60000 }); }
   insightBudget() { return this.post('insight_budget', {}); }
 
+  /* 시즌 캘린더 (gas/Season.gs) — 앞 30일 공휴일·24절기·기념일, 대전 일몰·박명.
+     서버가 자체 천장(각 일 200 · 월 2,000)을 지키고, 한 달치는 시트에 두고 다시 안 부른다. */
+  seasonDays(data = {}) { return this.post('season_days', data, null, { timeoutMs: 45000 }); }
+  seasonSun(data = {}) { return this.post('season_sun', data, null, { timeoutMs: 45000 }); }
+
   /* 오늘의 블로그 제목 10 (gas/BlogSeo.gs) — 처음 부를 때만 데이터랩·검색을 부르고, 같은 날은 저장된 줄을 준다. */
   blogSeoTitles(data = {}) { return this.post('blog_seo_titles', data, null, { timeoutMs: 120000 }); }
 

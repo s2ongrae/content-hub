@@ -35,6 +35,18 @@
     - 시트: `Blog_Posts`(글별 최신값) · `Blog_Post_Daily`(글별 하루 1줄) · `Blog_Visitors`(날짜별 방문자) — 첫 수집 때 자동 생성.
     - 피클 통계용 시트: `Blog_Post_Views` · `Blog_Keywords` · `Blog_Inflow` · `Blog_Audience`(첫 전송 때 자동 생성), `Blog_Visitors`에 `pageviews` 열 추가.
 
+## 시즌 캘린더 — 「다가오는 날」 (2026-12-07)
+
+취재(⚡ 빠른 카드) 화면 위에 **앞 30일 공휴일·24절기·기념일** 카드가 붙습니다. 하단 탭은 늘리지 않았습니다.
+
+- 백엔드 `gas/Season.gs` — `season_days`(특일 `15012690`) · `season_sun`(대전 일몰·박명 `15012688`),
+  한국천문연구원 공개 자료. 한 달치는 `Season_Days` 시트(첫 호출 때 자동 생성)에 두고 7일간 다시 안 부르고,
+  응답은 6시간 캐시합니다. 자체 천장 **일 200 · 월 2,000**(종류별, 락 안에서 확인·차감).
+- 열쇠는 스크립트 속성 **`DATA_GO_KR_SERVICE_KEY`** 하나뿐입니다. 없으면 가짜 날짜 없이 `ERR_NO_DATA_GO_KEY` 안내만 나옵니다.
+- 화면 `js/seasonView.js` — 이름이 `seeds/season_topics_v1.json` 규칙에 걸리는 날은 **소재 한 줄 + [이 소재로 새 콘텐츠]** 를 붙입니다.
+  버튼은 빠른 카드의 '노릴 검색어' 칸만 채웁니다(가게 이름·본문 자동 생성 없음).
+- 설치·함정·오류 코드·검증 상태: [`docs/PUBLIC_API_v1.md`](docs/PUBLIC_API_v1.md)
+
 ## 구조
 
 ```
@@ -52,15 +64,18 @@ js/lintView.js          # 발행 전 글 점검(#/lint) — 9항목 채점 화�
 js/videoMediaPlan.js    # 카드에 올린 영상·사진 순서 → 오더(media·sequence·caption_options) 계산 (docs/VIDEO_MEDIA_ORDER_v1.md)
 js/videoMediaPanel.js   # #/create/video › 「카드에 올린 영상 선택」 화면(순서·트림·썸네일·자막 크기)
 js/blogLint.js          # 글 점검 규칙 엔진(웹앱·CLI 공용)·window.BlogLint
+js/seasonView.js       # 취재 화면 「다가오는 날」 카드 — 소재 제안·[이 소재로 새 콘텐츠](검색어 칸만 채움)
 js/daangnView.js        # 당근 수익화 트래커·발행 전 점검 3개
 js/studioView.js        # 숏폼 공방(연재 탭) — 훅 채점·대본 뼈대·제목/썸네일·컷 리스트·댓글·바이럴
 js/yt/                  # 무료 MIT 스킬의 계산을 한국어로 옮긴 모듈(hookscore·titlelint·edl·viral·preset·comments)
 seeds/skills/           # 숏폼 프리셋·훅 공식·댓글 규칙·말투(웹앱과 파이썬 도구가 함께 읽는 데이터)
 seeds/daangn_story_v1.json        # 당근 자격·보상·규격·점검 3개
+seeds/season_topics_v1.json       # 날 이름 패턴 → 소재 한 줄·노릴 검색어(읽기 전용, 화면이 fetch)
 tools/blog_lint_cli.py  # 초안 md 8항목 + AI 티 검사 CLI(통과 0 · 고칠 것 1 · --strict 면 발행 보류도 1)
 tools/yt/               # 노트북·클로드 코드용 파이썬 도구 4개 + 스킬 설치 스크립트
 .claude/skills/yt-*     # 클로드가 바로 부르는 숏폼·유튜브 스킬 12개
 gas/PostDetail.gs       # 채널 드릴다운 — get_post_detail · upsert_media_meta · list_media_meta(Media_Meta 시트)
+gas/Season.gs           # 시즌 캘린더 — season_days · season_sun(천문연 특일·출몰시각, Season_Days 캐시)
 gas/Setup.gs            # 23시트 · Drive 폴더 · 토큰(비노출) · 시딩 · 트리거
 gas/Auth.gs             # 상수시간 토큰 · 화이트리스트 · tryLock(1800) · 멱등 · 민감필드 차단 · 쿼터 서킷
 gas/Backup.gs           # 일/주/월 스냅샷 · 80개 배치+이어하기 · manifest · 보존 · 복구 · 무결성 6종

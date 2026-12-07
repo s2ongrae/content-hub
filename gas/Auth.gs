@@ -85,6 +85,11 @@ const ACTION_WHITELIST = {
   insight_trend:        { mode: 'WRITE', allowDegraded: false, m1: true, longRunning: true },
   insight_shopping:     { mode: 'WRITE', allowDegraded: false, m1: true, longRunning: true },
   insight_budget:       { mode: 'READ',  allowDegraded: true,  m1: true },
+  // 시즌 캘린더 (2026-12-07, gas/Season.gs) — 한국천문연구원 특일(15012690)·출몰시각(15012688).
+  //   공개 자료 읽기 + Season_Days 시트 캐시뿐이라 읽기(READ). 외부 호출 → 라우터 락 없음.
+  //   자체 일·월 천장(각 200/2,000)을 락 안에서 확인·차감하고, 넘으면 API 를 부르지 않는다.
+  season_days:          { mode: 'READ',  allowDegraded: true,  m1: true, longRunning: true },
+  season_sun:           { mode: 'READ',  allowDegraded: true,  m1: true, longRunning: true },
   // AI_Brief 야간 요약 (2026-11-23, gas/AiBrief.gs) — 외부 Gemini 호출 → 라우터 락 없음. 가계부·보험은 다루지 않는다.
   ai_brief_run:         { mode: 'WRITE', allowDegraded: false, m1: true, longRunning: true },
   ai_brief_latest:      { mode: 'READ',  allowDegraded: true,  m1: true },
