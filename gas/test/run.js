@@ -45,6 +45,55 @@ class FakeFolder {
   }
 }
 
+/** 시트 한 장 — rows[0] 이 헤더다. Season_Days 캐시 시험에 쓴다(실제 구글 시트 없이). */
+class TestSheet {
+  constructor(name) { this.name = name; this.rows = []; this.frozen = 0; }
+  getName() { return this.name; }
+  getLastRow() { return this.rows.length; }
+  getLastColumn() { return this.rows.reduce((m, r) => Math.max(m, (r || []).length), 0); }
+  getRange(row, col, numRows, numCols) {
+    const sheet = this;
+    const r0 = row - 1, c0 = col - 1;
+    return {
+      getValues() {
+        const out = [];
+        for (let r = 0; r < numRows; r++) {
+          const src = sheet.rows[r0 + r] || [];
+          const line = [];
+          for (let c = 0; c < numCols; c++) line.push(src[c0 + c] == null ? '' : src[c0 + c]);
+          out.push(line);
+        }
+        return out;
+      },
+      setValues(values) {
+        for (let r = 0; r < (values || []).length; r++) {
+          const idx = r0 + r;
+          while (sheet.rows.length <= idx) sheet.rows.push([]);
+          const line = sheet.rows[idx].slice();
+          for (let c = 0; c < values[r].length; c++) line[c0 + c] = values[r][c];
+          sheet.rows[idx] = line;
+        }
+        return this;
+      },
+      setBackground() { return this; },
+      setFontColor() { return this; },
+      setFontWeight() { return this; }
+    };
+  }
+  setFrozenRows(n) { this.frozen = n; }
+  clearContents() { this.rows = this.rows.length ? [this.rows[0]] : []; }
+  appendRow(v) { this.rows.push(v.slice()); }
+}
+
+class TestSS {
+  constructor() { this.sheets = new Map(); }
+  getId() { return 'fake-sheet-id'; }
+  getSheetByName(n) { return this.sheets.get(n) || null; }
+  getSheets() { return Array.from(this.sheets.values()); }
+  insertSheet(n) { const s = new TestSheet(n); this.sheets.set(n, s); return s; }
+  deleteSheet() { /* 시험에서는 지우지 않는다 */ }
+}
+
 function makeEnv() {
   const props = new Map();
   const cache = new Map();
@@ -52,10 +101,11 @@ function makeEnv() {
   const fetched = [];
   let fetchReply = { code: 200, body: JSON.stringify({ ok: true, item: { id: 'Q-20261118-120000-test', status: 'PENDING' }, note: '접수했어요' }) };
   let nowShift = 0;
+  let spreadsheet = new TestSS();
 
   const gas = {
     SpreadsheetApp: {
-      getActiveSpreadsheet: () => ({ getSheetByName: () => null, getSheets: () => [] })
+      getActiveSpreadsheet: () => spreadsheet
     },
     PropertiesService: {
       getScriptProperties: () => ({
@@ -98,9 +148,11 @@ function makeEnv() {
     },
     UrlFetchApp: {
       fetch: (url, opts) => {
-        fetched.push({ url, opts, body: JSON.parse(opts.payload) });
-        if (fetchReply.throw) throw new Error(fetchReply.throw);
-        const reply = fetchReply;
+        const o = opts || {};
+        // GET 은 payload 가 없다 — 있는 시험은 모두 POST(payload 있음)라 여기서만 갈라 준다.
+        fetched.push({ url, opts: o, method: String(o.method || 'post').toLowerCase(), body: o.payload ? JSON.parse(o.payload) : null });
+        const reply = typeof fetchReply === 'function' ? (fetchReply(url, o) || { code: 404, body: '' }) : fetchReply;
+        if (reply.throw) throw new Error(reply.throw);
         return {
           getResponseCode: () => reply.code,
           getContentText: () => reply.body
@@ -110,8 +162,9 @@ function makeEnv() {
     Logger: { log: () => {} }
   };
   return {
-    gas, props, cache, folders, fetched,
+    gas, props, cache, folders, fetched, ss: spreadsheet,
     setFetchReply(r) { fetchReply = r; },
+    setSpreadsheet(s) { spreadsheet = s; },
     setNowShift(v) { nowShift = Number(v) || 0; },
     Date: class extends Date { constructor(...a) { super(...(a.length ? a : [Date.now() + nowShift])); } static now() { return Date.now() + nowShift; } }
   };
@@ -129,7 +182,7 @@ function loadGas() {
   const env = makeEnv();
   // Apps Script 는 모든 파일을 한 스코프로 올리지만, vm 은 파일 단위로 평가한다 →
   // Code.gs 의 M1_HANDLERS 가 핸들러를 참조하므로 Orders.gs 를 먼저 올린다.
-  const files = ['Setup.gs', 'Auth.gs', 'Backup.gs', 'Notify.gs', 'Onboarding.gs', 'Orders.gs', 'Upload.gs', 'Bgm.gs', 'Result.gs', 'Blog.gs', 'BlogSeo.gs', 'Insight.gs', 'GeminiGuard.gs', 'AiBrief.gs', 'IgCardDraft.gs', 'Analytics.gs', 'PostDetail.gs', 'Product.gs', 'Code.gs'];
+  const files = ['Setup.gs', 'Auth.gs', 'Backup.gs', 'Notify.gs', 'Onboarding.gs', 'Orders.gs', 'Upload.gs', 'Bgm.gs', 'Result.gs', 'Blog.gs', 'BlogSeo.gs', 'Insight.gs', 'Season.gs', 'GeminiGuard.gs', 'AiBrief.gs', 'IgCardDraft.gs', 'Analytics.gs', 'PostDetail.gs', 'Product.gs', 'Code.gs'];
   const sandbox = Object.assign({ console, Date: env.Date }, env.gas);
   vm.createContext(sandbox);
   for (const f of files) {
@@ -2877,6 +2930,230 @@ console.log('\n[13] 네이버 데이터랩 (gas/Insight.gs) — 천장·캐시·
     eq('주제어는 5묶음까지만', groups.length, 5);
     eq('묶음당 검색어는 5개까지만', groups[0].keywords.length, 5);
     eq('빈 입력은 0묶음', N.ctx.normalizeTrendGroups_({ groups: [{ name: '', keywords: ['a'] }, { name: 'b', keywords: [] }] }).length, 0);
+  }
+}
+
+console.log('\n[14] 시즌 캘린더 (gas/Season.gs) — 특일·출몰시각 · 시트 캐시 · 천장');
+{
+  /* 시계를 2026-12-20(일)로 옮긴다 — 창은 12/20 ~ 1/18, 달은 두 개(202612·202701)다. */
+  const TODAY_MS = new Date('2026-12-20T09:00:00+09:00').getTime();
+  const toToday = (env) => env.setNowShift(TODAY_MS - Date.now());
+  const KEY = 'test+key/with=chars';
+
+  const item = (o) => Object.assign({ dateKind: '00', isHoliday: 'N' }, o);
+  const okBody = (items) => ({
+    code: 200,
+    body: JSON.stringify({
+      response: {
+        header: { resultCode: '00', resultMsg: 'NORMAL SERVICE' },
+        body: { items: items === undefined ? '' : { item: items }, totalCount: 1 }
+      }
+    })
+  });
+  const specialReply = (url) => {
+    const month12 = /[?&]solMonth=12(&|$)/.test(url);
+    if (/getRestDeInfo/.test(url)) {
+      return month12
+        ? okBody([
+          item({ locdate: '20261225', dateName: '기독탄신일', isHoliday: 'Y', dateKind: '01' }),
+          item({ locdate: '20261225', dateName: '성탄절', isHoliday: 'Y', dateKind: '00' }),
+          item({ locdate: '20261231', dateName: '한 해 마지막 날' })
+        ])
+        : okBody(item({ locdate: '20270101', dateName: '신정', isHoliday: 'Y', dateKind: '01' }));
+    }
+    if (/get24DivisionsInfo/.test(url)) {
+      return month12 ? okBody(item({ locdate: '20261221', dateName: '동지', dateKind: '03' })) : okBody(item({ locdate: '20270105', dateName: '소한', dateKind: '03' }));
+    }
+    if (/getAnniversaryInfo/.test(url)) return okBody();     // 0건 — item 이 '' 로 온다
+    return { code: 404, body: '' };
+  };
+
+  /* ── 키가 없으면 부르지 않고 안내만 ── */
+  {
+    const S = loadGas();
+    toToday(S.env);
+    const r = callHandler(S.ctx, 'handleSeasonDays_', S.env.ss, {});
+    eq('키가 없으면 ERR_NO_DATA_GO_KEY', r.code, 'ERR_NO_DATA_GO_KEY');
+    eq('키가 없으면 밖으로 나가지 않는다', S.env.fetched.length, 0);
+    ok('안내에 넣을 속성 이름이 있다', /DATA_GO_KR_SERVICE_KEY/.test(String(r.message)), r.message);
+    const r2 = callHandler(S.ctx, 'handleSeasonSun_', S.env.ss, {});
+    eq('일몰도 키가 없으면 같은 코드', r2.code, 'ERR_NO_DATA_GO_KEY');
+  }
+
+  /* ── 정상: 0건·1건·배열 정규화, 중복 날짜 합치기, 창 밖 제외 ── */
+  {
+    const S = loadGas();
+    toToday(S.env);
+    S.env.props.set('DATA_GO_KR_SERVICE_KEY', KEY);
+    S.env.setFetchReply(specialReply);
+
+    const r = callHandler(S.ctx, 'handleSeasonDays_', S.env.ss, {});
+    ok('특일을 읽는다', r.ok, r);
+    const d = r.ok ? r.data : {};
+    eq('창 시작은 오늘', d.from, '2026-12-20');
+    eq('창 끝은 30일째', d.to, '2027-01-18');
+    eq('날짜 5개(창 밖·빈 결과 제외)', d.count, 5);
+    const names = (d.days || []).map((x) => x.date + ':' + x.name);
+    eq('날짜 오름차순', names.join('|'), '20261221:동지|20261225:기독탄신일 · 성탄절|20261231:한 해 마지막 날|20270101:신정|20270105:소한');
+    const xmas = (d.days || []).filter((x) => x.date === '20261225')[0] || {};
+    ok('같은 날 두 이름을 한 줄로 합친다', xmas.name === '기독탄신일 · 성탄절' && xmas.names.length === 2, xmas);
+    eq('합친 줄은 휴일', xmas.is_holiday, true);
+    ok('종류도 함께 붙인다', (xmas.kinds || []).join(',') === '국경일,공휴일', xmas.kinds);
+    eq('디데이 계산(동지)', (d.days || []).filter((x) => x.date === '20261221')[0].dday, 1);
+    eq('요일(성탄절은 금요일)', xmas.weekday, '금');
+    eq('24절기 종류', (d.days || []).filter((x) => x.date === '20261221')[0].kinds.join(','), '24절기');
+
+    const urls = S.env.fetched.map((f) => f.url);
+    eq('두 달 × 세 종류 = 6회', urls.length, 6);
+    ok('GET 으로 부른다', S.env.fetched.every((f) => f.method === 'get' && f.body === null));
+    ok('월은 두 자리(01)로 보낸다', urls.some((u) => /[?&]solMonth=01(&|$)/.test(u)), urls.find((u) => /solMonth=01/.test(u)) || urls);
+    ok('월은 두 자리(12)로 보낸다', urls.every((u) => /[?&]solMonth=(12|01)(&|$)/.test(u)), urls);
+    ok('numOfRows 는 50 고정', urls.every((u) => /[?&]numOfRows=50(&|$)/.test(u)));
+    ok('JSON 으로 달라고 한다', urls.every((u) => /[?&]_type=json(&|$)/.test(u)));
+    ok('키는 한 번만 인코딩해 주소에 넣는다', urls.every((u) => u.indexOf('ServiceKey=' + encodeURIComponent(KEY)) > 0), urls[0]);
+    ok('응답에 키가 없다', JSON.stringify(r.data).indexOf(KEY) < 0 && JSON.stringify(r.data).indexOf(encodeURIComponent(KEY)) < 0);
+    eq('사용량은 부른 횟수만큼(6)', d.budget.used_day, 6);
+    ok('사용량 천장을 함께 알려 준다', d.budget.cap_day === 200 && d.budget.cap_month === 2000, d.budget);
+
+    /* 같은 요청은 캐시로 — 호출·사용량이 늘지 않는다 */
+    const before = S.env.fetched.length;
+    const r2 = callHandler(S.ctx, 'handleSeasonDays_', S.env.ss, {});
+    ok('두 번째는 캐시', r2.ok && r2.data.cached === true);
+    eq('캐시면 다시 안 부른다', S.env.fetched.length, before);
+    eq('캐시면 사용량도 그대로', r2.data.budget.used_day, 6);
+
+    /* 시트 캐시 — 달을 통째로 두고 7일간 다시 안 부른다 */
+    const sheet = S.env.ss.getSheetByName('Season_Days');
+    ok('Season_Days 시트가 생긴다', !!sheet && sheet.rows.length > 1, sheet && sheet.rows.length);
+    eq('시트 머리', sheet.rows[0].join(','), 'ym,locdate,date_name,is_holiday,date_kind,fetched_at');
+
+    const S2 = loadGas();
+    toToday(S2.env);
+    S2.env.props.set('DATA_GO_KR_SERVICE_KEY', KEY);
+    S2.env.setSpreadsheet(S.env.ss);          // 같은 시트를 쓰는 다른 인스턴스(캐시는 비어 있다)
+    S2.env.setFetchReply(specialReply);
+    const r3 = callHandler(S2.ctx, 'handleSeasonDays_', S.env.ss, {});
+    ok('시트가 있으면 API 를 안 부른다', r3.ok && S2.env.fetched.length === 0, S2.env.fetched.length);
+    eq('시트에서 두 달을 읽었다', r3.data.months_from_sheet, 2);
+    eq('값도 그대로', r3.data.count, 5);
+  }
+
+  /* ── 천장: 넘으면 호출 0회 ── */
+  {
+    const S = loadGas();
+    toToday(S.env);
+    S.env.props.set('DATA_GO_KR_SERVICE_KEY', KEY);
+    const day = S.ctx.seasonCounterKeys_('days').dayNo;
+    S.env.props.set('SEASON_DAYS_D_' + day, '200');
+    const r = callHandler(S.ctx, 'handleSeasonDays_', S.env.ss, {});
+    eq('일 천장이면 ERR_SEASON_BUDGET', r.code, 'ERR_SEASON_BUDGET');
+    ok('천장 안내에 숫자가 있다', /200/.test(String(r.message)), r.message);
+    eq('천장이면 부르지 않는다', S.env.fetched.length, 0);
+
+    const S2 = loadGas();
+    toToday(S2.env);
+    S2.env.props.set('DATA_GO_KR_SERVICE_KEY', KEY);
+    S2.env.props.set('SEASON_SUN_D_' + S2.ctx.seasonCounterKeys_('sun').dayNo, '200');
+    const r2 = callHandler(S2.ctx, 'handleSeasonSun_', S2.env.ss, {});
+    eq('일몰도 같은 천장', r2.code, 'ERR_SEASON_BUDGET');
+    eq('일몰 천장이면 부르지 않는다', S2.env.fetched.length, 0);
+  }
+
+  /* ── 응답 오류 구분 ── */
+  {
+    const S = loadGas();
+    toToday(S.env);
+    S.env.props.set('DATA_GO_KR_SERVICE_KEY', 'not-registered');
+    S.env.setFetchReply({ code: 403, body: JSON.stringify({ OpenAPI_ServiceResponse: { cmmMsgHeader: { errMsg: 'SERVICE_KEY_IS_NOT_REGISTERED_ERROR', returnAuthMsg: '등록되지 않은 서비스키', returnReasonCode: '30' } } }) });
+    const r = callHandler(S.ctx, 'handleSeasonDays_', S.env.ss, {});
+    eq('등록되지 않은 키는 ERR_NO_DATA_GO_KEY', r.code, 'ERR_NO_DATA_GO_KEY');
+    ok('오류 문구에 키가 없다', String(r.message).indexOf('not-registered') < 0, r.message);
+
+    const S2 = loadGas();
+    toToday(S2.env);
+    S2.env.props.set('DATA_GO_KR_SERVICE_KEY', KEY);
+    S2.env.setFetchReply({ code: 200, body: '<html>점검 중</html>' });
+    const r2 = callHandler(S2.ctx, 'handleSeasonDays_', S2.env.ss, {});
+    eq('JSON 이 아니면 ERR_SEASON_BAD_RESPONSE', r2.code, 'ERR_SEASON_BAD_RESPONSE');
+
+    const S3 = loadGas();
+    toToday(S3.env);
+    S3.env.props.set('DATA_GO_KR_SERVICE_KEY', KEY);
+    S3.env.setFetchReply({ throw: 'DNS 실패' });
+    const r3 = callHandler(S3.ctx, 'handleSeasonDays_', S3.env.ss, {});
+    eq('통신 실패는 ERR_SEASON_UNREACHABLE', r3.code, 'ERR_SEASON_UNREACHABLE');
+    eq('실패한 호출은 한도에 안 잡힌다', S3.ctx.seasonBudgetOf_('days').used_day, 0);
+  }
+
+  /* ── 출몰시각: 대전 7일 · 4자리/6자리 시각 ── */
+  {
+    const S = loadGas();
+    toToday(S.env);
+    S.env.props.set('DATA_GO_KR_SERVICE_KEY', KEY);
+    S.env.setFetchReply((url) => {
+      const m = /[?&]locdate=(\d{8})(&|$)/.exec(url);
+      const day = m ? m[1] : '';
+      if (day === '20261220') {
+        return okBody({
+          locdate: day, location: '대전', sunrise: '0740', sunset: '1720',
+          civilm: '0710', civile: '1750'
+        });
+      }
+      if (day === '20261221') {
+        return okBody({
+          locdate: day, location: '대전', sunrise: '074012', sunset: '172033',
+          civm: '0712', civile: '1752'
+        });
+      }
+      if (/^2026122[2-9]$|^2026123[01]$/.test(day)) {
+        return okBody({ locdate: day, location: '대전', sunrise: '0741', sunset: '1721', civilm: '0711', civile: '1751' });
+      }
+      return okBody();
+    });
+
+    const r = callHandler(S.ctx, 'handleSeasonSun_', S.env.ss, {});
+    ok('일몰을 읽는다', r.ok, r);
+    const d = r.ok ? r.data : {};
+    eq('지역은 대전', d.location, '대전');
+    eq('7일', d.count, 7);
+    eq('일몰 17:20', d.days[0].sunset, '17:20');
+    eq('박명 끝 17:50', d.days[0].civil_dusk, '17:50');
+    eq('낮 길이 580분', d.days[0].daylight_min, 580);
+    eq('6자리 시각도 읽는다(초까지)', d.days[1].sunset, '17:20:33');
+    ok('필드 이름이 달라도(civm) 박명을 읽는다', d.days[1].civil_dusk === '17:52', d.days[1]);
+    ok('지역은 인코딩해 보낸다', S.env.fetched[0].url.indexOf('location=' + encodeURIComponent('대전')) > 0, S.env.fetched[0].url);
+    ok('날짜는 8자리', /[?&]locdate=20261220(&|$)/.test(S.env.fetched[0].url), S.env.fetched[0].url);
+    eq('부른 횟수 = 7', d.api_calls, 7);
+    eq('사용량 7', d.budget.used_day, 7);
+    ok('응답에 키가 없다', JSON.stringify(d).indexOf(KEY) < 0);
+  }
+
+  /* ── 순수 함수: 정규화 · 시각 ── */
+  {
+    const N = loadGas();
+    eq('0건(item 이 빈 문자열)은 빈 배열', N.ctx.seasonItems_({ response: { body: { items: { item: '' } } } }).length, 0);
+    eq('1건(객체)은 1개', N.ctx.seasonItems_({ response: { body: { items: { item: { locdate: '20261225' } } } } }).length, 1);
+    eq('여러 건(배열)은 그대로', N.ctx.seasonItems_({ response: { body: { items: { item: [{ locdate: '1' }, { locdate: '2' }] } } } }).length, 2);
+    eq('items 가 없으면 빈 배열', N.ctx.seasonItems_({ response: { body: {} } }).length, 0);
+    eq('4자리 시각', N.ctx.seasonClock_('0740'), '07:40');
+    eq('6자리 시각', N.ctx.seasonClock_('172033'), '17:20:33');
+    eq('모르는 시각은 빈 값', N.ctx.seasonClock_(''), '');
+    eq('1자리 월 → 2자리', N.ctx.seasonPad2_('1'), '01');
+    eq('날짜 더하기(월 경계)', N.ctx.seasonAddDays_('2026-12-31', 1), '2027-01-01');
+    eq('요일', N.ctx.seasonWeekday_('2026-12-25'), '금');
+    ok('이미 인코딩된 키는 두 번 인코딩하지 않는다', N.ctx.seasonKeyForUrl_('abc%2Bdef') === 'abc%2Bdef');
+    ok('디코딩 키는 한 번 인코딩한다', N.ctx.seasonKeyForUrl_('abc+def=') === 'abc%2Bdef%3D');
+  }
+
+  /* ── 화이트리스트 · 라우터 등록 ── */
+  {
+    const N = loadGas();
+    const wl = ev(N.ctx, 'ACTION_WHITELIST');
+    eq('season_days 는 읽기', wl.season_days.mode, 'READ');
+    eq('season_sun 은 읽기', wl.season_sun.mode, 'READ');
+    ok('둘 다 라우터 락을 잡지 않는다(외부 호출)', wl.season_days.longRunning === true && wl.season_sun.longRunning === true);
+    const h = ev(N.ctx, 'M1_HANDLERS');
+    ok('핸들러 2개가 등록됨', typeof h.season_days === 'function' && typeof h.season_sun === 'function');
   }
 }
 

@@ -21,10 +21,11 @@ import { getAnalytics } from './analyticsView.js?v=20261126c';
 import { channelRows, cardTotals, compact, daangnWarnings, daangnGoal } from './cardPerf.js?v=20261123k';
 import { renderCreateView } from './create-view.js?v=20261126c';
 import { renderCreateStudio } from './createStudio.js?v=20261204a';
+import { mountSeasonCard } from './seasonView.js?v=20261207a';
 import { renderProductView } from './productView.js?v=20261130d';
 import { renderBlogView, loadBlogStats } from './blogView.js?v=20261127c';
 import { draftSection, draftPreview } from './draftView.js?v=20261127c';
-import { produceSection } from './produceView.js?v=20261206a';
+import { produceSection } from './produceView.js?v=20261207a';
 import {
   LINK_CHANNELS, LINK_LABEL, parseLinkText, identifyChannel, matchesChannel,
   auditLinks, auditSummary, linkPatch, publishGuard
@@ -821,6 +822,10 @@ function renderCapture(main) {
   main.appendChild(pageHead('빠른 카드 만들기', `${brand.name} · 가게·아이디어만 적으면 30초에 초안 카드가 생깁니다`,
     h('button', { class: 'btn sm', type: 'button', title: '사진·이야기까지 넣어 완성본을 만듭니다', onclick: () => { location.hash = '#/create'; }, text: '제작 스튜디오로' })));
 
+  /* 다가오는 날 자리 — 폼보다 위에 둔다(폰에서 열자마자 보이게). 채우는 시점은 폼이 만들어진 뒤. */
+  const seasonHost = h('div');
+  main.appendChild(seasonHost);
+
   const form = h('form', { class: 'panel' });
   const fields = {};
 
@@ -902,6 +907,20 @@ function renderCapture(main) {
   });
 
   main.appendChild(form);
+
+  /* ⑧ 다가오는 날 — 앞 30일 공휴일·절기 중 이름이 소재 규칙에 걸리는 날만 제안한다(2026-12-07).
+     [이 소재로 새 콘텐츠]는 '노릴 검색어' 칸만 채운다 — 가게 이름·본문은 사람이 적는다(자동 생성 금지).
+     하단 탭은 늘리지 않는다: 이 화면 안의 카드 하나로 끝이다. */
+  mountSeasonCard(seasonHost, { h, state, toast }, {
+    brand: state.brand,
+    onUse: (topic) => {
+      const kws = String((topic && topic.keywords) || '').trim();
+      if (!kws) { toast('이 소재에는 넣을 검색어가 없습니다', 'err'); return; }
+      fields.target_keywords.value = kws;
+      fields.target_keywords.focus();
+      toast('검색어만 넣었습니다 · 가게·주제는 직접 적어 주세요', 'ok');
+    }
+  });
 
   main.appendChild(h('div', { class: 'panel' },
     h('h3', null, '이 브랜드는 이렇게 올려요'),

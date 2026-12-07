@@ -3482,7 +3482,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('오프라인이면 30초를 기다리지 않고 바로 ERR_OFFLINE', /navigator\.onLine === false/.test(apiSrc) && /ERR_OFFLINE/.test(apiSrc));
     ok('서버가 준 retry_after_ms 를 먼저 존중한다(최대 8초)', /retry_after_ms/.test(apiSrc) && /retryDelayMs\(err, attempt\)/.test(apiSrc) && /Math\.min\(asked, 8000\)/.test(apiSrc));
     ok('기존 재시도 규칙(429/5xx·ERR_BUSY 3회)은 그대로', /RETRY_DELAYS = \[800, 1600, 3200\]/.test(apiSrc));
-    ok('index.html 이 app.js 새 버전을 부른다', /js\/app\.js\?v=20261206a/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
+    ok('index.html 이 app.js 새 버전을 부른다', /js\/app\.js\?v=20261207a/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
   } catch (err) {
     ok('공통 실패·기다림 안내 시험', false, (err && err.stack) || err);
   }
@@ -3687,7 +3687,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('화면: 설명란 해시태그가 운영 트랙 색을 따른다', /trackTagList\(brandTrack, f\)/.test(pvSrc));
     ok('화면: 상품명·사진·특징 3칸은 트랙 패널 밖(사실 카드)에 있다 — 전환해도 지우지 않는다', /const kpEls = slotValues\.map/.test(pvSrc) && pvSrc.indexOf('switchBrand') < pvSrc.indexOf('const kpEls'));
     ok('화면: 트랙을 바꿔도 스튜디오로 넘길 브랜드가 함께 바뀐다', /let brand = brandOfTrack\(brandTrack\)/.test(pvSrc) && /brand = plan\.brand/.test(pvSrc));
-    ok('index.html: 새 화면 캐시 버전(js/app.js · studio.css c)', /js\/app\.js\?v=20261206a/.test(idxSrc) && /css\/studio\.css\?v=20261130b/.test(idxSrc));
+    ok('index.html: 새 화면 캐시 버전(js/app.js · studio.css c)', /js\/app\.js\?v=20261207a/.test(idxSrc) && /css\/studio\.css\?v=20261130b/.test(idxSrc));
 
     /* ⑩ 화면을 실제로 그려 본다(가짜 DOM) — 트랙을 바꿔도 적은 값이 남는지, 실패하면 5단계가 뜨는지 */
     {
@@ -4093,7 +4093,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('api: ig_card_draft_run · ig_card_review 를 부른다', /ig_card_draft_run/.test(apiSrc2) && /ig_card_review/.test(apiSrc2) && /newIdempotencyKey\('igreview'\)/.test(apiSrc2));
     ok('api: 재시도 규칙은 그대로(429/5xx·ERR_BUSY 3회)', /RETRY_DELAYS = \[800, 1600, 3200\]/.test(apiSrc2));
     ok('index.html: studioCanvas 를 새 버전으로 부른다', /studioCanvas\.js\?v=20261130d/.test(fs.readFileSync(path.join(ROOT, 'js', 'createStudio.js'), 'utf8') + qaSrc2));
-    ok('index.html: 새 화면 캐시 버전(app.js · style.css m2-40 · v2-m85)', /js\/app\.js\?v=20261206a/.test(html2) && /css\/style\.css\?v=m2-40/.test(html2) && /v2-m85/.test(html2));
+    ok('index.html: 새 화면 캐시 버전(app.js · style.css m2-40 · v2-m85)', /js\/app\.js\?v=20261207a/.test(html2) && /css\/style\.css\?v=m2-41/.test(html2) && /v2-m86/.test(html2));
     ok('카드뉴스 카드도 innerHTML 을 쓰지 않는다', !/\.innerHTML\s*=|outerHTML|insertAdjacentHTML/.test(qaSrc2));
   } catch (err) {
     ok('인스타 카드뉴스 초안 화면 시험', false, (err && err.stack) || err);
@@ -4329,7 +4329,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     const cssT = fs.readFileSync(path.join(ROOT, 'css', 'style.css'), 'utf8');
     ok('폰 360px: 막대는 100% 폭 · 손가락 끌기는 브라우저 스크롤을 막는다', /\.tl-bar \{[^}]*width: 100%/.test(cssT) && /\.tl-bar \{[^}]*touch-action: none/.test(cssT));
     ok('폰 360px: 9:16 무대는 300px 까지 · 고정 px 폭을 쓰지 않는다', /\.tl-stage \{[^}]*max-width: 300px/.test(cssT) && !/\.tl-(bar|stage|lane)[^{]*\{[^}]*width: (3[7-9]\d|4\d\d)px/.test(cssT));
-    ok('index.html 캐시 버전·빌드 라벨을 올렸다(style m2-40 · v2-m85)', /css\/style\.css\?v=m2-40/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')) && /v2-m85/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
+    ok('index.html 캐시 버전·빌드 라벨을 올렸다(style m2-40 · v2-m85)', /css\/style\.css\?v=m2-41/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')) && /v2-m86/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
 
     /* ⑩ 화면을 실제로 그려 본다(가짜 DOM) — 영상 없이도 컷·자막 트랙이 그려지나 */
     {
@@ -5393,7 +5393,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
 
     /* ⑩ 캐시 버전 */
     const idxVm = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-    ok('index.html: 새 화면 캐시 버전(app.js · style.css · 빌드 라벨)을 올렸다', /js\/app\.js\?v=20261206a/.test(idxVm) && /css\/style\.css\?v=m2-40/.test(idxVm) && /v2-m85/.test(idxVm) && /css\/studio\.css\?v=20261130b/.test(idxVm));
+    ok('index.html: 새 화면 캐시 버전(app.js · style.css · 빌드 라벨)을 올렸다', /js\/app\.js\?v=20261207a/.test(idxVm) && /css\/style\.css\?v=m2-41/.test(idxVm) && /v2-m86/.test(idxVm) && /css\/studio\.css\?v=20261130b/.test(idxVm));
   } catch (err) {
     ok('카드에 올린 영상 선택 시험', false, (err && err.stack) || err);
   }
@@ -5428,6 +5428,56 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('웹앱이 새 모듈을 캐시 버전으로 부른다', /from '\.\/tokenMask\.js\?v=20261206a'/.test(appS));
   } catch (err) {
     ok('연결 열쇠 화면 가림 시험', false, (err && err.stack) || err);
+  }
+
+  /* ═════════════════════════════════════════════════════════════════
+     [29] 다가오는 날 (js/seasonView.js · seeds/season_topics_v1.json, 2026-12-07)
+     — 취재 화면 카드가 쓰는 순수 계산과 소재 규칙 파일을 노드에서 그대로 본다.
+     ═════════════════════════════════════════════════════════════════ */
+  console.log('\n[29] 다가오는 날 — 디데이 · 소재 매칭 · 규칙 파일');
+  try {
+    const SV = await import('file://' + path.join(ROOT, 'js', 'seasonView.js'));
+    const seed = JSON.parse(fs.readFileSync(path.join(ROOT, 'seeds', 'season_topics_v1.json'), 'utf8'));
+
+    eq('오늘은 D-0 이 아니라 오늘', SV.ddayText(0), '오늘');
+    eq('하루 뒤는 내일', SV.ddayText(1), '내일');
+    eq('닷새 뒤는 D-5', SV.ddayText(5), 'D-5');
+    eq('지난 날은 D+n', SV.ddayText(-2), 'D+2');
+    eq('날짜는 월/일로 줄인다', SV.shortDate('2026-12-25'), '12/25');
+    eq('이상한 날짜는 그대로 둔다', SV.shortDate('모름'), '모름');
+
+    const xmas = { date: '2026-12-25', weekday: '금', dday: 5, name: '기독탄신일 · 성탄절', names: ['기독탄신일', '성탄절'], is_holiday: true };
+    const dongji = { date: '2026-12-21', weekday: '월', dday: 1, name: '동지', names: ['동지'], is_holiday: false };
+    const plain = { date: '2026-12-30', weekday: '수', dday: 10, name: '한 해 마지막 날', names: ['한 해 마지막 날'], is_holiday: false };
+
+    ok('이름 여러 개 중 하나만 걸려도 소재를 찾는다', (SV.matchTopic(xmas, seed.topics) || {}).id === 'christmas');
+    ok('걸리는 날이 없으면 null', SV.matchTopic(plain, seed.topics) === null);
+    const ideas = SV.pickIdeas([dongji, xmas, plain], seed.topics, 'daejeon_youth', 2);
+    eq('소재는 최대 2개', ideas.length, 2);
+    eq('가까운 날부터', ideas.map((x) => x.topic.id).join(','), 'winter_solstice,christmas');
+    ok('소재마다 검색어가 있다', ideas.every((x) => String(x.topic.keywords || '').trim().length > 0));
+    eq('브랜드가 다른 소재는 빼고 센다', SV.pickIdeas([dongji], seed.topics, 'daejeon_youth', 2).map((x) => x.topic.id).join(','), 'winter_solstice');
+    eq('메리 트랙에는 메리 소재가 먼저 온다', SV.pickIdeas([dongji], seed.topics, 'ppiyak_kimmary', 1).map((x) => x.topic.id).join(','), 'cat_winter');
+
+    eq('카드에 보일 날은 앞에서 3개', SV.pickDays([plain, xmas, dongji], 3).map((x) => x.date).join(','), '2026-12-21,2026-12-25,2026-12-30');
+    ok('일몰 줄', SV.sunLine({ location: '대전', days: [{ sunset: '17:20', civil_dusk: '17:50' }] }) === '대전 오늘 일몰 17:20 · 박명 끝 17:50');
+    ok('일몰 자료가 없으면 빈 값', SV.sunLine(null) === '' && SV.sunLine({ days: [] }) === '');
+
+    ok('규칙 파일에 topics 가 있다', Array.isArray(seed.topics) && seed.topics.length >= 10, seed.topics && seed.topics.length);
+    const ids = seed.topics.map((t) => t.id);
+    eq('규칙 id 는 겹치지 않는다', ids.length, new Set(ids).size);
+    ok('모든 규칙에 이름 패턴·소재 한 줄·검색어가 있다', seed.topics.every((t) =>
+      Array.isArray(t.match) && t.match.length > 0 && String(t.label || '').trim() && String(t.idea || '').trim() && String(t.keywords || '').trim()));
+    ok('브랜드 제한은 두 트랙 이름만 쓴다', seed.topics.every((t) => !t.brands || t.brands.every((b) => b === 'daejeon_youth' || b === 'ppiyak_kimmary')));
+
+    const appS = fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8');
+    const cap = appS.slice(appS.indexOf('function renderCapture'), appS.indexOf('function renderReview'));
+    ok('취재 화면에 다가오는 날 카드가 붙는다', /mountSeasonCard\(seasonHost, \{ h, state, toast \}/.test(cap));
+    ok('카드는 검색어 칸만 채운다(자동 생성 없음)', /fields\.target_keywords\.value = kws/.test(cap) && !/createContent\([^)]*topic/.test(cap));
+    ok('하단 탭은 늘리지 않았다', !/data-route="season"/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
+    ok('앱이 카드 모듈을 캐시 버전으로 부른다', /from '\.\/seasonView\.js\?v=20261207a'/.test(appS));
+  } catch (err) {
+    ok('다가오는 날 시험', false, (err && err.stack) || err);
   }
 
   console.log('\n' + (failed ? '❌ 실패 ' + failed + '건' : '✅ content-hub 시험 전부 통과'));
