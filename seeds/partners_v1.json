@@ -1,0 +1,181 @@
+{
+  "version": "v1",
+  "updated_at": "2026-12-08",
+  "note": "파트너스(어필리에이트) 프로그램 등록부. 웹앱(js/partners.js)·노트북 도구·루틴이 같은 표를 읽는다. 숫자·문구를 고치면 checked_at 을 같이 올린다. 고지 문장 본문은 js/partners.js 의 NOTICES 한 곳에만 있다(여기에는 키만).",
+  "approved_at": "2026-12-08",
+  "approved_by": "레이 님",
+  "approved_defaults": {
+    "note": "2026-12-08 레이 님 승인 — 안전 기본값 그대로 확정.",
+    "coupang_channels": ["shorts", "clip", "reels", "feed"],
+    "coupang_blocked_channels": ["blog", "daangn"],
+    "blog_programs": ["naver_connect"],
+    "blog_note": "네이버 블로그는 네이버 링크(쇼핑커넥트)만. 다른 프로그램 링크는 정책 확인 전 막는다.",
+    "disclosure": "공정위 2026-06-01 개정 지침 — AI 로 만든 가상인물이 추천하면 '가상인물' 표시, 경제적 이해관계 표시 의무 유지.",
+    "rewards_log": "A안 — 정산 확정분을 레이 님이 월 1회 owner 화면에서 입력(kind='affiliate')"
+  },
+  "channels": {
+    "blog": {
+      "label": "네이버 블로그",
+      "allow": ["naver_connect"],
+      "deny": ["coupang"],
+      "others": "review",
+      "max_links_per_post": 2,
+      "notice_position": "title_or_first_block",
+      "note": "본문 첫 부분(첫 400자)에 표기. 링크는 게시물당 1~2개."
+    },
+    "clip": {
+      "label": "네이버 클립",
+      "allow": ["naver_connect", "coupang", "brandconnect"],
+      "deny": [],
+      "others": "review",
+      "max_links_per_post": 1,
+      "notice_position": "first_pinned_comment",
+      "note": "쇼핑커넥트는 정보태그 + 첫 고정댓글. 쇼핑커넥트 태그가 붙으면 #오늘클립챌린지 실적으로 인정되지 않는다."
+    },
+    "shorts": {
+      "label": "유튜브 쇼츠·롱폼",
+      "allow": ["naver_connect", "coupang", "ohouse", "linkprice", "adpick", "brandconnect"],
+      "deny": [],
+      "others": "review",
+      "max_links_per_post": 3,
+      "notice_position": "title_or_video_overlay",
+      "note": "고정댓글·설명란만으로는 부족 — 제목 또는 영상 안에도 표기."
+    },
+    "reels": {
+      "label": "인스타 릴스",
+      "allow": ["naver_connect", "coupang", "ohouse", "linkprice", "adpick", "brandconnect"],
+      "deny": [],
+      "others": "review",
+      "max_links_per_post": 0,
+      "notice_position": "caption_first_line",
+      "note": "캡션 링크는 눌리지 않는다 — 프로필 링크 + 캡션 첫 줄 표기."
+    },
+    "feed": {
+      "label": "인스타 피드",
+      "allow": ["naver_connect", "coupang", "ohouse", "linkprice", "adpick", "brandconnect"],
+      "deny": [],
+      "others": "review",
+      "max_links_per_post": 0,
+      "notice_position": "caption_first_line",
+      "note": "릴스와 같다 — 링크는 프로필에."
+    },
+    "daangn": {
+      "label": "당근 스토리",
+      "allow": ["brandconnect"],
+      "deny": ["naver_connect", "coupang", "ohouse", "linkprice", "adpick"],
+      "others": "no",
+      "max_links_per_post": 0,
+      "notice_position": "first_block",
+      "note": "외부 링크 금지 — 협찬 표기만."
+    }
+  },
+  "programs": {
+    "naver_connect": {
+      "label": "네이버 쇼핑커넥트",
+      "status": "active",
+      "rank": 1,
+      "join": { "need": ["브랜드커넥트 크리에이터 가입", "쇼핑커넥트 약관 동의"], "channel_min": 1, "follower_min": null },
+      "commission": { "type": "CPS", "rate": "상품별(판매자 설정)", "indirect_default": 0.018, "min_pct": 1.8, "max_pct": 38, "window_hours": 24 },
+      "payout": { "confirm_day": 22, "pay_day": 15, "pay_month_offset": 1, "min_krw": 1, "withholding_pct": 3.3 },
+      "link": { "issue": "manual", "hosts": ["naver.me"], "note": "공식 UI 로 발급한 링크만 집계 — 파라미터를 붙이면 끊긴다." },
+      "notice": "naver_sc",
+      "channels": { "blog": "ok", "clip": "ok_no_challenge", "shorts": "ok", "reels": "ok_profile", "feed": "ok_profile", "daangn": "no" },
+      "blocker": "정산 계좌·과세유형 미등록 — 2026-12-22 까지 넣어야 다음 달 15일 입금 경로가 열린다.",
+      "grade": "official",
+      "checked_at": "2026-12-08",
+      "source": ["https://help.naver.com/service/30027/contents/24108", "https://help.naver.com/service/30027/contents/24106"]
+    },
+    "coupang": {
+      "label": "쿠팡 파트너스",
+      "status": "apply",
+      "rank": 5,
+      "join": { "need": ["쿠팡 회원", "활동 채널 전부 등록", "게시물 스크린샷"], "final_approval": "누적 판매 150,000원" },
+      "commission": { "type": "CPS", "rate": 0.03, "exceptions": "삼성·애플 스마트폰 1%, 기프트카드·유상보증 제외", "window_hours": 24 },
+      "payout": { "confirm_day": 25, "pay_day": 15, "pay_month_offset": 2, "min_krw": 10000, "withholding_pct": null },
+      "link": { "issue": "manual", "hosts": ["coupa.ng", "link.coupang.com"], "note": "블로그는 단축 URL 만 되고(스크립트 배너 불가) 이번 결정으로 블로그에서는 쓰지 않는다." },
+      "notice": "coupang",
+      "channels": { "blog": "no", "clip": "ok_desc", "shorts": "ok", "reels": "ok_profile", "feed": "ok_profile", "daangn": "no" },
+      "blocker": "최종승인 전 수익은 지급 보류(누적 15만 원 심사).",
+      "grade": "secondary",
+      "checked_at": "2026-12-08",
+      "source": ["https://partners.coupang.com/"]
+    },
+    "ohouse": {
+      "label": "오늘의집 큐레이터",
+      "status": "apply",
+      "rank": 2,
+      "join": { "need": ["오늘의집 회원", "공개 SNS 채널 등록"], "follower_min": null },
+      "commission": { "type": "CPS", "rate_by_grade": { "이웃": 0.03, "우수": 0.04, "프로": 0.05 }, "window_hours": 24 },
+      "payout": { "cycle": "익월 정산 → 익익월 초 지급", "min_krw": 1, "withholding_pct": null },
+      "link": { "issue": "manual", "hosts": ["ohou.se"], "note": "상품 페이지 공유하기로 받은 링크." },
+      "notice": "affiliate_generic",
+      "channels": { "blog": "review", "clip": "review", "shorts": "ok", "reels": "ok_profile", "feed": "ok_profile", "daangn": "no" },
+      "blocker": "가입·링크 발급 전(이웃 등급은 즉시).",
+      "grade": "official",
+      "checked_at": "2026-12-08",
+      "source": ["https://ohouse-curator.oopy.io/payout_schedule"]
+    },
+    "linkprice": {
+      "label": "링크프라이스(예스24·11번가·G마켓)",
+      "status": "apply",
+      "rank": 4,
+      "join": { "need": ["실명인증", "본인 계좌", "블로그·SNS 등록", "머천트별 승인"], "follower_min": null },
+      "commission": { "type": "CPS/CPA/CPC", "rate": "머천트별", "window_hours": null },
+      "payout": { "cycle": "2개월 정산(1월 실적 → 3/6 확정)", "min_krw": 20000, "withholding_pct": 3.3 },
+      "link": { "issue": "manual", "hosts": [], "note": "머천트별 추적 도메인 — 표를 아직 채우지 못했다(첫 발급 뒤 확인)." },
+      "notice": "affiliate_generic",
+      "channels": { "blog": "review", "clip": "review", "shorts": "ok", "reels": "ok_profile", "feed": "ok_profile", "daangn": "no" },
+      "blocker": "가입·머천트 승인 전(수동 승인 1~2주).",
+      "grade": "official",
+      "checked_at": "2026-12-08",
+      "source": ["https://ac.linkprice.net/terms.html"]
+    },
+    "adpick": {
+      "label": "애드픽(CPA·쇼핑)",
+      "status": "apply",
+      "rank": 6,
+      "join": { "need": ["NICE 실명인증", "본인 계좌"], "follower_min": null },
+      "commission": { "type": "CPA/CPS", "rate": "캠페인별", "window_hours": null },
+      "payout": { "cycle": "신청 다음 주 목요일", "min_krw": 50000, "withholding_pct": 3.3 },
+      "link": { "issue": "manual", "hosts": [], "note": "캠페인별 추적 링크 — 표를 아직 채우지 못했다." },
+      "notice": "affiliate_generic",
+      "channels": { "blog": "review", "clip": "review", "shorts": "ok", "reels": "ok_profile", "feed": "ok_profile", "daangn": "no" },
+      "blocker": "가입 전(크몽 파트너스도 이 계정에서 파생).",
+      "grade": "official",
+      "checked_at": "2026-12-08",
+      "source": ["https://adpick.co.kr/?ac=guide&md=p3&tac=policy"]
+    },
+    "brandconnect": {
+      "label": "네이버 브랜드커넥트 캠페인(체험단·협찬)",
+      "status": "active",
+      "rank": 3,
+      "join": { "need": ["브랜드커넥트 크리에이터"], "note": "캠페인별 조건" },
+      "commission": { "type": "campaign", "rate": "캠페인별 원고료" },
+      "payout": { "cycle": "캠페인 정산", "min_krw": null, "withholding_pct": null },
+      "link": { "issue": "none", "hosts": [], "note": "제휴 링크가 아니라 대가를 받고 쓰는 글 — 링크 검사 없음." },
+      "notice": "sponsor",
+      "notice_by_channel": { "clip": "clip_sponsor" },
+      "channels": { "blog": "ok", "clip": "ok", "shorts": "ok", "reels": "ok_profile", "feed": "ok_profile", "daangn": "ok_no_link" },
+      "blocker": "캠페인 미선정 3건(우아지오·한고연몰·쿼츠).",
+      "grade": "official",
+      "checked_at": "2026-12-08",
+      "source": ["https://help.naver.com/service/30027"]
+    }
+  },
+  "verdicts": {
+    "note": "판정 값의 뜻 — js/partners.js STATUS 와 같아야 한다(시험이 대조).",
+    "ok": "쓸 수 있다",
+    "ok_no_challenge": "쓸 수 있지만 #오늘클립챌린지 실적으로는 인정되지 않는다",
+    "ok_desc": "쓸 수 있지만 링크는 설명란·첫 고정댓글에만(정보태그 불가)",
+    "ok_profile": "쓸 수 있지만 링크는 프로필에만(캡션 링크는 눌리지 않는다)",
+    "ok_no_link": "쓸 수 있지만 외부 링크는 넣지 않는다(표기만)",
+    "review": "공식 정책을 확인하지 못했다 — 확인 전에는 올리지 않는다",
+    "no": "이 채널에서는 쓰지 않는다"
+  },
+  "unverified": [
+    "네이버 블로그의 외부 제휴 링크(쿠팡·오늘의집·링크프라이스) 취급 방침 — 네이버 공식 문서로 확인 전",
+    "링크프라이스·애드픽의 추적 도메인 표 — 첫 링크 발급 뒤 채운다",
+    "쿠팡 원천징수 세율(3.3% vs 8.8%) — 첫 지급명세서로 확정",
+    "쿠팡 파트너스 크리에이터스(최종승인) 조건의 공식 원문 — 2차 자료만 확인"
+  ]
+}

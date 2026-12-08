@@ -5480,6 +5480,96 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('다가오는 날 시험', false, (err && err.stack) || err);
   }
 
+  console.log('[PA] 파트너스 등록부 · 채널×프로그램 판정 (2026-12-08)');
+  try {
+    const P = await import('file://' + path.join(ROOT, 'js', 'partners.js'));
+    const PS = await import('file://' + path.join(ROOT, 'js', 'productShorts.js'));
+    const BC = await import('file://' + path.join(ROOT, 'js', 'blogCompliance.js'));
+    const seed = JSON.parse(fs.readFileSync(path.join(ROOT, 'seeds', 'partners_v1.json'), 'utf8'));
+    const J = (p, c) => P.judgeChannelProgram(seed, p, c);
+    const G = (d) => P.partnerGate(seed, d);
+    const CH = P.PARTNER_CHANNELS;
+
+    /* ① 등록부 모양 — 어긋난 곳이 없어야 한다 */
+    ok('로더 주소가 시드 파일을 가리킨다', P.SEED_URL === 'seeds/partners_v1.json', P.SEED_URL);
+    ok('등록부에 어긋난 곳이 없다', P.seedProblems(seed).length === 0, P.seedProblems(seed));
+    ok('채널 6개(블로그·클립·쇼츠·릴스·피드·당근)', CH.join(',') === 'blog,clip,shorts,reels,feed,daangn', CH);
+    ok('채널 이름이 시드와 같다', CH.every((c) => !!seed.channels[c]));
+    ok('프로그램 6개(쇼핑커넥트·쿠팡·오늘의집·링크프라이스·애드픽·브랜드커넥트)',
+      Object.keys(seed.programs).sort().join(',') === 'adpick,brandconnect,coupang,linkprice,naver_connect,ohouse', Object.keys(seed.programs));
+    ok('모든 프로그램의 모든 채널에 판정이 있다', Object.keys(seed.programs).every((id) => CH.every((c) => !!J(id, c).status)));
+
+    /* ② 레이 님 2026-12-08 승인 기본값 — 쿠팡은 유튜브·클립·인스타만 */
+    const coupangOn = CH.filter((c) => J('coupang', c).ok);
+    ok('쿠팡은 쇼츠·클립·릴스·피드에서만', coupangOn.join(',') === 'clip,shorts,reels,feed', coupangOn);
+    ok('쿠팡 × 네이버 블로그는 막는다', J('coupang', 'blog').ok === false && J('coupang', 'blog').status === 'no');
+    ok('쿠팡 × 당근도 막는다', J('coupang', 'daangn').ok === false);
+    ok('쿠팡 클립은 설명란·고정댓글에만', J('coupang', 'clip').status === 'ok_desc' && /설명란/.test(J('coupang', 'clip').note));
+
+    /* ③ 네이버 블로그는 쇼핑커넥트만 */
+    const blogOk = Object.keys(seed.programs).filter((id) => J(id, 'blog').ok && seed.programs[id].link.issue !== 'none');
+    ok('블로그에서 통과하는 제휴 링크는 쇼핑커넥트 하나', blogOk.join(',') === 'naver_connect', blogOk);
+    ok('블로그 협찬(브랜드커넥트)은 따로 — 링크 없이 대가 표기', J('brandconnect', 'blog').ok === true && P.noticeFor(seed, 'brandconnect', 'blog').key === 'sponsor');
+    ok('오늘의집·링크프라이스·애드픽 블로그는 확인 전 막음', ['ohouse', 'linkprice', 'adpick'].every((id) => J(id, 'blog').status === 'review' && !J(id, 'blog').ok));
+    ok('확인 전 막음은 이유를 말로 보여 준다', /확인/.test(J('ohouse', 'blog').reason), J('ohouse', 'blog').reason);
+
+    /* ④ 트랙 충돌 — 쇼핑커넥트 태그는 클립 챌린지 실적이 아니다 */
+    ok('쇼핑커넥트 클립은 통과하되 챌린지 미인정 표시', J('naver_connect', 'clip').ok === true && J('naver_connect', 'clip').status === 'ok_no_challenge' && /챌린지/.test(J('naver_connect', 'clip').note));
+    ok('인스타는 프로필 링크 표시', J('naver_connect', 'reels').status === 'ok_profile' && J('naver_connect', 'feed').status === 'ok_profile');
+
+    /* ⑤ 당근은 외부 링크 금지 — 협찬(브랜드커넥트)만 */
+    const daangnOk = Object.keys(seed.programs).filter((id) => J(id, 'daangn').ok);
+    ok('당근에서 통과하는 것은 협찬 글 하나', daangnOk.join(',') === 'brandconnect', daangnOk);
+    ok('당근 협찬도 링크는 넣지 않는다', J('brandconnect', 'daangn').status === 'ok_no_link');
+
+    /* ⑥ 모르는 값은 막는다 */
+    ok('모르는 프로그램은 막는다', J('nope', 'blog').ok === false && J('nope', 'blog').status === 'no');
+    ok('모르는 채널은 막는다', J('naver_connect', 'threads').ok === false);
+    ok('모르는 판정값은 막는 쪽으로 떨어진다', P.STATUS['무엇'] === undefined && P.judgeChannelProgram({ programs: { x: { label: 'x', notice: 'sponsor', channels: { blog: 'maybe' } } }, channels: { blog: { label: 'blog', others: 'review' } } }, 'x', 'blog').status === 'review');
+
+    /* ⑦ 대가성 문구 — 문장은 한 곳에서만 온다 */
+    ok('쇼핑커넥트 문구 = productShorts.SC_NOTICE_CLIP', P.NOTICES.naver_sc.text === PS.SC_NOTICE_CLIP);
+    ok('일반 제휴 문구 = productShorts.AFFILIATE_NOTICE', P.NOTICES.affiliate_generic.text === PS.AFFILIATE_NOTICE);
+    ok('협찬 문구 = blogCompliance.DISCLOSURE_TEXT', P.NOTICES.sponsor.text === BC.DISCLOSURE_TEXT);
+    ok('쇼핑커넥트 문구는 공식(변형 금지) 표시', P.NOTICES.naver_sc.official === true && /바꾸지/.test(P.NOTICES.naver_sc.rule));
+    ok('시드에는 문장을 적지 않고 열쇠만 둔다', JSON.stringify(seed).indexOf('쇼핑 커넥트 활동의 일환으로') < 0);
+    ok('클립 협찬은 채널 예외 문구를 쓴다', P.noticeFor(seed, 'brandconnect', 'clip').key === 'clip_sponsor' && /광고/.test(P.noticeFor(seed, 'brandconnect', 'clip').text));
+    ok('블로그 협찬은 일반 협찬 문구', P.noticeFor(seed, 'brandconnect', 'blog').key === 'sponsor');
+    ok('모르는 프로그램은 문구가 없다', P.noticeFor(seed, 'nope', 'blog') === null);
+    ok('판정값 표가 시드와 같다', Object.keys(P.STATUS).sort().join(',') === Object.keys(seed.verdicts).filter((k) => k !== 'note').sort().join(','));
+
+    /* ⑧ 발행 게이트 — 3조건 */
+    const good = G({ channel: 'blog', program: 'naver_connect', link: 'https://naver.me/abc123',
+      text: PS.SC_NOTICE_CLIP + '\n\n요즘 쓰는 살림템 후기입니다. ' + '본문 '.repeat(120) });
+    ok('블로그 쇼핑커넥트 — 문구·링크가 맞으면 통과', good.ok === true && good.reasons.length === 0, good.reasons);
+    ok('통과하면 쓸 문구를 같이 돌려준다', good.notice && good.notice.key === 'naver_sc');
+    const noNotice = G({ channel: 'blog', program: 'naver_connect', link: 'https://naver.me/abc123', text: '그냥 후기' });
+    ok('문구가 없으면 막고 무엇을 넣을지 말한다', noNotice.ok === false && /대가성 문구가 빠졌/.test(noNotice.reasons.join(' ')));
+    const late = G({ channel: 'blog', program: 'naver_connect', link: 'https://naver.me/abc123', text: '본문 '.repeat(300) + PS.SC_NOTICE_CLIP });
+    ok('블로그에서 문구가 첫 400자 뒤면 막는다', late.ok === false && /첫 400자/.test(late.reasons.join(' ')));
+    const noLink = G({ channel: 'shorts', program: 'coupang', text: P.NOTICES.coupang.text + ' 영상 설명' });
+    ok('추적 링크가 없으면 막는다', noLink.ok === false && /추적 링크/.test(noLink.reasons.join(' ')));
+    ok('쇼핑몰 주소가 아니면 통과시키되 눈으로 보라고 한다',
+      G({ channel: 'shorts', program: 'coupang', link: 'https://smartstore.naver.com/x/products/1', text: P.NOTICES.coupang.text }).warnings.join(' ').indexOf('상품 페이지') >= 0);
+    ok('추적 주소 표가 비어 있으면 막지 않고 알린다',
+      G({ channel: 'shorts', program: 'linkprice', link: 'https://lp.example.com/a', text: P.NOTICES.affiliate_generic.text }).ok === true &&
+      G({ channel: 'shorts', program: 'linkprice', link: 'https://lp.example.com/a', text: P.NOTICES.affiliate_generic.text }).warnings.length === 1);
+    const blockedCh = G({ channel: 'blog', program: 'coupang', link: 'https://coupa.ng/abc', text: P.NOTICES.coupang.text });
+    ok('채널이 막힌 조합은 문구·링크가 맞아도 막는다', blockedCh.ok === false && /블로그에 쓰지 않아요/.test(blockedCh.reasons.join(' ')), blockedCh.reasons);
+    const clipSponsor = G({ channel: 'clip', program: 'brandconnect', text: P.NOTICES.clip_sponsor.text + ' 본문' });
+    ok('클립 협찬은 클립 문구로 통과(링크 검사 없음)', clipSponsor.ok === true && clipSponsor.notice.key === 'clip_sponsor', clipSponsor.reasons);
+    ok('클립 협찬에 블로그용 협찬 문구만 쓰면 막는다',
+      G({ channel: 'clip', program: 'brandconnect', text: BC.DISCLOSURE_TEXT + ' 본문' }).ok === false);
+    ok('본문이 비면 막는다', G({ channel: 'shorts', program: 'coupang', link: 'https://coupa.ng/a', text: '  ' }).ok === false);
+
+    /* ⑨ 승인 기본값이 시드에 적혀 있다(값이 아니라 결정이 바뀌면 여기부터) */
+    ok('승인 기본값 = 쿠팡 채널 목록', (seed.approved_defaults.coupang_channels || []).slice().sort().join(',') === 'clip,feed,reels,shorts');
+    ok('승인 기본값 = 블로그 프로그램', (seed.approved_defaults.blog_programs || []).join(',') === 'naver_connect');
+    ok('확인 못 한 것은 목록으로 남긴다', Array.isArray(seed.unverified) && seed.unverified.length >= 3, seed.unverified && seed.unverified.length);
+  } catch (err) {
+    ok('파트너스 등록부 시험', false, (err && err.stack) || err);
+  }
+
   console.log('\n' + (failed ? '❌ 실패 ' + failed + '건' : '✅ content-hub 시험 전부 통과'));
   process.exit(failed ? 1 : 0);
 })();
