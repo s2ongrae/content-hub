@@ -184,7 +184,13 @@ export function renderBlogView(main, ctx) {
 
   const s = summarize(blog);
 
-  /* ⓪ 오늘의 추천 제목 10 — 아침에 서버가 만든 줄(0토큰). 누르면 초안 스튜디오로 넘긴다. */
+  /* ⓪-1 발행 대기 글 (임시저장 · 예약발행) */
+  main.appendChild(draftPanel(h, ctx, blog));
+
+    /* ⓪-1 발행 대기 글 (임시저장 · 예약발행) */
+  main.appendChild(draftPanel(h, ctx, blog));
+
+    /* ⓪ 오늘의 추천 제목 10 — 아침에 서버가 만든 줄(0토큰). 누르면 초안 스튜디오로 넘긴다. */
   main.appendChild(seoPanel(h, ctx));
 
   /* ① 큰 숫자 */
@@ -716,4 +722,57 @@ function insightPanels(h, blog) {
       h('div', { class: 'cat-list' }, g.map(row), a.map(row))));
   }
   return wrap;
+}
+
+
+
+
+
+/* ───────────── 발행 대기 글 (임시저장 · 예약발행) ───────────── */
+
+function draftPanel(h, ctx, blog) {
+  const drafts = blog.drafts || [];
+  const active = drafts.filter((d) => d.status === 'temp' || d.status === 'scheduled');
+  const tempCount = drafts.filter((d) => d.status === 'temp').length;
+  const schedCount = drafts.filter((d) => d.status === 'scheduled').length;
+  const at = blog.drafts_last_ingest_at;
+
+  const panel = h('div', { class: 'panel draft-panel' },
+    h('h3', null, '발행 대기 글',
+      h('span', { class: 'tag', text: '임시저장 ' + tempCount + '개 · 예약 ' + schedCount + '개' })));
+
+  if (!active.length) {
+    panel.appendChild(h('p', { class: 'hint',
+      text: at
+        ? '현재 네이버 블로그에 임시저장되거나 예약된 글이 없습니다.'
+        : '임시저장·예약발행 글 상태가 아직 들어오지 않았습니다.' }));
+    return panel;
+  }
+
+  const list = h('div', { class: 'list blog-list' });
+  active.forEach((d) => {
+    const isSched = d.status === 'scheduled';
+    const badge = h('span', {
+      class: 'tag ' + (isSched ? 'info' : 'warn'),
+      style: isSched ? 'background:#1e3a8a;color:#93c5fd;font-weight:600' : 'background:#451a03;color:#fde68a;font-weight:600',
+      text: isSched ? '📅 예약발행' : '📝 임시저장'
+    });
+    const subText = isSched
+      ? '예약일: ' + (d.target_date || '미정') + ' (등록시각 ' + String(d.first_seen_at || '').slice(5, 16) + ')'
+      : '글 번호 ' + d.log_no + ' · 감지시각 ' + String(d.last_seen_at || d.first_seen_at || '').slice(5, 16);
+
+    list.appendChild(h('div', { class: 'lrow blog-row' },
+      h('div', { class: 'l-main' },
+        h('div', { class: 'l-title', style: 'font-weight:600' }, badge, ' ', d.title || '(제목 없음)'),
+        h('div', { class: 'l-sub', text: subText })),
+      h('div', { class: 'l-side blog-side' },
+        h('span', { class: 'hint', style: 'margin:0;font-size:12px', text: isSched ? '11:00 예정' : '대기 중' }))));
+  });
+
+  panel.appendChild(list);
+  if (at) {
+    panel.appendChild(h('p', { class: 'hint', style: 'margin-top:8px',
+      text: '마지막 동기화: ' + relTimeSafe(ctx, at) + ' · 네이버 블로그 관리자 상태 기준' }));
+  }
+  return panel;
 }

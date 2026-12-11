@@ -184,7 +184,10 @@ export class ContentHubApi {
     }
   }
 
-  /* ---------------- M1 엔드포인트 ---------------- */
+  listBlogDrafts(filters = {}) { return this.post('list_blog_drafts', filters); }
+  blogDraftsIngest(data = {}) { return this.post('blog_drafts_ingest', data, null, { timeoutMs: 30000 }); }
+
+    /* ---------------- M1 엔드포인트 ---------------- */
 
   health() { return this.post('health', {}); }
 

@@ -1,3 +1,4 @@
+
 /**
  * gas/Blog.gs — 내 네이버 블로그를 콘텐츠 허브 안에서 보기 (2026-11-19)
  *
@@ -40,9 +41,12 @@ const BLOG_SHEETS_ = {
   Blog_Post_Views: ['day', 'blog_id', 'log_no', 'views', 'synced_at'],
   Blog_Keywords: ['day', 'blog_id', 'keyword', 'count', 'synced_at'],
   Blog_Inflow: ['day', 'blog_id', 'channel', 'count', 'synced_at'],
-  Blog_Audience: ['day', 'blog_id', 'kind', 'label', 'pct', 'synced_at']
+  Blog_Audience: ['day', 'blog_id', 'kind', 'label', 'pct', 'synced_at'],
+  // 임시저장·예약발행 — 브라우저가 읽어 blog_drafts_ingest 로 보낸다
+  Blog_Drafts: ['blog_id', 'log_no', 'title', 'status', 'target_date', 'first_seen_at', 'last_seen_at', 'gone_at']
 };
 const BLOG_INGEST_MAX_ROWS_ = 500;
+const BLOG_DRAFTS_MAX_ROWS_ = 100;
 
 const BLOG_UA_ = 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Mobile Safari/537.36';
 const BLOG_MAX_PAGES_ = 10;          // 30개 × 10쪽 = 최근 300개까지
@@ -544,6 +548,8 @@ function handleListBlogStats_(ss, payload, ctx) {
       };
     }).sort(function (a, b) { return a.published_at < b.published_at ? 1 : -1; }),
     visitors: visitors,
+    drafts_last_ingest_at: props.getProperty('BLOG_LAST_DRAFTS_' + blogId) || '',
+    drafts: (handleListBlogDrafts_(ss, payload, ctx) || {}).drafts || [],
     ranks: ranks,
     keyword_hints: keywordHints.slice(0, 30)
   };
@@ -839,5 +845,164 @@ function aggregateIngested_(ss, blogId, from7) {
       items: aud.filter(function (r) { return dayKey_(r.day) === latest; })
         .map(function (r) { return { kind: String(r.kind), label: String(r.label), pct: Number(r.pct) || 0 }; })
     } : null
+  };
+}
+
+/* ------------------------------------------------------------------ *
+ * ⑥ blog_drafts_ingest / list_blog_drafts — 발행 전 글(임시저장·예약발행)
+ *
+ * 네이버는 '임시저장·예약발행' 목록을 로그인한 본인에게만 보여 준다(공개 API에 없음).
+ * 그래서 네이버 통계와 같은 방식(⑤ 참고)으로 반영한다: 브라우저(피클·어시스턴트)가
+ * TempPostList.naver / PrePostList.naver 를 읽어 여기로 보내면 시트에 쌓인다.
+ * 쿠키·토큰은 절대 받지 않는다 — 목록(제목·글번호·상태)만 받는다.
+ *
+ * 시트 Blog_Drafts: 한 줄 = 임시저장·예약발행 글 1개.
+ *   상태가 바뀌면(발행됨/삭제됨) 네이버 목록에서 사라지므로 매번 "최신 목록으로 갈아끼운다":
+ *   이번에 온 (blog_id, log_no) 중 없던 줄은 새로 추가, 있던 줄은 상태·시각을 고친다.
+ *   이번에 안 온 active 줄은 gone 처리(stale) — 발행·삭제로 목록에서 빠졌다는 뜻.
+ *   gone 은 30일까지만 화면에 보여 준다(기록은 남긴다).
+ */
+
+/** 브라우저가 보내온 발행 전 글 목록을 검증한다(잘못된 줄은 버리고 몇 개 버렸는지 알려 준다). */
+function normalizeBlogDrafts_(payload) {
+  const list = Array.isArray(payload.drafts) ? payload.drafts : [];
+  if (list.length > BLOG_DRAFTS_MAX_ROWS_) {
+    throw createAppError_('ERR_VALIDATION_FAILED',
+      'drafts 가 너무 많습니다(최대 ' + BLOG_DRAFTS_MAX_ROWS_ + '줄).');
+  }
+  const today = kstDay_(new Date());
+  const out = [];
+  const seen = {};
+  list.forEach(function (r) {
+    const logNo = String((r && r.log_no) || '').trim();
+    const status = String((r && r.status) || '').trim();
+    if (!/^\d{6,20}$/.test(logNo) || seen[logNo]) return;
+    if (status !== 'temp' && status !== 'scheduled') return;
+    seen[logNo] = 1;
+    const title = cleanText_(r && r.title, 200);
+    let target = cleanText_(r && r.target_date, 16);
+    if (status === 'temp') target = '';
+    if (status === 'scheduled' && !/^\d{4}-\d{2}-\d{2}( |T)\d{2}:\d{2}/.test(target)) {
+      target = today;   // 날짜 형식이 이상하면 오늘로 둔다(빈 값으로 속이지 않는다)
+    }
+    out.push({ log_no: logNo, title: title, status: status, target_date: target.slice(0, 16) });
+  });
+  if (!out.length) {
+    throw createAppError_('ERR_VALIDATION_FAILED',
+      '보낼 초안이 없습니다(log_no·status 가 담긴 drafts 배열이 필요합니다).');
+  }
+  return out;
+}
+
+/** 발행 전 글을 최신 상태로 갈아끼운다. 호출부(라우터)가 이미 쓰기 락을 잡고 있으므로 여기서 잡지 않는다. */
+function handleBlogDraftsIngest_(ss, payload, ctx) {
+  const brand = payload.brand || ctx.brand || 'daejeon_youth';
+  const blogId = blogIdFor_(brand);
+  const drafts = normalizeBlogDrafts_(payload);
+  const stamp = formatKstIso_(new Date());
+
+  const sheet = blogSheet_(ss, 'Blog_Drafts');
+  const lastCol = sheet.getLastColumn();
+  const headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(String);
+  const col = {};
+  headers.forEach(function (h, c) { col[h] = c; });
+  const lastRow = sheet.getLastRow();
+  const existing = lastRow >= 2 ? sheet.getRange(2, 1, lastRow - 1, lastCol).getValues() : [];
+
+  const idx = {};
+  existing.forEach(function (vals, i) {
+    if (String(vals[col.blog_id]) === blogId) idx[String(vals[col.log_no])] = i;
+  });
+
+  let added = 0, updated = 0;
+  drafts.forEach(function (d) {
+    const row = { blog_id: blogId, log_no: d.log_no, title: d.title, status: d.status,
+                  target_date: d.target_date, last_seen_at: stamp };
+    if (Object.prototype.hasOwnProperty.call(idx, d.log_no)) {
+      const i = idx[d.log_no];
+      const cur = existing[i];
+      if (String(cur[col.status]) === 'gone') added++;   // 다시 목록에 돌아오면 부활
+      headers.forEach(function (h, c) { if (row[h] !== undefined) cur[c] = row[h]; });
+      cur[col.gone_at] = '';
+      updated++;
+    } else {
+      idx[d.log_no] = existing.length;
+      const fresh = headers.map(function (h) {
+        if (h === 'first_seen_at') return stamp;
+        return row[h] !== undefined ? row[h] : '';
+      });
+      existing.push(fresh);
+      added++;
+    }
+  });
+
+  // 이번 목록에 없던 active 줄 → gone(발행·삭제로 네이버 목록에서 사라짐)
+  const sent = {};
+  drafts.forEach(function (d) { sent[d.log_no] = 1; });
+  let gone = 0;
+  existing.forEach(function (vals) {
+    if (String(vals[col.blog_id]) !== blogId) return;
+    const k = String(vals[col.log_no]);
+    if (sent[k] || String(vals[col.status]) === 'gone') return;
+    vals[col.status] = 'gone';
+    vals[col.gone_at] = stamp;
+    gone++;
+  });
+
+  sheet.getRange(2, 1, existing.length, lastCol).setValues(existing);
+  PropertiesService.getScriptProperties().setProperty('BLOG_LAST_DRAFTS_' + blogId, stamp);
+
+  try {
+    appendSystemHealth_({
+      eventType: 'BLOG_DRAFTS_INGEST', status: 'SUCCESS',
+      actor: (ctx && ctx.clientId) || 'unknown',
+      detail: 'blog=' + blogId + ' sent=' + drafts.length
+        + ' added=' + added + ' updated=' + updated + ' gone=' + gone
+    }, ss);
+  } catch (e) { /* 기록 실패는 수신 결과를 바꾸지 않는다 */ }
+
+  return {
+    blog_id: blogId, saved_at: stamp,
+    sent: drafts.length, added: added, updated: updated, gone: gone,
+    active: drafts.length
+  };
+}
+
+/** 시트에 쌓인 발행 전 글 → 화면용. gone 은 30일까지만 보여 준다(발행 흔적). */
+function handleListBlogDrafts_(ss, payload, ctx) {
+  const brand = payload.brand || ctx.brand || 'daejeon_youth';
+  const blogId = blogIdFor_(brand);
+  const props = PropertiesService.getScriptProperties();
+  const today = kstDay_(new Date());
+  const rows = readSheetAsObjects_(ss, 'Blog_Drafts').filter(function (r) {
+    if (String(r.blog_id) !== blogId) return false;
+    const status = String(r.status || '');
+    if (status !== 'gone') return true;
+    // 발행되어 사라진 글은 30일까지 보여 준다 — "어제 임시저장했던 글, 오늘 발행됐네" 확인용
+    const goneAt = dayKey_(r.gone_at);
+    if (!goneAt) return false;
+    const d = Math.round((Date.parse(today) - Date.parse(goneAt)) / 86400000);
+    return d >= 0 && d <= 30;
+  });
+  const fmt = function (v) { return v instanceof Date ? formatKstIso_(v) : String(v || ''); };
+  const drafts = rows.map(function (r) {
+    return {
+      log_no: String(r.log_no || ''), title: String(r.title || ''), status: String(r.status || ''),
+      target_date: fmt(r.target_date), first_seen_at: fmt(r.first_seen_at),
+      last_seen_at: fmt(r.last_seen_at), gone_at: fmt(r.gone_at)
+    };
+  }).sort(function (a, b) {
+    if (a.status === 'gone' && b.status !== 'gone') return 1;
+    if (b.status === 'gone' && a.status !== 'gone') return -1;
+    const ta = String(a.target_date || a.last_seen_at), tb = String(b.target_date || b.last_seen_at);
+    return ta < tb ? -1 : ta > tb ? 1 : 0;
+  });
+  return {
+    blog_id: blogId,
+    last_ingest_at: props.getProperty('BLOG_LAST_DRAFTS_' + blogId) || '',
+    temp_count: drafts.filter(function (d) { return d.status === 'temp'; }).length,
+    scheduled_count: drafts.filter(function (d) { return d.status === 'scheduled'; }).length,
+    gone_count: drafts.filter(function (d) { return d.status === 'gone'; }).length,
+    drafts: drafts
   };
 }

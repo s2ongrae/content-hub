@@ -271,6 +271,8 @@ const M1_HANDLERS = {
   blog_post_body: handleBlogPostBody_,
   blog_rank_check: handleBlogRankCheck_,
   blog_stats_ingest: handleBlogStatsIngest_,
+  blog_drafts_ingest: handleBlogDraftsIngest_,
+  list_blog_drafts: handleListBlogDrafts_,
   // 네이버 데이터랩 (gas/Insight.gs)
   insight_trend: handleInsightTrend_,
   insight_shopping: handleInsightShopping_,
