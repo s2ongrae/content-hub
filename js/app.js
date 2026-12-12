@@ -25,7 +25,7 @@ import { mountSeasonCard } from './seasonView.js?v=20261207a';
 import { renderProductView } from './productView.js?v=20261130d';
 import { renderBlogView, loadBlogStats } from './blogView.js?v=20261127c';
 import { draftSection, draftPreview } from './draftView.js?v=20261127c';
-import { produceSection } from './produceView.js?v=20261207a';
+import { produceSection } from './produceView.js?v=20261211a';
 import {
   LINK_CHANNELS, LINK_LABEL, parseLinkText, identifyChannel, matchesChannel,
   auditLinks, auditSummary, linkPatch, publishGuard
