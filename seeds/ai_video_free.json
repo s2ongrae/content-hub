@@ -7,11 +7,12 @@
     "url": "https://labs.google/fx/tools/flow",
     "setting_note": "프롬프트 상자 오른쪽 위 Settings 에서 모델·해상도·길이·비율을 매번 확인한다(요금표는 바뀐다).",
     "free_credits_per_day": 50,
-    "tier": "PLUS",
-    "monthly_credits": 250,
-    "credit_reset_at": "2026-12-12 12:26 (KST)",
+    "tier": "PRO",
+    "plan_label": "Google AI Pro",
+    "monthly_credits": 1000,
+    "monthly_credits_checked_at": "2026-12-14 (support.google.com/flow/answer/16526234)",
     "free_plan_daily_credits": 50,
-    "credit_reset": "PLUS 계정은 월 단위(다음 달 같은 날 12:26). 무료 플랜은 그날 첫 생성이 리셋 시점을 정하고 남은 크레딧은 넘어가지 않는다.",
+    "credit_reset": "구독 몫(AI Pro 월 1,000)은 결제 주기 시작(다음 달 같은 날)에 새로 붙고 남은 것은 넘어가지 않는다. 하루 50은 그날 첫 생성이 리셋 시점을 정하며 이것도 이월되지 않는다.",
     "models": {
       "omni_flash_1_2": {
         "label": "Omni Flash 1.2",
@@ -56,11 +57,11 @@
     }
   },
   "credit_plan": {
-    "note": "PLUS 계정은 **월 250크레딧**(무료 플랜은 하루 50). 주력 컷은 720p로 뽑는다 — 360p는 1080 폭으로 늘리면 흐려져 상품 신뢰도를 깎는다(2026-11-21 제미니 합의). 360p는 실패 재시도용.",
+    "note": "Google AI Pro 계정은 구독 몫 **월 1,000크레딧** + 하루 50(모든 사용자 공통). 2026-12-14 확인. 주력 컷은 720p로 뽑는다 — 360p는 1080 폭으로 늘리면 흐려져 상품 신뢰도를 깎는다(2026-11-21 제미니 합의). 360p는 실패 재시도용.",
     "product_short": { "label": "묘한살림 상품 숏폼 1편", "clips": 2, "seconds_each": 5, "resolution": "720p", "credits": 30, "insert": "열기 1컷 · 사용 장면 1컷(각 1.5~2.5초)" },
     "mary_short": { "label": "메리 짧은 영상 1편", "clips": 1, "seconds_each": 4, "resolution": "720p", "credits": 12, "insert": "춤 1~2초 + 표정 1초" },
     "reserve": { "credits": 8, "note": "다시 뽑기 몫. 실패·정책 차단은 크레딧이 1시간 안에 돌아오지만 재시도 몫은 남겨 둔다." },
-    "budget_check": "초 × 초당 크레딧 × 컷 수가 월 250(무료 플랜은 50)을 넘으면 화면이 경고하고 360p로 내리도록 권한다.",
+    "budget_check": "초 × 초당 크레딧 × 컷 수가 월 1,000(AI Pro 구독 몫)을 넘으면 화면이 경고하고 360p로 내리도록 권한다. 무료 플랜은 하루 50뿐이다.",
     "peak_rule": "KST 23~02시에는 Flow 무료 영상 생성이 막힌다. 이 시간대 오더는 다시 시도하지 말고 DEFERRED(다음 날로 미룸)로 두고 사람에게 알린다."
   },
   "prompts": {

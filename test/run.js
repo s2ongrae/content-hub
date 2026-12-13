@@ -1496,9 +1496,9 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('Flow: 360p 4초 = 4크레딧(1/3 값)', AC.creditCost(4, '360p') === 4);
     ok('Flow: 모르는 해상도는 720p 로 본다', AC.creditCost(4, '1080p') === 12);
     const bud = AC.fitsBudget({ seconds: 5, count: 2 }, '720p');
-    ok('월 250크레딧 예산: 720p 5초 2컷 = 30크레딧 · 남음 220', bud.total === 30 && bud.fits === true && bud.left === 220, bud);
-    ok('예산을 넘으면 fits=false(720p 10초 9컷 = 270)', AC.fitsBudget({ seconds: 10, count: 9 }, '720p').fits === false);
-    ok('무료 플랜 하루 50은 화면 안내용으로 남긴다', AC.FLOW.monthlyCredits === 250 && AC.FLOW.dailyCredits === 50);
+    ok('월 1,000크레딧 예산: 720p 5초 2컷 = 30크레딧 · 남음 970', bud.total === 30 && bud.fits === true && bud.left === 970, bud);
+    ok('예산을 넘으면 fits=false(720p 10초 34컷 = 1,020)', AC.fitsBudget({ seconds: 10, count: 34 }, '720p').fits === false);
+    ok('무료 플랜 하루 50은 화면 안내용으로 남긴다', AC.FLOW.monthlyCredits === 1000 && AC.FLOW.dailyCredits === 50);
 
     const f = AC.buildFlowPrompt({ preset: 'product_scene', subject: 'a ceramic cat bowl', seconds: 4, resolution: '720p' });
     ok('프롬프트에 소재가 들어간다', /a ceramic cat bowl/.test(f.prompt));
@@ -1523,7 +1523,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('1.18배 크롭 흔적이 없다', AC.cropFilter().indexOf('1.18') < 0 && !('cropZoom' in AC.INSERT));
 
     const seed = JSON.parse(fs.readFileSync(path.join(ROOT, 'seeds', 'ai_video_free.json'), 'utf8'));
-    ok('시드: PLUS 월 250 · 무료 플랜 하루 50 · 360p 1 · 720p 3', seed.flow.monthly_credits === 250 && seed.flow.free_plan_daily_credits === 50 && seed.flow.models.omni_flash_1_2.credits_per_second['360p'] === 1 && seed.flow.models.omni_flash_1_2.credits_per_second['720p'] === 3);
+    ok('시드: AI Pro 월 1,000 · 무료 플랜 하루 50 · 360p 1 · 720p 3', seed.flow.monthly_credits === 1000 && seed.flow.tier === 'PRO' && seed.flow.free_plan_daily_credits === 50 && seed.flow.models.omni_flash_1_2.credits_per_second['360p'] === 1 && seed.flow.models.omni_flash_1_2.credits_per_second['720p'] === 3);
     ok('시드: 한국은 워터마크 지역', seed.flow.visible_watermark_regions.indexOf('KR') >= 0);
     ok('시드: ZeroGPU 무료 5분', seed.spaces.quota.free_minutes_per_day === 5);
     ok('시드: animate 모드 두 가지', Object.keys(seed.spaces.wan_animate.modes).length === 2 && !!seed.spaces.wan_animate.modes['Pose Retarget']);
@@ -3482,7 +3482,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('오프라인이면 30초를 기다리지 않고 바로 ERR_OFFLINE', /navigator\.onLine === false/.test(apiSrc) && /ERR_OFFLINE/.test(apiSrc));
     ok('서버가 준 retry_after_ms 를 먼저 존중한다(최대 8초)', /retry_after_ms/.test(apiSrc) && /retryDelayMs\(err, attempt\)/.test(apiSrc) && /Math\.min\(asked, 8000\)/.test(apiSrc));
     ok('기존 재시도 규칙(429/5xx·ERR_BUSY 3회)은 그대로', /RETRY_DELAYS = \[800, 1600, 3200\]/.test(apiSrc));
-    ok('index.html 이 app.js 새 버전을 부른다', /js\/app\.js\?v=20261211a/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
+    ok('index.html 이 app.js 새 버전을 부른다', /js\/app\.js\?v=20261214a/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
   } catch (err) {
     ok('공통 실패·기다림 안내 시험', false, (err && err.stack) || err);
   }
@@ -3687,7 +3687,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('화면: 설명란 해시태그가 운영 트랙 색을 따른다', /trackTagList\(brandTrack, f\)/.test(pvSrc));
     ok('화면: 상품명·사진·특징 3칸은 트랙 패널 밖(사실 카드)에 있다 — 전환해도 지우지 않는다', /const kpEls = slotValues\.map/.test(pvSrc) && pvSrc.indexOf('switchBrand') < pvSrc.indexOf('const kpEls'));
     ok('화면: 트랙을 바꿔도 스튜디오로 넘길 브랜드가 함께 바뀐다', /let brand = brandOfTrack\(brandTrack\)/.test(pvSrc) && /brand = plan\.brand/.test(pvSrc));
-    ok('index.html: 새 화면 캐시 버전(js/app.js · studio.css c)', /js\/app\.js\?v=20261211a/.test(idxSrc) && /css\/studio\.css\?v=20261130b/.test(idxSrc));
+    ok('index.html: 새 화면 캐시 버전(js/app.js · studio.css c)', /js\/app\.js\?v=20261214a/.test(idxSrc) && /css\/studio\.css\?v=20261130b/.test(idxSrc));
 
     /* ⑩ 화면을 실제로 그려 본다(가짜 DOM) — 트랙을 바꿔도 적은 값이 남는지, 실패하면 5단계가 뜨는지 */
     {
@@ -4093,7 +4093,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('api: ig_card_draft_run · ig_card_review 를 부른다', /ig_card_draft_run/.test(apiSrc2) && /ig_card_review/.test(apiSrc2) && /newIdempotencyKey\('igreview'\)/.test(apiSrc2));
     ok('api: 재시도 규칙은 그대로(429/5xx·ERR_BUSY 3회)', /RETRY_DELAYS = \[800, 1600, 3200\]/.test(apiSrc2));
     ok('index.html: studioCanvas 를 새 버전으로 부른다', /studioCanvas\.js\?v=20261130d/.test(fs.readFileSync(path.join(ROOT, 'js', 'createStudio.js'), 'utf8') + qaSrc2));
-    ok('index.html: 새 화면 캐시 버전(app.js · style.css m2-40 · v2-m85)', /js\/app\.js\?v=20261211a/.test(html2) && /css\/style\.css\?v=m2-41/.test(html2) && /v2-m86/.test(html2));
+    ok('index.html: 새 화면 캐시 버전(app.js · style.css m2-40 · v2-m85)', /js\/app\.js\?v=20261214a/.test(html2) && /css\/style\.css\?v=m2-41/.test(html2) && /v2-m87/.test(html2));
     ok('카드뉴스 카드도 innerHTML 을 쓰지 않는다', !/\.innerHTML\s*=|outerHTML|insertAdjacentHTML/.test(qaSrc2));
   } catch (err) {
     ok('인스타 카드뉴스 초안 화면 시험', false, (err && err.stack) || err);
@@ -4329,7 +4329,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     const cssT = fs.readFileSync(path.join(ROOT, 'css', 'style.css'), 'utf8');
     ok('폰 360px: 막대는 100% 폭 · 손가락 끌기는 브라우저 스크롤을 막는다', /\.tl-bar \{[^}]*width: 100%/.test(cssT) && /\.tl-bar \{[^}]*touch-action: none/.test(cssT));
     ok('폰 360px: 9:16 무대는 300px 까지 · 고정 px 폭을 쓰지 않는다', /\.tl-stage \{[^}]*max-width: 300px/.test(cssT) && !/\.tl-(bar|stage|lane)[^{]*\{[^}]*width: (3[7-9]\d|4\d\d)px/.test(cssT));
-    ok('index.html 캐시 버전·빌드 라벨을 올렸다(style m2-40 · v2-m85)', /css\/style\.css\?v=m2-41/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')) && /v2-m86/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
+    ok('index.html 캐시 버전·빌드 라벨을 올렸다(style m2-40 · v2-m85)', /css\/style\.css\?v=m2-41/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')) && /v2-m87/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
 
     /* ⑩ 화면을 실제로 그려 본다(가짜 DOM) — 영상 없이도 컷·자막 트랙이 그려지나 */
     {
@@ -4786,7 +4786,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('화면: 잘렸으면 누를 때 알린다(조용히 잘리지 않게)', /plan\.note/.test(qaSrc2) && /plan\.note/.test(csSrc2));
     ok('app.js 가 새 버전을 부른다(캐시): quickApprove · createStudio',
       /quickApprove\.js\?v=20261130d/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8'))
-      && /createStudio\.js\?v=20261204a/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8')));
+      && /createStudio\.js\?v=20261214a/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8')));
     ok('설계 문서가 저장소에 있다', fs.existsSync(path.join(ROOT, 'docs', 'PHOTOPEA_P1_v1.md')));
   } catch (err) {
     ok('포토피아 열기 링크 시험', false, (err && err.stack) || err);
@@ -5393,7 +5393,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
 
     /* ⑩ 캐시 버전 */
     const idxVm = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-    ok('index.html: 새 화면 캐시 버전(app.js · style.css · 빌드 라벨)을 올렸다', /js\/app\.js\?v=20261211a/.test(idxVm) && /css\/style\.css\?v=m2-41/.test(idxVm) && /v2-m86/.test(idxVm) && /css\/studio\.css\?v=20261130b/.test(idxVm));
+    ok('index.html: 새 화면 캐시 버전(app.js · style.css · 빌드 라벨)을 올렸다', /js\/app\.js\?v=20261214a/.test(idxVm) && /css\/style\.css\?v=m2-41/.test(idxVm) && /v2-m87/.test(idxVm) && /css\/studio\.css\?v=20261130b/.test(idxVm));
   } catch (err) {
     ok('카드에 올린 영상 선택 시험', false, (err && err.stack) || err);
   }

@@ -39,7 +39,7 @@ import { applyBlogRhythm, rhythmStats, lintRhythm, RHYTHM, PRESETS as TONE_PRESE
 import { DISCLOSURE_TEXT, withDisclosureNote, stripProfitLinks } from './blogCompliance.js?v=20261124b';
 import { lintAiTone } from './blogAiTone.js?v=20261127c';
 import { peekSeoSeed, clearSeoSeed } from './blogSeo.js?v=20261123c';
-import { paintAiClip } from './aiClip.js?v=20261123c';
+import { paintAiClip } from './aiClip.js?v=20261214a';
 import { copyText } from './clipboard.js?v=20261126a';
 /* 카드에 올린 영상 선택 · 혼합 순서 · 자막 크기 (2026-11-30, P2) */
 import { videoMediaPanel } from './videoMediaPanel.js?v=20261130b';

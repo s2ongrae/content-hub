@@ -32,6 +32,16 @@
 11. **블로그 초안은 카드·린트까지 한 번에 (2026-11-24)** — 초안을 만들었으면 `tools/blog_card_cli.py --apply`로
    본문·`blog.lint`·`quality_score`를 카드에 남긴다. CLI 판정은 웹 `#/lint`와 같아야 하고 `test/run.js [14]`가 확인한다
    ([`docs/BLOG_CARD_AUTOMATION_v1.md`](docs/BLOG_CARD_AUTOMATION_v1.md)). 발행은 자동으로 누르지 않는다.
+12. **AI 도구는 Google AI Pro 세 가지로 고정 (2026-12-14)** — 구독 혜택은 **웹앱(Gemini 앱·Flow·Flow Music)에서만** 붙고
+   **API 키 한도는 그대로**다(`docs/GEMINI_FREE_TIER_v1.md`).
+   - **B롤 컷 = Flow** — 구독 몫 월 1,000크레딧 + 하루 50(720p 3cr/초). 1~2.5초 무자막 컷만, 720p 를 기본으로.
+   - **BGM = Lyria 3.5** — 인스트루멘탈 30~60초. 무료 BGM 보관함(CC0)으로 톤이 안 맞을 때만 쓰고,
+     쓴 편은 설명란에 `BGM: Lyria 3.5 (AI 생성)` 한 줄을 넣는다. 가사 있는 곡은 쓰지 않는다.
+   - **이미지·스타일 고정 = Nano Banana 3** — 참조 이미지로 커스텀 스타일 `@daejeon`·`@mary`·`@card` 를 만들어 두고 태그로 부른다.
+     글자는 굽지 않고(자막은 렌더가 굽는다), 실존 인물 얼굴·확인 안 된 상품 사진은 만들지 않는다.
+   - **결제 연결 금지** — AI Pro 의 월 $10 Gemini API 크레딧은 Cloud Billing + $5 선불이 필요하다.
+     사람이 결정하기 전에는 붙이지 않는다(에이전트가 결제를 켜지 않는다).
+   세부 프롬프트·음량·확인 날짜: [`docs/AI_PRO_MODELS_v1.md`](docs/AI_PRO_MODELS_v1.md).
 
 ## 판단 기준 (콘텐츠)
 
@@ -44,4 +54,5 @@
 ## 문서
 
 `README.md`(기능·구조) · `DEPLOY_GUIDE.md`(시트+GAS 3분 배포) · `docs/M2_ROADMAP.md`(서버가 받아야 할 것) ·
+`docs/AI_PRO_MODELS_v1.md`(Google AI Pro — Flow·Lyria 3.5·Nano Banana 3 과 결제 경계) ·
 `seeds/series_pack_2026w47.json`(시리즈10편·키워드팩·훅A/B) · `tools/render_series_pack.py`(문서 렌더러)
