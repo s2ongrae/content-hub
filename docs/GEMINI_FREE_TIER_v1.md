@@ -9,14 +9,18 @@
 |---|---|---|---|---|
 | `gas/AiBrief.gs` | 시트 원문을 120자씩 압축해 **하루 1줄 요약**(`AI_Brief` 시트) | `gemini-4-hydrogen`, `gemini-3.8-flash` | 80콜 | 야간 |
 | `gas/IgCardDraft.gs` | `ig_feed_status='queued'` 카드의 **카드뉴스 초안**(슬라이드·캡션·해시태그) | 같음(기본 `gemini-3.8-flash`) | 12콜 | 02:30 |
-| `hub-agent` | **없음** — Gemini API 를 부르지 않습니다. `GEMINI_CONTEXT.md` 는 노트북 규칙 파일 이름일 뿐입니다. | — | — | — |
+| `hub-agent` | **없음** — Gemini API 를 부르지 않습니다. `GEMINI_CONTEXT.md` 는 노트북 규칙 파일 이름일 뿐입니다. 단 노트북의 **`agy` 엔진**(제미나이 작업)은 **계정 OAuth(구독)** 로 붙고 API 키를 쓰지 않습니다 — `GEMINI_API_KEY` 를 노트북 환경에 두면 안 됩니다(hub-agent `AGENTS.md`). | — | — | — |
 
 두 GAS 모듈 모두 `UrlFetchApp` 으로 `generativelanguage.googleapis.com/v1beta/models/<model>:generateContent` 를 직접 부르고,
 키는 **스크립트 속성**(`GEMINI_API_KEY`)에만 있습니다(시트·로그·응답에 값이 나가지 않습니다).
 
-## 2. 무료 티어 기준 (2026-11-29 확인)
+## 2. 무료 티어 기준 (2026-11-29 확인 · 계획은 2026-12-14 Google AI Pro 로 바뀜)
 
-- **Google AI Plus 는 API 크레딧이 아닙니다.** 공식 문서에 "AI Plus 는 Google Developer Program API 크레딧 대상이 아님"이 명시돼 있습니다. Plus 혜택은 Flow·Gemini 앱 같은 **웹앱** 쪽이고, API 키는 일반 무료 티어와 같은 취급입니다. → Plus 를 켜도 API 한도는 늘지 않고, Plus 를 결제해도 API 는 여전히 무료 티어입니다.
+- **구독(Google AI Pro)은 API 크레딧이 아닙니다.** Pro 혜택은 Flow·Gemini 앱 같은 **웹앱** 쪽이고(Flow 는 구독 몫 월 1,000크레딧),
+  API 키는 일반 무료 티어와 같은 취급입니다. → Pro 를 켜도 무료 키의 API 한도는 늘지 않습니다.
+- **예외 하나(2026-12-14 확인): Google AI Pro 는 Google Developer Program 으로 월 $10 Cloud 크레딧을 줍니다.** 다만 이 크레딧은
+  **Cloud Billing 을 붙인 유료 API 키**에만 적용되고 **$5 선불**이 필요합니다. 붙이는 순간 “결제 미연결 = 0원” 가드가 깨지므로
+  **사람이 결정할 때만** 켭니다(코드·에이전트는 결제 상태를 바꾸지 않습니다). → 웹 혜택과 API 를 섞지 않는다: [`AI_PRO_MODELS_v1.md`](AI_PRO_MODELS_v1.md).
 - **결제수단을 연결하지 않은 키는 한도를 넘으면 과금 없이 429 로 끝납니다.** 0원 가드의 핵심은 이 상태를 유지하는 것입니다(코드는 결제 상태를 바꾸지 않습니다).
 - **무료 티어 모델**: `gemini-4-hydrogen`, `gemini-3.8-flash`. `gemini-4-neon/carbon/argon`·`genie-4`·`nano-banana-2.1`·`lyria-3.5` 등은 유료 티어 안내에 나오는 모델이라 무료 키로 부르면 실패합니다.
 - 정확한 분당/일일 수치는 AI Studio 화면에서만 보입니다. 코드는 그 값을 모르므로 **스스로 낮은 쪽에 맞춰** 부릅니다.
@@ -42,6 +46,6 @@
 
 ## 5. 이 문서가 다루지 않는 것
 
-- **Google AI Plus 웹 혜택**(Flow 50크레딧/일 + Plus 200/월, Flow Music Starter 3,000크레딧 등)은 API 로 자동화하지 않습니다. 필요하면 사람이 웹에서 만들고 결과 파일만 드라이브에 넣습니다.
+- **Google AI Pro 웹 혜택**(Flow 월 1,000크레딧 + 하루 50, Flow Music 의 Lyria 3.5, Nano Banana 3 등)은 API 로 자동화하지 않습니다. 필요하면 사람이 웹에서 만들고 결과 파일만 드라이브에 넣습니다([`AI_PRO_MODELS_v1.md`](AI_PRO_MODELS_v1.md)).
 - **Photopea 공식 스크립트**로 카드뉴스·썸네일 템플릿을 보정하는 흐름은 설계 검토 단계입니다(`work/gemini-cli-ai-plus-design-20261129.md`).
 - **Fish Audio 무료 보이스**(`s2.1-pro-free`)는 무료 제공 기한(2026-11-30 까지)이 확인돼 코드 반영을 보류했습니다. 기한이 연장되는지 확인한 뒤 별도로 다룹니다.

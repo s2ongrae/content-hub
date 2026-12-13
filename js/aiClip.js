@@ -1,19 +1,21 @@
 // js/aiClip.js — 무료 AI 클립(구글 Flow·허깅페이스) 프롬프트 빌더 (2026-11-21)
 //
-// 왜 필요한가: 이 계정의 구글 Flow 는 PLUS 구독이라 월 250크레딧(무료 플랜은 하루 50), 허깅페이스 Space 는 ZeroGPU 하루 5분이 공짜다.
+// 왜 필요한가: 이 계정의 구글 Flow 는 **Google AI Pro** 구독이라 구독 몫 **월 1,000크레딧** + 하루 50,
+//   허깅페이스 Space 는 ZeroGPU 하루 5분이 공짜다.
 //   둘 다 '영어 프롬프트 + 무자막' 규칙만 지키면 우리 숏폼에 쓸 짧은 컷이 나온다.
 //   다만 한글·자막은 거의 항상 깨지고, 한국 계정 Flow 결과물엔 워터마크가 붙는다.
 //   그래서 **AI 에서는 무자막 클립만 뽑고**, 자막·내레이션·템플릿은 노트북 렌더(content_render, 토큰 0)가 붙인다.
 //
 // 수치의 원본은 seeds/ai_video_free.json — 이 화면·노트북 도구(notebook-agent/tools/aiclip.js)·시험이 같은 표를 본다.
-//   (Google Flow 고객센터 2026-11-21 확인 + Space 의 /gradio_api/info 실측)
+//   (Google Flow 고객센터 2026-11-21 확인 → 2026-12-14 Google AI Pro 기준 재확인)
 // 원칙: textContent/createElement 만(h() 사용). innerHTML 금지. 폰 360px 가로 스크롤 0.
 'use strict';
 
 export const FLOW = {
-  // 2026-11-21 첫 클립 실측: 이 계정은 PLUS(월 250크레딧, 12/12 12:26 초기화). 무료 플랜은 하루 50.
-  monthlyCredits: 250,
-  dailyCredits: 50,          // 무료 플랜 값 — 예산 계산은 monthlyCredits 를 쓴다
+  // 2026-12-14 Google AI Pro 기준: 구독 몫 월 1,000크레딧(결제 주기 시작에 새로 붙고 이월 없음).
+  //   하루 50은 구독과 무관하게 모두에게 주는 몫이라 예산 계산에 넣지 않는다(넣으면 실제보다 넉넉해 보인다).
+  monthlyCredits: 1000,
+  dailyCredits: 50,          // 모두에게 주는 하루 몫(무료 플랜은 이 값만) — 화면 안내용
   minSeconds: 3,
   maxSecondsFree: 10,
   creditsPerSecond: { '360p': 1, '720p': 3 },
@@ -104,7 +106,7 @@ export function creditCost(seconds, resolution) {
   return Math.round(sec * rate);
 }
 
-/** 이번 달 남은 크레딧으로 이 묶음을 몇 번 뽑을 수 있나(PLUS 월 250 기준). */
+/** 이번 달 남은 크레딧으로 이 묶음을 몇 번 뽑을 수 있나(AI Pro 월 1,000 기준). */
 export function fitsBudget(clips, resolution) {
   const each = creditCost(clips.seconds, resolution);
   const total = each * Math.max(1, Number(clips.count) || 1);
@@ -137,7 +139,7 @@ export function buildFlowPrompt(input) {
   ];
   const notes = [];
   if (resolution === '360p') notes.push('360p 는 1080 폭으로 늘리면 흐려진다 — 꼭 필요한 재시도용으로만.');
-  if (creditCost(seconds, resolution) > FLOW.monthlyCredits) notes.push('월 250크레딧을 넘는다 — 길이나 해상도를 낮춰라.');
+  if (creditCost(seconds, resolution) > FLOW.monthlyCredits) notes.push('월 ' + FLOW.monthlyCredits + '크레딧을 넘는다 — 길이나 해상도를 낮춰라.');
   if (key === 'mary_action') notes.push('메리는 Flow Ingredients 에 메리 사진을 먼저 올리고, 아래 4단 프롬프트를 쓴다.');
   return {
     ok: true,
@@ -183,7 +185,7 @@ export function paintAiClip(host, ctx) {
   const { h, toast } = ctx;
   const wrap = h('div', { class: 'panel st-aiclip' },
     h('h3', null, '🪄 AI 클립 (구글 Flow · 허깅페이스, 무료)'),
-    h('p', { class: 'st-hint', text: 'Flow 는 PLUS 월 250크레딧, 허깅페이스는 ZeroGPU 하루 5분이 공짜입니다. 여기서 만든 영어 프롬프트를 Flow 에 붙여넣고, 나온 무자막 클립을 ①영상 올리기로 가져오세요.' }));
+    h('p', { class: 'st-hint', text: 'Flow 는 Google AI Pro 월 1,000크레딧(+하루 50), 허깅페이스는 ZeroGPU 하루 5분이 공짜입니다. 여기서 만든 영어 프롬프트를 Flow 에 붙여넣고, 나온 무자막 클립을 ①영상 올리기로 가져오세요.' }));
 
   const presetSel = h('select', { class: 'input', 'aria-label': '장면 종류' });
   Object.keys(PRESETS).forEach((k) => presetSel.appendChild(h('option', { value: k, text: PRESETS[k].label })));
@@ -208,7 +210,7 @@ export function paintAiClip(host, ctx) {
       seconds: secondsSel.value, resolution: resSel.value
     });
     out.value = r.prompt;
-    meta.textContent = '이 클립 ' + r.credits + '크레딧 · 월 250크레딧 중 (남는 만큼 다시 뽑기) · ' + r.aspect + ' ' + r.seconds + '초 · ' + r.resolution;
+    meta.textContent = '이 클립 ' + r.credits + '크레딧 · 월 ' + FLOW.monthlyCredits + '크레딧 중 (남는 만큼 다시 뽑기) · ' + r.aspect + ' ' + r.seconds + '초 · ' + r.resolution;
     notes.replaceChildren();
     r.notes.forEach((n) => notes.appendChild(h('p', { class: 'st-hint', text: '· ' + n })));
   };
