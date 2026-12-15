@@ -2537,6 +2537,14 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     const plSz = PL.buildRenderPayload(Object.assign({}, base4, { platform: 'shorts', karaoke: 'sweep' }));
     ok('④ 오더: 고른 [올릴 곳]·[자막 연출]이 그대로 실린다', plSz.ok && plSz.payload.platform === 'shorts' && plSz.payload.karaoke === 'sweep', plSz.payload);
     ok('④ 오더: 자막을 구우면(burn) 값이 살아 있다', plSz.ok && plSz.notes.burn === true);
+    /* 카라오케 크기 · 목소리 정리(2026-12-15) — 노트북엔 있던 값에 화면 버튼을 붙였다. 기본은 싣지 않는다. */
+    ok('④ 오더: 기본(112% · 가볍게)이면 karaoke_scale·voice_clear 키가 없다', (() => { const r = PL.buildRenderPayload(Object.assign({}, base4, { karaokeScale: 112, voiceClear: 'light' })); return r.ok && !('karaoke_scale' in r.payload) && !('voice_clear' in r.payload); })());
+    ok('④ 오더: 고른 [카라오케 크기]·[목소리 정리]가 실린다', (() => { const r = PL.buildRenderPayload(Object.assign({}, base4, { karaokeScale: 120, voiceClear: 'strong' })); return r.ok && r.payload.karaoke_scale === 120 && r.payload.voice_clear === 'strong'; })());
+    ok('④ 오더: 카라오케를 끄면 크기는 싣지 않는다', (() => { const r = PL.buildRenderPayload(Object.assign({}, base4, { karaoke: 'off', karaokeScale: 120 })); return r.ok && r.payload.karaoke === 'off' && !('karaoke_scale' in r.payload); })());
+    ok('④ 오더: 모르는 [목소리 정리]·범위 밖 크기는 막는다', PL.buildRenderPayload(Object.assign({}, base4, { voiceClear: 'max' })).ok === false && PL.buildRenderPayload(Object.assign({}, base4, { karaokeScale: 150 })).ok === false);
+    ok('상태: 옛 카드는 112%·가볍게로 읽고 모르는 값도 기본으로', (() => { const a = PL.normalizeState(null); const b = PL.normalizeState({ karaoke_scale: 999, voice_clear: 'nope' }); const c = PL.normalizeState({ karaoke_scale: 104, voice_clear: 'off' }); return a.karaoke_scale === 112 && a.voice_clear === 'light' && b.karaoke_scale === 112 && b.voice_clear === 'light' && c.karaoke_scale === 104 && c.voice_clear === 'off'; })());
+    ok('화면: [카라오케 크기]·[목소리 정리] 라디오가 있고 값이 상태·오더로 간다', /카라오케 크기 \(말하는 어절\)/.test(fs.readFileSync(path.join(ROOT, 'js', 'produceView.js'), 'utf8')) && /목소리 정리 \(잡음 줄이기\)/.test(fs.readFileSync(path.join(ROOT, 'js', 'produceView.js'), 'utf8')) && /s\.karaoke_scale = c\.id/.test(fs.readFileSync(path.join(ROOT, 'js', 'produceView.js'), 'utf8')) && /s\.voice_clear = c\.id/.test(fs.readFileSync(path.join(ROOT, 'js', 'produceView.js'), 'utf8')) && /karaokeScale: state\.karaoke_scale, voiceClear: state\.voice_clear/.test(fs.readFileSync(path.join(ROOT, 'js', 'produceView.js'), 'utf8')));
+    ok('GAS: voice_clear 허용 값이 노트북 LEVELS 와 같다', /RENDER_VOICE_CLEAR = \['off', 'light', 'strong'\]/.test(fs.readFileSync(path.join(ROOT, 'gas', 'Orders.gs'), 'utf8')));
     ok('④ 오더: 모르는 [올릴 곳]은 보내기 전에 막는다', (() => { const r = PL.buildRenderPayload(Object.assign({}, base4, { platform: 'vue' })); return r.ok === false && r.errors.some((e) => /올릴 곳/.test(e)); })());
     ok('④ 오더: 모르는 [자막 연출]도 막는다', (() => { const r = PL.buildRenderPayload(Object.assign({}, base4, { karaoke: 'boom' })); return r.ok === false && r.errors.some((e) => /자막 연출/.test(e)); })());
     ok('④ 상태: 옛 카드는 기본(all·word)로 읽고, off 는 되돌리기 값으로 보존', (() => { const a = PL.normalizeState(null); const b = PL.normalizeState({ platform: 'off' }); return a.platform === 'all' && a.karaoke === 'word' && b.platform === 'off' && b.platform_choice === 'all'; })());
@@ -2695,6 +2703,8 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
         (swing.listeners.change || []).forEach((f) => f({ target: swing }));
         const hintText = fdWalk(sec).map((n) => String(n.textContent)).join('|');
         ok('④ 화면: 틱톡을 고르면 안내가 그 상자(10자 · 밑단 y1236)로 바뀐다', /밑단 y1236/.test(hintText) && /스윕/.test(hintText));
+        ok('④ 화면: [카라오케 크기] 3 · [목소리 정리] 3 라디오가 그려진다(기본 112·가볍게)', radios('kscale-').map((r) => r.value).join() === '100,112,120' && radios('vclear-').map((r) => r.value).join() === 'light,strong,off'
+          && radios('kscale-').filter((r) => 'checked' in r.attrs)[0].value === '112' && radios('vclear-').filter((r) => 'checked' in r.attrs)[0].value === 'light', radios('kscale-').map((r) => r.value).join() + ' / ' + radios('vclear-').map((r) => r.value).join());
       } finally {
         if (prevWindow === undefined) delete global.window; else global.window = prevWindow;
         if (prevDoc === undefined) delete global.document; else global.document = prevDoc;
@@ -3482,7 +3492,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('오프라인이면 30초를 기다리지 않고 바로 ERR_OFFLINE', /navigator\.onLine === false/.test(apiSrc) && /ERR_OFFLINE/.test(apiSrc));
     ok('서버가 준 retry_after_ms 를 먼저 존중한다(최대 8초)', /retry_after_ms/.test(apiSrc) && /retryDelayMs\(err, attempt\)/.test(apiSrc) && /Math\.min\(asked, 8000\)/.test(apiSrc));
     ok('기존 재시도 규칙(429/5xx·ERR_BUSY 3회)은 그대로', /RETRY_DELAYS = \[800, 1600, 3200\]/.test(apiSrc));
-    ok('index.html 이 app.js 새 버전을 부른다', /js\/app\.js\?v=20261214a/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
+    ok('index.html 이 app.js 새 버전을 부른다', /js\/app\.js\?v=20261215a/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
   } catch (err) {
     ok('공통 실패·기다림 안내 시험', false, (err && err.stack) || err);
   }
@@ -3687,7 +3697,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('화면: 설명란 해시태그가 운영 트랙 색을 따른다', /trackTagList\(brandTrack, f\)/.test(pvSrc));
     ok('화면: 상품명·사진·특징 3칸은 트랙 패널 밖(사실 카드)에 있다 — 전환해도 지우지 않는다', /const kpEls = slotValues\.map/.test(pvSrc) && pvSrc.indexOf('switchBrand') < pvSrc.indexOf('const kpEls'));
     ok('화면: 트랙을 바꿔도 스튜디오로 넘길 브랜드가 함께 바뀐다', /let brand = brandOfTrack\(brandTrack\)/.test(pvSrc) && /brand = plan\.brand/.test(pvSrc));
-    ok('index.html: 새 화면 캐시 버전(js/app.js · studio.css c)', /js\/app\.js\?v=20261214a/.test(idxSrc) && /css\/studio\.css\?v=20261130b/.test(idxSrc));
+    ok('index.html: 새 화면 캐시 버전(js/app.js · studio.css c)', /js\/app\.js\?v=20261215a/.test(idxSrc) && /css\/studio\.css\?v=20261130b/.test(idxSrc));
 
     /* ⑩ 화면을 실제로 그려 본다(가짜 DOM) — 트랙을 바꿔도 적은 값이 남는지, 실패하면 5단계가 뜨는지 */
     {
@@ -4093,7 +4103,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('api: ig_card_draft_run · ig_card_review 를 부른다', /ig_card_draft_run/.test(apiSrc2) && /ig_card_review/.test(apiSrc2) && /newIdempotencyKey\('igreview'\)/.test(apiSrc2));
     ok('api: 재시도 규칙은 그대로(429/5xx·ERR_BUSY 3회)', /RETRY_DELAYS = \[800, 1600, 3200\]/.test(apiSrc2));
     ok('index.html: studioCanvas 를 새 버전으로 부른다', /studioCanvas\.js\?v=20261130d/.test(fs.readFileSync(path.join(ROOT, 'js', 'createStudio.js'), 'utf8') + qaSrc2));
-    ok('index.html: 새 화면 캐시 버전(app.js · style.css m2-40 · v2-m85)', /js\/app\.js\?v=20261214a/.test(html2) && /css\/style\.css\?v=m2-41/.test(html2) && /v2-m87/.test(html2));
+    ok('index.html: 새 화면 캐시 버전(app.js · style.css m2-40 · v2-m85)', /js\/app\.js\?v=20261215a/.test(html2) && /css\/style\.css\?v=m2-41/.test(html2) && /v2-m88/.test(html2));
     ok('카드뉴스 카드도 innerHTML 을 쓰지 않는다', !/\.innerHTML\s*=|outerHTML|insertAdjacentHTML/.test(qaSrc2));
   } catch (err) {
     ok('인스타 카드뉴스 초안 화면 시험', false, (err && err.stack) || err);
@@ -4329,7 +4339,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     const cssT = fs.readFileSync(path.join(ROOT, 'css', 'style.css'), 'utf8');
     ok('폰 360px: 막대는 100% 폭 · 손가락 끌기는 브라우저 스크롤을 막는다', /\.tl-bar \{[^}]*width: 100%/.test(cssT) && /\.tl-bar \{[^}]*touch-action: none/.test(cssT));
     ok('폰 360px: 9:16 무대는 300px 까지 · 고정 px 폭을 쓰지 않는다', /\.tl-stage \{[^}]*max-width: 300px/.test(cssT) && !/\.tl-(bar|stage|lane)[^{]*\{[^}]*width: (3[7-9]\d|4\d\d)px/.test(cssT));
-    ok('index.html 캐시 버전·빌드 라벨을 올렸다(style m2-40 · v2-m85)', /css\/style\.css\?v=m2-41/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')) && /v2-m87/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
+    ok('index.html 캐시 버전·빌드 라벨을 올렸다(style m2-40 · v2-m85)', /css\/style\.css\?v=m2-41/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')) && /v2-m88/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
 
     /* ⑩ 화면을 실제로 그려 본다(가짜 DOM) — 영상 없이도 컷·자막 트랙이 그려지나 */
     {
@@ -4786,7 +4796,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('화면: 잘렸으면 누를 때 알린다(조용히 잘리지 않게)', /plan\.note/.test(qaSrc2) && /plan\.note/.test(csSrc2));
     ok('app.js 가 새 버전을 부른다(캐시): quickApprove · createStudio',
       /quickApprove\.js\?v=20261130d/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8'))
-      && /createStudio\.js\?v=20261214a/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8')));
+      && /createStudio\.js\?v=20261215a/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8')));
     ok('설계 문서가 저장소에 있다', fs.existsSync(path.join(ROOT, 'docs', 'PHOTOPEA_P1_v1.md')));
   } catch (err) {
     ok('포토피아 열기 링크 시험', false, (err && err.stack) || err);
@@ -5393,7 +5403,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
 
     /* ⑩ 캐시 버전 */
     const idxVm = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-    ok('index.html: 새 화면 캐시 버전(app.js · style.css · 빌드 라벨)을 올렸다', /js\/app\.js\?v=20261214a/.test(idxVm) && /css\/style\.css\?v=m2-41/.test(idxVm) && /v2-m87/.test(idxVm) && /css\/studio\.css\?v=20261130b/.test(idxVm));
+    ok('index.html: 새 화면 캐시 버전(app.js · style.css · 빌드 라벨)을 올렸다', /js\/app\.js\?v=20261215a/.test(idxVm) && /css\/style\.css\?v=m2-41/.test(idxVm) && /v2-m88/.test(idxVm) && /css\/studio\.css\?v=20261130b/.test(idxVm));
   } catch (err) {
     ok('카드에 올린 영상 선택 시험', false, (err && err.stack) || err);
   }

@@ -20,7 +20,7 @@ import {
   FONT_STACK, BUILTIN_FONT, FONT_LICENSES, checkFontLicense, fontLabel, fontRenderNote,
   isBuiltinFont, canvasFontFamily, customFontAlias
 } from './designModel.js?v=20261130d';
-import { listFonts, uploadFont, fetchFontBytes, isFontFile } from './uploadVideo.js?v=20261130d';
+import { listFonts, uploadFont, fetchFontBytes, isFontFile } from './uploadVideo.js?v=20261215a';
 import { wrapText } from './wrapKo.js?v=20261127c';
 import * as SZ from './safezone.js?v=20261129b';
 
