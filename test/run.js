@@ -110,6 +110,20 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     vm.runInContext(fs.readFileSync(path.join(ROOT, 'gas', 'PostDetail.gs'), 'utf8'), gasCtx, { filename: 'PostDetail.gs' });
     ok('GAS TRACK_CHANNELS = seeds/track_channels.json', same(JSON.parse(JSON.stringify(vm.runInContext('TRACK_CHANNELS', gasCtx))), seed));
     ok('수집기 TRACK_CHANNELS = seeds/track_channels.json', same(require(path.join(ROOT, 'tools', 'analytics', 'lib', 'channels.js')).TRACK_CHANNELS, seed));
+
+    /* 스레드(Threads) 글 초안(2026-12-15) — 블로그 원고 → 500자·주제 태그 1개 · 대전 청년만 · 팩트 슬롯 차단 */
+    const th = await imp('threadsPost.js');
+    const blogBodyT = '봉명동 골목 안쪽에 있는 작은 이자카야예요.\n[사진1]\n하이볼이 6천원이라 부담이 없었어요.\n\n#대전맛집 #봉명동\n사장님이 직접 굽는 닭꼬치가 제일 맛있었어요. 줄이 길어요.\n주차는 근처 공영주차장을 쓰면 돼요.';
+    const t1 = th.buildThreadsDraft({ brand: 'daejeon_youth', title: '봉명동 이자카야 하이볼 6천원', body: blogBodyT, blogUrl: 'https://blog.naver.com/youth-daejeon/123', keywords: '봉명동 맛집, 대전 이자카야' });
+    ok('스레드: 대전 청년 원고로 500자 안 초안을 만든다', t1.ok && t1.chars <= th.THREADS_MAX && /^봉명동 이자카야 하이볼 6천원\n/.test(t1.text) && /blog\.naver\.com\/youth-daejeon\/123/.test(t1.text), t1);
+    ok('스레드: 주제 태그는 하나(첫 해시태그·공백 없이)', t1.topic === '봉명동맛집' && (t1.text.match(/#/g) || []).length === 1, t1.topic);
+    ok('스레드: 자리 표시·해시태그 줄은 옮기지 않는다', t1.ok && t1.text.indexOf('[사진1]') < 0 && t1.text.indexOf('#대전맛집') < 0);
+    ok('스레드: 김메리 트랙은 만들지 않는다', th.buildThreadsDraft({ brand: 'ppiyak_kimmary', title: '메리', body: '메리가 잔다' }).ok === false);
+    ok('스레드: 빈 팩트 칸 [ ] 이 있으면 만들지 않는다', th.buildThreadsDraft({ brand: 'daejeon_youth', title: '가격', body: '하이볼은 [ ]원이에요.' }).ok === false);
+    ok('스레드: 블로그 링크가 없으면 자리를 남기고 알린다', (() => { const r = th.buildThreadsDraft({ brand: 'daejeon_youth', title: '제목', body: blogBodyT }); return r.ok && r.text.indexOf(th.THREADS_LINK_PLACEHOLDER) >= 0 && r.warnings.some((w) => /링크/.test(w)); })());
+    ok('스레드: 협찬 글은 맨 앞에 [협찬] 을 붙인다', (() => { const r = th.buildThreadsDraft({ brand: 'daejeon_youth', title: '신메뉴 시식', body: '가게에서 음식을 제공받아 작성한 글입니다.\n국물이 진했어요.' }); return r.ok && /^\[협찬\] /.test(r.text); })());
+    ok('스레드: 긴 원고도 500자를 넘지 않게 줄을 뺀다', (() => { const long = Array.from({ length: 30 }, (_, k) => k + '번째 문단은 아주 길게 이어지는 설명 문장이라 스레드에 다 들어가지 않습니다 그래서 줄여야 해요.').join('\n'); const r = th.buildThreadsDraft({ brand: 'daejeon_youth', title: '긴 글', body: long, blogUrl: 'https://blog.naver.com/a/1' }); return r.ok && r.chars <= 500; })());
+    ok('스레드: 카드 상세에 초안·복사 버튼을 붙였다(대전 청년만)', (() => { const a = fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8'); return /buildThreadsDraft\(/.test(a) && /스레드 글 복사/.test(a) && /=== 'daejeon_youth' && \(blogBody\.trim\(\)/.test(a); })());
     ok('트랙 B = 쇼츠·릴스·클립 3개', same(seed.ppiyak_kimmary, ['shorts', 'reels', 'clip']));
     ok('트랙 A = 6개(블로그·쇼츠·릴스·피드·클립·당근)', same(seed.daejeon_youth, ['blog', 'shorts', 'reels', 'feed', 'clip', 'daangn']));
 
