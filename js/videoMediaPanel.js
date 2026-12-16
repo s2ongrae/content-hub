@@ -19,7 +19,7 @@ import {
   tc, formatBytes, checkPickFile, captionsOf, karaokeToggle, mediaToSequence, mediaNotes, previewBox,
   CAPTION_SIZE_DEFAULT
 } from './videoMediaPlan.js?v=20261130b';
-import { listUploads } from './uploadVideo.js?v=20261130d';
+import { listUploads } from './uploadVideo.js?v=20261215a';
 import { choicePlatform } from './safezone.js?v=20261129b';
 
 /* 원본 파일 · 이 브라우저 메모리에만 둔다(카드에는 이름만 남는다). 새로고침하면 사라진다. */

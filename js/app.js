@@ -20,12 +20,13 @@ import { loadDaangnSeed } from './daangnView.js?v=20261123k';
 import { getAnalytics } from './analyticsView.js?v=20261126c';
 import { channelRows, cardTotals, compact, daangnWarnings, daangnGoal } from './cardPerf.js?v=20261123k';
 import { renderCreateView } from './create-view.js?v=20261126c';
-import { renderCreateStudio } from './createStudio.js?v=20261214a';
+import { renderCreateStudio } from './createStudio.js?v=20261215a';
 import { mountSeasonCard } from './seasonView.js?v=20261207a';
 import { renderProductView } from './productView.js?v=20261130d';
 import { renderBlogView, loadBlogStats } from './blogView.js?v=20261127c';
 import { draftSection, draftPreview } from './draftView.js?v=20261127c';
-import { produceSection } from './produceView.js?v=20261214a';
+import { produceSection } from './produceView.js?v=20261215a';
+import { buildThreadsDraft, THREADS_MAX } from './threadsPost.js?v=20261215a';
 import {
   LINK_CHANNELS, LINK_LABEL, parseLinkText, identifyChannel, matchesChannel,
   auditLinks, auditSummary, linkPatch, publishGuard
@@ -2017,6 +2018,31 @@ function sourceSection(contentId, d, m, payload, dlg) {
           + 'font:inherit;font-size:13.5px;line-height:1.8;color:var(--tx)',
         text: blogBody
       })));
+  }
+
+  /* 스레드(Threads) 글 초안(2026-12-15) — 대전 청년 블로그 원고를 스레드용 짧은 글(500자·주제 태그 1개)로 줄인다.
+     올리는 건 사람이다: 복사해서 스레드 앱에 붙인다. 규칙은 js/threadsPost.js. */
+  if ((m.brand || state.brand) === 'daejeon_youth' && (blogBody.trim() || (blogDoc && blogDoc.title))) {
+    const td = buildThreadsDraft({
+      brand: 'daejeon_youth', title: (blogDoc && blogDoc.title) || m.blog_title || m.place_name || '', body: blogBody,
+      blogUrl: m.blog_url || '', hashtags: blogDoc && blogDoc.hashtags, keywords: m.target_keywords || ''
+    });
+    const tBox = h('details', { style: 'margin-top:14px' },
+      h('summary', { style: 'font-size:13px;font-weight:700;cursor:pointer',
+        text: '🧵 스레드 글 초안' + (td.ok ? ' · ' + td.chars + '/' + THREADS_MAX + '자' : ' · 아직 못 만들어요') }));
+    if (td.ok) {
+      tBox.appendChild(h('pre', {
+        style: 'margin-top:8px;white-space:pre-wrap;word-break:break-word;background:var(--bg-soft);border:1px solid var(--line);'
+          + 'border-radius:12px;padding:12px 14px;font:inherit;font-size:13.5px;line-height:1.7;color:var(--tx)',
+        text: td.text }));
+      tBox.appendChild(h('div', { style: 'margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center' },
+        copyButton(h, td.text, toast, { label: '스레드 글 복사' }),
+        h('span', { class: 'hint', text: '스레드 앱에 붙여 넣고 올려 주세요 · 주제 태그 ' + (td.topic ? '#' + td.topic : '없음') + ' · 블로그 발행 다음 날 올리면 블로그 첫 노출을 나눠 먹지 않아요.' })));
+    } else {
+      tBox.appendChild(h('p', { class: 'hint', style: 'margin-top:8px', text: td.reason }));
+    }
+    td.warnings.forEach((w) => tBox.appendChild(h('p', { class: 'hint', style: 'margin-top:4px', text: '▪ ' + w })));
+    wrap.appendChild(tBox);
   }
 
   if (payload) {

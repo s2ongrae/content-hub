@@ -21,8 +21,8 @@
 
 import { api } from './api.js';
 import { openSeriesTab } from './seriesView.js?v=20261130h';
-import { buildEDL } from './yt/edl.js?v=20261130d';
-import { uploadVideo, listUploads, deleteUpload, uploadVoice } from './uploadVideo.js?v=20261130d';
+import { buildEDL } from './yt/edl.js?v=20261215a';
+import { uploadVideo, listUploads, deleteUpload, uploadVoice } from './uploadVideo.js?v=20261215a';
 import {
   STEPS, PROFILES, MAX_INPUTS, MAX_CUTS, finishOf, reviewSteps, normalizeState, parseInputs, buildRenderPayload,
   parseReport, reportIsFresh, compareStandard, stepStatus, orderStatusLabel, normalizeCues, SUB_STYLES, MAX_CUES_INLINE,
@@ -30,8 +30,9 @@ import {
   cutsFromEdl, cutSummary, cutsForOrder, checkUploadFile, formatBytes,
   buildStagePayload, ORDER_KEY_OF_STEP, BGM_NAME_RE, BGM_QUICK_TERMS, fmtDuration, cleanBgmQuery, RESULT_NAME_RE,
   MOTION_IDS, MOTION_LABELS, buildRecordingCard, checkVoiceFile, voiceLengthGap, VOICE_LONG_WARN_S,
-  PACE_IDS, PACE_LABELS, PACE_NOTES, PLATFORM_CHIPS, platformOfChoice
-} from './produceLogic.js?v=20261130d';
+  PACE_IDS, PACE_LABELS, PACE_NOTES, PLATFORM_CHIPS, platformOfChoice,
+  KARAOKE_SCALE_CHOICES, VOICE_CLEAR_CHOICES
+} from './produceLogic.js?v=20261215a';
 import { analyzeSrt, textHash } from './srtRules.js?v=20261127c';
 import { readStudio, mergeFormat } from './studioLogic.js?v=20261130d';
 import { TEMPLATE_IDS, TEMPLATE_LABELS, templateHint, HOOK_POSITIONS, HOOK_HOLDS, DEFAULT_HOOK_POS, DEFAULT_HOOK_HOLD, checkHookForm, HOOK_QUESTION } from './videoTemplate.js?v=20261126c';
@@ -901,6 +902,8 @@ export function produceSection(ctx) {
         , design: state.design
         // 올릴 곳 · 자막 연출(2026-11-29) — 기본(all · word)이면 싣지 않는다(노트북 기본값과 같다).
         , platform: state.platform, karaoke: state.karaoke
+        // 카라오케 크기 · 목소리 정리(2026-12-15) — 기본(112 · 가볍게)이면 싣지 않는다.
+        , karaokeScale: state.karaoke_scale, voiceClear: state.voice_clear
         // 쇼핑커넥트 QR(2026-11-30) — 카드에 링크가 있으면 그 자리에 굽는다(없으면 키를 만들지 않는다).
         , qrOverlay: qrNowOf().ok ? qrNowOf().qr_overlay : undefined
       });
@@ -977,6 +980,28 @@ export function produceSection(ctx) {
             onchange: () => { change((s) => { s.karaoke = c.id; }); paintList(); } }),
           h('span', { text: c.label })))),
       h('span', { class: 'pr-check-s', text: (KARAOKE_CHOICES.filter((c) => c.id === karaokeNow)[0] || {}).note || '' })));
+    /* 카라오케 크기 · 목소리 정리(2026-12-15) — 노트북엔 있었는데 화면에 버튼이 없던 두 가지.
+       ④ 완제품과 ⑥ 마무리가 같은 상태를 읽는다(buildStagePayload 도 같은 값을 싣는다). */
+    const scaleNow = typeof state.karaoke_scale === 'number' ? state.karaoke_scale : 112;
+    if (karaokeNow !== 'off') {
+      box.append(h('div', { class: 'pr-field' },
+        h('span', { class: 'pr-label', text: '카라오케 크기 (말하는 어절)' }),
+        h('div', { class: 'pr-row', role: 'radiogroup', 'aria-label': '카라오케 크기' },
+          ...KARAOKE_SCALE_CHOICES.map((c) => h('label', { class: 'pr-radio' },
+            h('input', { type: 'radio', name: 'kscale-' + contentId, value: String(c.id), checked: scaleNow === c.id ? '' : null,
+              onchange: () => { change((s) => { s.karaoke_scale = c.id; }); paintList(); } }),
+            h('span', { text: c.label + ' ' + c.id + '%' })))),
+        h('span', { class: 'pr-check-s', text: (KARAOKE_SCALE_CHOICES.filter((c) => c.id === scaleNow)[0] || {}).note || '' })));
+    }
+    const vcNow = state.voice_clear || 'light';
+    box.append(h('div', { class: 'pr-field' },
+      h('span', { class: 'pr-label', text: '목소리 정리 (잡음 줄이기)' }),
+      h('div', { class: 'pr-row', role: 'radiogroup', 'aria-label': '목소리 정리' },
+        ...VOICE_CLEAR_CHOICES.map((c) => h('label', { class: 'pr-radio' },
+          h('input', { type: 'radio', name: 'vclear-' + contentId, value: c.id, checked: vcNow === c.id ? '' : null,
+            onchange: () => { change((s) => { s.voice_clear = c.id; }); paintList(); } }),
+          h('span', { text: c.label })))),
+      h('span', { class: 'pr-check-s', text: ((VOICE_CLEAR_CHOICES.filter((c) => c.id === vcNow)[0] || {}).note || '') + ' · BGM 에는 걸지 않아요.' })));
 
     // 채널 템플릿(2026-11-21) — 상단 뱃지·2줄 제목·오프닝 훅·아웃트로. ASS 한 장에 자막과 함께 굽는다.
     const tHint = templateHint(brand, state.template);

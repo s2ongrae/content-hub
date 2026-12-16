@@ -223,6 +223,7 @@ const RENDER_QR_URL_RE = /^https:\/\/naver\.me\/[A-Za-z0-9_-]{1,64}$/;
 const RENDER_KARAOKE = ['word', 'sweep', 'off'];
 const RENDER_KARAOKE_SCALE_MIN = 100;
 const RENDER_KARAOKE_SCALE_MAX = 120;
+const RENDER_VOICE_CLEAR = ['off', 'light', 'strong'];   // 목소리 정리 — 노트북 lib/voice_chain.js LEVELS
 /* 글자 디자인(2026-11-29 후속) — ⑤⑥ 마무리도 옮긴 자막 자리를 굽는다(design > 세이프존).
    모양은 js/designModel.js ↔ 노트북 lib/design.js 한 쌍이 정한다. 허브 GAS 가 다시 만들면 세 번째 사본이
    생겨 미리보기와 결과가 갈라지므로, 여기서는 객체인지·큐 한도 안인지만 보고 그대로 넘긴다. */
@@ -431,6 +432,12 @@ function hubRenderSafezone_(payload, out, bad) {
       throw bad('karaoke_scale 은 ' + RENDER_KARAOKE_SCALE_MIN + '~' + RENDER_KARAOKE_SCALE_MAX + ' 사이 숫자여야 합니다.');
     }
     out.karaoke_scale = Math.round(v);
+  }
+  // 목소리 정리(2026-12-15) — 노트북 lib/voice_chain.js LEVELS 와 같은 값. 기본(light)은 싣지 않는다.
+  if (payload.voice_clear !== undefined && payload.voice_clear !== null && payload.voice_clear !== '') {
+    const vc = String(payload.voice_clear).trim().toLowerCase();
+    if (RENDER_VOICE_CLEAR.indexOf(vc) === -1) throw bad('voice_clear 는 ' + RENDER_VOICE_CLEAR.join(' · ') + ' 중 하나여야 합니다.');
+    if (vc !== 'light') out.voice_clear = vc;
   }
   return out;
 }

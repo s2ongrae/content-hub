@@ -13,9 +13,9 @@
  * 영상 바이트를 읽거나 보내는 일은 js/uploadVideo.js 가 한다(여기는 계산만).
  */
 
-import { tcToSec } from './yt/edl.js?v=20261130d';
+import { tcToSec } from './yt/edl.js?v=20261215a';
 import { buildTemplateFields, TEMPLATE_IDS } from './videoTemplate.js?v=20261126c';
-import { hasDesign, normalizeDesign, defaultDesign, KARAOKE_DEFAULT, KARAOKE_IDS, normalizeKaraoke } from './designModel.js?v=20261130d';
+import { hasDesign, normalizeDesign, defaultDesign, KARAOKE_DEFAULT, KARAOKE_IDS, normalizeKaraoke, KARAOKE_SCALE_DEFAULT } from './designModel.js?v=20261130d';
 import { MODES as PLATFORM_MODES, choicePlatform } from './safezone.js?v=20261129b';
 import { normalizeQrOverlay } from './shoppingConnect.js?v=20261130a';
 import { isDeployGap } from './uiState.js?v=20261126a';
@@ -34,6 +34,32 @@ export const SUB_STYLES = ['auto', 'shorts', 'long'];   // 자막 스타일 — 
 export const PLATFORM_DEFAULT = 'all';
 export const PLATFORM_CHIPS = ['all', 'reels', 'shorts', 'tiktok', 'clip'];   // 칩 id(클립→all 로 굽는다)
 export const KARAOKE_DEFAULT_ID = KARAOKE_DEFAULT;
+/* 카라오케 크기 · 목소리 정리(2026-12-15) — 노트북 lib/karaoke.js(karaoke_scale 100~120, 기본 112)·
+   lib/voice_chain.js(LEVELS off·light·strong, 기본 light) 와 같은 값. 노트북엔 있었지만 화면에 버튼이 없었다.
+   기본값은 싣지 않는다(노트북 기본값과 같아 예전 카드의 오더는 글자까지 같다). */
+export const KARAOKE_SCALE_CHOICES = [
+  { id: 100, label: '그대로', note: '말하는 어절도 크기는 그대로 — 색만 바뀐다' },
+  { id: KARAOKE_SCALE_DEFAULT, label: '기본', note: '말하는 어절을 ' + KARAOKE_SCALE_DEFAULT + '%로 살짝 키운다(지금까지와 같다)' },
+  { id: 120, label: '크게', note: '말하는 어절을 120%로 — 한 줄이 짧은 숏폼에서 더 눈에 띈다' }
+];
+export const KARAOKE_SCALE_MIN = 100;
+export const KARAOKE_SCALE_MAX = 120;
+export const VOICE_CLEAR_CHOICES = [
+  { id: 'light', label: '가볍게', note: '잡음 조금 줄이고 목소리를 또렷하게(기본 — 지금까지와 같다)' },
+  { id: 'strong', label: '강하게', note: '바람·차 소리처럼 잡음이 많거나 목소리가 작을 때' },
+  { id: 'off', label: '끔', note: '현장음 그대로 — 음악·공연처럼 소리 자체가 내용일 때' }
+];
+export const VOICE_CLEAR_IDS = VOICE_CLEAR_CHOICES.map((c) => c.id);
+export const VOICE_CLEAR_DEFAULT = 'light';
+export function normalizeVoiceClear(v) {
+  const k = String(v == null ? '' : v).trim().toLowerCase();
+  return VOICE_CLEAR_IDS.indexOf(k) >= 0 ? k : VOICE_CLEAR_DEFAULT;
+}
+export function normalizeKaraokeScale(v) {
+  const n = Number(v);
+  if (v === '' || v === null || v === undefined || !isFinite(n) || n < KARAOKE_SCALE_MIN || n > KARAOKE_SCALE_MAX) return KARAOKE_SCALE_DEFAULT;
+  return Math.round(n);
+}
 
 /** 칩 id → 오더 platform. 모르는 칩·빈 값은 기본(all). */
 export function platformOfChoice(id) {
@@ -143,7 +169,7 @@ export function defaultMake() { return { burn: true, ai_notice: true, bgm: '', b
 export function defaultSrt() { return { confirmed: false, skipped: false, ai: true, hash: '', cues: 0, at: '' }; }
 
 export function defaultState() {
-  return { v: 1, inputs: [], profile: 'captions', crop_x: '', plan: false, cuts: false, cut_list: [], cut_input: '', srt: defaultSrt(), make: defaultMake(), order_tr: null, order_fin: null, fin_report: null, review: {}, render: null, burn: true, narrate: false, sub_style: 'auto', voice: '', voice_mode: 'tts', voice_file: '', voice_offset_ms: 0, voice_fallback_tts: false, voice_meta: null, template: 'auto', title: '', badge: '', hook: '', hook_sub: '', outro: '', hook_pos: '', hook_hold: '', frame_lock: false, frame_lock_image: '', frame_lock_seconds: '', motion: 'auto', motion_quality: 'standard', pace: 'standard', design: null, platform: 'all', platform_choice: 'all', karaoke: KARAOKE_DEFAULT };
+  return { v: 1, inputs: [], profile: 'captions', crop_x: '', plan: false, cuts: false, cut_list: [], cut_input: '', srt: defaultSrt(), make: defaultMake(), order_tr: null, order_fin: null, fin_report: null, review: {}, render: null, burn: true, narrate: false, sub_style: 'auto', voice: '', voice_mode: 'tts', voice_file: '', voice_offset_ms: 0, voice_fallback_tts: false, voice_meta: null, template: 'auto', title: '', badge: '', hook: '', hook_sub: '', outro: '', hook_pos: '', hook_hold: '', frame_lock: false, frame_lock_image: '', frame_lock_seconds: '', motion: 'auto', motion_quality: 'standard', pace: 'standard', design: null, platform: 'all', platform_choice: 'all', karaoke: KARAOKE_DEFAULT, karaoke_scale: KARAOKE_SCALE_DEFAULT, voice_clear: VOICE_CLEAR_DEFAULT };
 }
 
 /** 저장된 값을 믿지 않고 모양을 다시 맞춘다(손상·옛 버전 방어). */
@@ -207,6 +233,9 @@ export function normalizeState(raw, brand) {
   const plChoice = String(raw.platform_choice == null ? '' : raw.platform_choice).trim().toLowerCase();
   s.platform_choice = PLATFORM_CHIPS.indexOf(plChoice) >= 0 ? plChoice : (PLATFORM_CHIPS.indexOf(pl) >= 0 ? pl : 'all');
   s.karaoke = normalizeKaraoke(raw.karaoke);
+  // 카라오케 크기 · 목소리 정리(2026-12-15) — 옛 저장값에는 없으므로 비면 기본(112 · light).
+  s.karaoke_scale = normalizeKaraokeScale(raw.karaoke_scale);
+  s.voice_clear = normalizeVoiceClear(raw.voice_clear);
   // 글자 디자인·워터마크(2026-11-25) — 기본값(워터마크 ON)과 같으면 null 로 둔다.
   //   null 이면 '기본값'이라는 뜻이고, 렌더는 기본값으로 워터마크를 넣는다(카드 payload 를 키우지 않는다).
   (function () {
@@ -390,7 +419,7 @@ export function normalizeCues(raw, label, opts) {
 }
 
 /** 오더 payload 만들기 — 계약 v1(+ cuts·자막·내레이션). 하나라도 어긋나면 { ok:false, errors }. */
-export function buildRenderPayload({ contentId, brand, inputs, profile, cropX, cuts, fit, captions, narration, burnSubtitles, subStyle, narrate, payloadSource, voice, voiceMode, voiceFile, voiceOffsetMs, voiceFallback, template, title, badge, hook, hookSub, outro, hookPos, hookHold, frameLock, frameLockImage, frameLockSeconds, motion, motionQuality, pace, design, platform, karaoke, qrOverlay }) {
+export function buildRenderPayload({ contentId, brand, inputs, profile, cropX, cuts, fit, captions, narration, burnSubtitles, subStyle, narrate, payloadSource, voice, voiceMode, voiceFile, voiceOffsetMs, voiceFallback, template, title, badge, hook, hookSub, outro, hookPos, hookHold, frameLock, frameLockImage, frameLockSeconds, motion, motionQuality, pace, design, platform, karaoke, karaokeScale, voiceClear, qrOverlay }) {
   const errors = [];
   if (!CONTENT_ID_RE.test(String(contentId || ''))) errors.push('콘텐츠 ID 형식이 맞지 않아요(영문·숫자·_·- 40자 이내)');
   if (brand !== 'daejeon_youth' && brand !== 'ppiyak_kimmary') errors.push('트랙을 알 수 없어요');
@@ -514,6 +543,15 @@ export function buildRenderPayload({ contentId, brand, inputs, profile, cropX, c
   const kr = String(karaoke == null ? '' : karaoke).trim().toLowerCase();
   if (kr && KARAOKE_IDS.indexOf(kr) < 0) errors.push('[자막 연출]은 ' + KARAOKE_IDS.join(' · ') + ' 중 하나여야 해요');
   else if (kr && kr !== KARAOKE_DEFAULT_ID) payload.karaoke = kr;
+  // 카라오케 크기 · 목소리 정리(2026-12-15) — 기본(112 · light)은 싣지 않는다. 카라오케를 끄면 크기는 의미가 없어 싣지 않는다.
+  if (karaokeScale !== undefined && karaokeScale !== null && karaokeScale !== '') {
+    const ks = Number(karaokeScale);
+    if (!isFinite(ks) || ks < KARAOKE_SCALE_MIN || ks > KARAOKE_SCALE_MAX) errors.push('[카라오케 크기]는 ' + KARAOKE_SCALE_MIN + '~' + KARAOKE_SCALE_MAX + '% 사이여야 해요');
+    else if (Math.round(ks) !== KARAOKE_SCALE_DEFAULT && (kr || KARAOKE_DEFAULT_ID) !== 'off') payload.karaoke_scale = Math.round(ks);
+  }
+  const vc = String(voiceClear == null ? '' : voiceClear).trim().toLowerCase();
+  if (vc && VOICE_CLEAR_IDS.indexOf(vc) < 0) errors.push('[목소리 정리]는 ' + VOICE_CLEAR_IDS.join(' · ') + ' 중 하나여야 해요');
+  else if (vc && vc !== VOICE_CLEAR_DEFAULT) payload.voice_clear = vc;
   /* QR 오버레이(2026-11-30) — 쇼핑커넥트 카드의 QR 자리(1080×1920 픽셀)를 그대로 싣는다.
      노트북이 이 자리에 QR 픽셀을 굽는다(⑥ 마무리도 같은 키를 싣는다 — 안 실으면 마무리에서 QR 이 사라진다).
      기본값이 없다: 값이 없으면 키를 만들지 않아 쇼핑커넥트를 안 쓰는 카드의 오더는 글자까지 같다. */
@@ -575,6 +613,8 @@ export function buildStagePayload(stage, { contentId, brand, state, qrOverlay })
        기본값과 같은 값은 싣지 않는다(예전 카드의 마무리 오더는 글자까지 그대로). */
     if (st.platform !== PLATFORM_DEFAULT) payload.platform = st.platform;
     if (st.karaoke !== KARAOKE_DEFAULT_ID) payload.karaoke = st.karaoke;
+    if (st.karaoke !== 'off' && st.karaoke_scale !== KARAOKE_SCALE_DEFAULT) payload.karaoke_scale = st.karaoke_scale;
+    if (st.voice_clear !== VOICE_CLEAR_DEFAULT) payload.voice_clear = st.voice_clear;
     /* QR 오버레이(2026-11-30) — ⑥ 마무리는 클린 마스터에서 다시 구우므로 QR 도 여기서 다시 실어야 한다.
        (④ 완제품에 구운 QR 을 마무리가 이어받는 것이 아니라 같은 자리에 다시 굽는다.) */
     if (qrOverlay !== undefined && qrOverlay !== null) {

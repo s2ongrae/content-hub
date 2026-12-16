@@ -942,13 +942,18 @@ const rszDrive = A.env.fetched[A.env.fetched.length - 1].body.payload;
 ok('카드에서 읽는(drive) 오더에도 [올릴 곳]·[자막 연출]은 남는다(고정 키 재생성에서 살아남는다)', rszDrive.payload_source === 'drive' && rszDrive.platform === 'tiktok' && rszDrive.karaoke === 'off', Object.keys(rszDrive));
 o = callHandler(A.ctx, 'handleHubOrder_', null, Object.assign({}, oneIn, { captions: [[0, 2, '가']], karaoke_scale: 118.4 }), { brand: 'daejeon_youth' });
 eq('karaoke_scale 은 정수로 넘긴다(100~120)', A.env.fetched[A.env.fetched.length - 1].body.payload.karaoke_scale, 118);
+o = callHandler(A.ctx, 'handleHubOrder_', null, Object.assign({}, oneIn, { captions: [[0, 2, '가']], voice_clear: ' STRONG ' }), { brand: 'daejeon_youth' });
+eq('목소리 정리(voice_clear)를 큐로 넘긴다(2026-12-15)', A.env.fetched[A.env.fetched.length - 1].body.payload.voice_clear, 'strong');
+o = callHandler(A.ctx, 'handleHubOrder_', null, Object.assign({}, oneIn, { captions: [[0, 2, '가']], voice_clear: 'light' }), { brand: 'daejeon_youth' });
+ok('목소리 정리 기본(light)은 싣지 않는다', !('voice_clear' in A.env.fetched[A.env.fetched.length - 1].body.payload));
 const nSzBad = A.env.fetched.length;
 [
   ['platform 틀림', Object.assign({}, oneIn, { platform: 'vue' })],
   ['platform 클립(오더 값 아님)', Object.assign({}, oneIn, { platform: 'clip' })],
   ['karaoke 틀림', Object.assign({}, oneIn, { karaoke: 'boom' })],
   ['karaoke_scale 범위 밖', Object.assign({}, oneIn, { karaoke_scale: 130 })],
-  ['karaoke_scale 숫자 아님', Object.assign({}, oneIn, { karaoke_scale: 'big' })]
+  ['karaoke_scale 숫자 아님', Object.assign({}, oneIn, { karaoke_scale: 'big' })],
+  ['voice_clear 틀림', Object.assign({}, oneIn, { voice_clear: 'max' })]
 ].forEach(([name, pl]) => eq('거부: ' + name, callHandler(A.ctx, 'handleHubOrder_', null, pl, { brand: 'daejeon_youth' }).code, 'ERR_VALIDATION_FAILED'));
 ok('거부된 [올릴 곳]·[자막 연출] 오더는 큐를 부르지 않았다', A.env.fetched.length === nSzBad);
 
