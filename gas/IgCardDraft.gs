@@ -521,7 +521,7 @@ function igCardTrackAllows_(brand) {
   if (!b) return false;
   let sets = null;
   try { sets = (typeof TRACK_CHANNELS !== 'undefined') ? TRACK_CHANNELS : null; } catch (e) { sets = null; }
-  if (!sets) sets = { daejeon_youth: ['blog', 'shorts', 'reels', 'feed', 'clip', 'daangn'], ppiyak_kimmary: ['shorts', 'reels', 'clip'] };
+  if (!sets) sets = { daejeon_youth: ['blog', 'shorts', 'reels', 'feed', 'clip', 'daangn', 'threads'], ppiyak_kimmary: ['shorts', 'reels', 'clip'] };
   const list = sets[b];
   if (!list) return false;                  // 모르는 브랜드는 만들지 않는다
   return list.indexOf('feed') >= 0;

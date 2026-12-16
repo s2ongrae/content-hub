@@ -1664,7 +1664,7 @@ console.log('\n[P5] get_post_detail — 시계열 · 트랙 채널 비교');
 const AN_COLS = ['analytics_id', 'brand', 'content_id', 'source', 'external_id', 'channel', 'checkpoint', 'collected_at', 'collected_date',
   'views', 'impressions', 'reach', 'likes', 'comments', 'shares', 'saves', 'watch_time_sec', 'avg_view_pct', 'subscribers', 'revenue_krw', 'revenue_source', 'score', 'note'];
 const CT_COLS = ['content_id', 'brand', 'status', 'blog_title', 'place_name', 'blog_status', 'blog_url', 'shorts_status', 'shorts_url',
-  'reels_status', 'reels_url', 'clip_status', 'clip_url', 'ig_feed_status', 'ig_feed_url', 'daangn_status', 'daangn_url'];
+  'reels_status', 'reels_url', 'clip_status', 'clip_url', 'ig_feed_status', 'ig_feed_url', 'daangn_status', 'daangn_url', 'threads_status', 'threads_url'];
 const sheetOf = (ss, name, cols, objs) => {
   const sh = ss.insertSheet(name);
   sh.rows = [cols.slice()].concat(objs.map((o) => cols.map((c) => (o[c] === undefined ? '' : o[c]))));
@@ -1691,10 +1691,10 @@ sheetOf(DSS, 'Analytics_Daily', AN_COLS, [
 sheetOf(DSS, 'Contents', CT_COLS, [
   { content_id: 'DY-1', brand: A_BRAND, status: 'PUBLISHED', place_name: '미미삼겹', blog_status: 'PUBLISHED', blog_url: 'https://blog.naver.com/youth-daejeon/224480755004',
     shorts_status: 'UPLOADED', shorts_url: 'https://youtu.be/vidAAAAAAA1?si=x', reels_status: 'UPLOADED', reels_url: 'https://www.instagram.com/reel/RCODE1/',
-    clip_status: 'UPLOADED', clip_url: 'https://clip.naver.com/x', ig_feed_status: 'PUBLISHING', ig_feed_url: 'https://www.instagram.com/p/FCODE1/', daangn_status: 'SKIPPED' },
+    clip_status: 'UPLOADED', clip_url: 'https://clip.naver.com/x', ig_feed_status: 'PUBLISHING', ig_feed_url: 'https://www.instagram.com/p/FCODE1/', daangn_status: 'SKIPPED', threads_status: 'SKIPPED' },
   { content_id: 'KM-1', brand: B_BRAND, status: 'PUBLISHED', place_name: '메리', blog_status: 'SKIPPED', blog_url: '',
     shorts_status: 'UPLOADED', shorts_url: 'https://www.youtube.com/shorts/vidBBBBBBB1', reels_status: 'UPLOADED', reels_url: 'https://www.instagram.com/reels/KCODE1/',
-    clip_status: 'PUBLISHING', clip_url: '', ig_feed_status: 'UPLOADED', ig_feed_url: 'https://www.instagram.com/p/KFEED1/', daangn_status: 'SKIPPED' }
+    clip_status: 'PUBLISHING', clip_url: '', ig_feed_status: 'UPLOADED', ig_feed_url: 'https://www.instagram.com/p/KFEED1/', daangn_status: 'SKIPPED', threads_status: 'SKIPPED' }
 ]);
 sheetOf(DSS, 'Blog_Posts', ['blog_id', 'log_no', 'title', 'url', 'category', 'published_at', 'comment_cnt', 'sympathy_cnt', 'share_cnt', 'photo_count', 'content_id', 'first_seen_at', 'synced_at'], [
   { blog_id: 'youth-daejeon', log_no: '224480755004', title: '[대전 봉명동 맛집] 시험', url: 'https://blog.naver.com/youth-daejeon/224480755004', published_at: '2026-11-10T09:00:00+09:00', comment_cnt: 4, sympathy_cnt: 11 }
@@ -1729,8 +1729,8 @@ sheetOf(DSS, 'Blog_Inflow', ['day', 'blog_id', 'channel', 'count', 'synced_at'],
   eq('추이: 날짜마다 한 줄(5일)', d.daily.length, 5);
   eq('추이 날짜 순서', d.daily.map((p) => p.collected_date).join(','), '2026-11-12,2026-11-13,2026-11-17,2026-11-18,2026-11-19');
   eq('latest 는 마지막 날', d.latest.collected_date, '2026-11-19');
-  eq('트랙 A 채널셋 6칸', d.track_channels.join(','), 'blog,shorts,reels,feed,clip,daangn');
-  eq('비교: SKIPPED(당근) 는 빠진다', channelsOf(d), 'blog,shorts,reels,feed,clip');
+  eq('트랙 A 채널셋 7칸(스레드 포함)', d.track_channels.join(','), 'blog,shorts,reels,feed,clip,daangn,threads');
+  eq('비교: SKIPPED(당근·스레드) 는 빠진다', channelsOf(d), 'blog,shorts,reels,feed,clip');
   const by = {}; d.compare.forEach((c) => { by[c.channel] = c; });
   eq('비교 쇼츠 현재값은 LATEST 한 줄(80, 합산 아님)', by.shorts.metrics.views, 80);
   eq('비교 쇼츠 ID', by.shorts.external_id, 'vidAAAAAAA1');
@@ -1758,7 +1758,7 @@ sheetOf(DSS, 'Blog_Inflow', ['day', 'blog_id', 'channel', 'count', 'synced_at'],
     an({ brand: A_BRAND, content_id: 'DY-1', source: 'youtube', external_id: 'vidAAAAAAA1', channel: 'shorts', checkpoint: 'D1', collected_date: '2026-11-13', views: 30 }),
     an({ brand: A_BRAND, content_id: 'DY-1', source: 'youtube', external_id: 'vidAAAAAAA1', channel: 'shorts', checkpoint: 'D7', collected_date: '2026-11-19', views: 90 })
   ]);
-  sheetOf(D7, 'Contents', CT_COLS, [{ content_id: 'DY-1', brand: A_BRAND, status: 'PUBLISHED', shorts_status: 'UPLOADED', shorts_url: 'https://youtu.be/vidAAAAAAA1', blog_status: 'SKIPPED', reels_status: 'SKIPPED', clip_status: 'SKIPPED', ig_feed_status: 'SKIPPED', daangn_status: 'SKIPPED' }]);
+  sheetOf(D7, 'Contents', CT_COLS, [{ content_id: 'DY-1', brand: A_BRAND, status: 'PUBLISHED', shorts_status: 'UPLOADED', shorts_url: 'https://youtu.be/vidAAAAAAA1', blog_status: 'SKIPPED', reels_status: 'SKIPPED', clip_status: 'SKIPPED', ig_feed_status: 'SKIPPED', daangn_status: 'SKIPPED', threads_status: 'SKIPPED' }]);
   const d7 = callHandler(PD.ctx, 'getPostDetail_', D7, 'youtube', 'vidAAAAAAA1', '', '');
   ok('D+7 당일에도 비교에 쇼츠가 남는다(사라지지 않음)', d7.ok && d7.data.compare.some((c) => c.channel === 'shorts' && c.metrics && c.metrics.views === 90), d7.data && d7.data.compare);
 }
@@ -1782,7 +1782,7 @@ sheetOf(DSS, 'Blog_Inflow', ['day', 'blog_id', 'channel', 'count', 'synced_at'],
 {
   let r = callHandler(PD.ctx, 'getPostDetail_', DSS, 'youtube', 'vidCCCCCCC1', '', '');
   ok('미연결(content_id 없음)', r.ok && r.data.linked === false && r.data.content_id === '' && r.data.compare.length === 0 && r.data.collected === true, r);
-  eq('미연결이어도 브랜드로 채널셋은 준다', r.data.track_channels.length, 6);
+  eq('미연결이어도 브랜드로 채널셋은 준다', r.data.track_channels.length, 7);
 
   r = callHandler(PD.ctx, 'getPostDetail_', DSS, 'youtube', 'vidDDDDDDD1', 'DY-1', '');
   ok('수집 전(행 없음): collected=false · 카드는 연결 · 비교는 나온다', r.ok && r.data.collected === false && r.data.linked === true && r.data.daily.length === 0 && r.data.latest === null && r.data.compare.length === 5, r);
@@ -2816,7 +2816,7 @@ console.log('\n[B] 백업 버그 3종 (gas/Backup.gs) — 보존 정리 · 시�
     // 스키마: 실제 시트에 붙어 있던 media_id 열을 등재해 매일 밤 헤더 경고가 다시 쌓이지 않게 한다
     const S = loadGas();
     const header = ev(S.ctx, 'SHEET_SCHEMAS').Contents;
-    ok('Contents 스키마에 media_id 가 등재돼 있다(41칸, 맨 뒤)', header.length === 41 && header[40] === 'media_id' && header[39] === 'photo_clip_uploaded_at');
+    ok('Contents 스키마에 media_id 가 등재돼 있다(41번째) · 스레드 2칸은 그 뒤(43칸)', header.length === 43 && header[40] === 'media_id' && header[39] === 'photo_clip_uploaded_at' && header[41] === 'threads_status' && header[42] === 'threads_url');
   }
 }
 
@@ -3749,7 +3749,7 @@ console.log('\n[8m] 4채널 링크 가드레일 — 기록 없는 LINKED 는 서
   const base = {
     brand: 'daejeon_youth', version: 1, status: 'PUBLISHED',
     blog_status: 'PUBLISHED', blog_url: 'https://blog.naver.com/youth-daejeon/224480755004',
-    ig_feed_status: 'SKIPPED', daangn_status: 'SKIPPED', payload_file_id: 'fid'
+    ig_feed_status: 'SKIPPED', daangn_status: 'SKIPPED', threads_status: 'SKIPPED', payload_file_id: 'fid'
   };
   const values = [header,
     rowOf(Object.assign({}, base, { content_id: 'DY-1', shorts_status: 'LINKED', reels_status: 'UPLOADED', clip_status: 'UPLOADED' })),
@@ -3809,6 +3809,51 @@ console.log('\n[8m] 4채널 링크 가드레일 — 기록 없는 LINKED 는 서
   ok('김메리 트랙은 세 채널만 본다', ev(G.ctx, 'channelLinkAudit_')({ brand: 'ppiyak_kimmary', shorts_status: 'SKIPPED', reels_status: 'UPLOADED', reels_url: 'https://www.instagram.com/reel/x/', clip_status: 'SKIPPED' }).total === 1, audit.total);
 }
 
+/* 2026-12-16 — 스레드 채널: 대전 청년 7번째 · 주소는 선택 · 옛 카드 빈 칸 채우기 */
+{
+  console.log('\n[스레드] 정식 채널');
+  const G = loadGas();
+  const audit = ev(G.ctx, 'channelLinkAudit_');
+  const full = { brand: 'daejeon_youth', blog_status: 'PUBLISHED', blog_url: 'https://blog.naver.com/youth-daejeon/224480755004',
+    shorts_status: 'UPLOADED', shorts_url: 'https://youtube.com/shorts/AbCdEf12345', reels_status: 'UPLOADED', reels_url: 'https://www.instagram.com/reel/Cxyz123/',
+    clip_status: 'UPLOADED', clip_url: 'https://naver.me/AbCd1234', ig_feed_status: 'SKIPPED', daangn_status: 'SKIPPED' };
+  const a1 = audit(Object.assign({}, full, { threads_status: 'PENDING' }));
+  ok('스레드가 대기면 발행 완료(LINKED) 전 기록 없음으로 잡힌다', a1.complete === false && a1.missing.join() === 'threads', a1);
+  ok('거절 문구는 영문 키가 아니라 "스레드"', /스레드\(기록 없음\)/.test(ev(G.ctx, 'channelLinkAuditText_')(a1)), ev(G.ctx, 'channelLinkAuditText_')(a1));
+  ok('스레드는 주소 없이 올림(UPLOADED)만으로도 완료', audit(Object.assign({}, full, { threads_status: 'UPLOADED' })).complete === true);
+  ok('김메리는 스레드를 보지 않는다', audit({ brand: 'ppiyak_kimmary', shorts_status: 'SKIPPED', reels_status: 'SKIPPED', clip_status: 'SKIPPED', threads_status: '' }).total === 0);
+  ok('스레드는 지표 API 가 없는 채널', ev(G.ctx, 'POST_NO_METRIC_CHANNELS_').indexOf('threads') >= 0);
+
+  /* 옛 시트 — 스레드 칸이 없던 41칸 시트에 칸을 붙이고 빈 상태만 채운다 */
+  const old = ev(G.ctx, 'SHEET_SCHEMAS').Contents.filter((c) => c !== 'threads_status' && c !== 'threads_url');
+  const rowOf = (o) => old.map((k) => (o[k] === undefined ? '' : o[k]));
+  const grid = [old.slice(),
+    rowOf({ content_id: 'DY-OLD', brand: 'daejeon_youth', status: 'LINKED' }),
+    rowOf({ content_id: 'DY-NOW', brand: 'daejeon_youth', status: 'PUBLISHED' }),
+    rowOf({ content_id: 'KM-1', brand: 'ppiyak_kimmary', status: 'REVIEW' })];
+  const chain = { setBackground: () => chain, setFontColor: () => chain, setFontWeight: () => chain };
+  const sheet = {
+    getLastColumn: () => grid[0].length,
+    getLastRow: () => grid.length,
+    getRange: (r, c, nr, nc) => Object.assign({
+      getValues: () => grid.slice(r - 1, r - 1 + nr).map((row) => { const out = []; for (let k = 0; k < nc; k++) out.push(row[c - 1 + k] === undefined ? '' : row[c - 1 + k]); return out; }),
+      setValues: (v) => { v.forEach((vals, i) => { vals.forEach((x, k) => { grid[r - 1 + i][c - 1 + k] = x; }); }); return chain; }
+    }, chain)
+  };
+  const ss = { getSheetByName: (n) => (n === 'Contents' ? sheet : null) };
+  ev(G.ctx, 'ensureSchemaThreads_')(ss);
+  const H = grid[0];
+  const st = (i) => grid[i][H.indexOf('threads_status')];
+  ok('옛 시트 끝에 threads_status·threads_url 두 칸이 붙는다', H[H.length - 2] === 'threads_status' && H[H.length - 1] === 'threads_url', H.slice(-3));
+  ok('이미 끝난(LINKED) 대전 청년 카드는 SKIPPED — 옛 글을 미완료로 만들지 않는다', st(1) === 'SKIPPED', st(1));
+  ok('진행 중인 대전 청년 카드는 PENDING', st(2) === 'PENDING', st(2));
+  ok('김메리 카드는 SKIPPED', st(3) === 'SKIPPED', st(3));
+  grid[2][H.indexOf('threads_status')] = 'UPLOADED';
+  G.ctx.PropertiesService.getScriptProperties().deleteProperty('SCHEMA_THREADS');
+  ev(G.ctx, 'ensureSchemaThreads_')(ss);
+  ok('다시 돌아도 사람이 적은 값은 그대로', st(2) === 'UPLOADED' && grid[0].length === H.length, st(2));
+}
+
 
 /* ============================================================================
    [IG] 인스타 카드뉴스 초안 (gas/IgCardDraft.gs) — 2026-11-26 1차 MVP
@@ -3833,7 +3878,7 @@ console.log('\n[IG] 인스타 카드뉴스 초안 (gas/IgCardDraft.gs) — 선�
     ok('ig_card_review 는 쓰기·라우터 락 없이 자체 락(드라이브 메모가 락 밖)', wl.ig_card_review && wl.ig_card_review.mode === 'WRITE' && wl.ig_card_review.longRunning === true);
     ok('핸들러 2개가 라우터에 등록됨', typeof HM.ig_card_draft_run === 'function' && typeof HM.ig_card_review === 'function');
     // 2026-11-29 — 실제 시트 1행에 41번째 'media_id' 열이 이미 붙어 있어 스키마에 등재했다(기능이 새로 붙인 열은 없다).
-    ok('Contents 스키마는 41칸(기존 40칸 + 시트에 있던 media_id), 기능이 새 열을 붙이지 않는다', HEADER.length === 41 && HEADER[40] === 'media_id' && ['ig_feed_status', 'ig_carousel_count', 'media_drive_url', 'payload_file_id'].every((c) => HEADER.indexOf(c) >= 0), HEADER.length);
+    ok('Contents 스키마는 43칸(41칸 + 스레드 2칸), 카드뉴스 기능이 새 열을 붙이지 않는다', HEADER.length === 43 && HEADER[40] === 'media_id' && ['ig_feed_status', 'ig_carousel_count', 'media_drive_url', 'payload_file_id'].every((c) => HEADER.indexOf(c) >= 0), HEADER.length);
     ok('트랙 A 만 피드를 운영한다(트랙 B 는 초안을 만들지 않음)', ev(S.ctx, 'igCardTrackAllows_')('daejeon_youth') === true && ev(S.ctx, 'igCardTrackAllows_')('ppiyak_kimmary') === false && ev(S.ctx, 'igCardTrackAllows_')('nope') === false);
     ok('트리거 대상 함수 이름이 igCardDraftNightly_', typeof S.ctx.igCardDraftNightly_ === 'function' && ev(S.ctx, 'IG_CARD_TRIGGER_HANDLER_') === 'igCardDraftNightly_');
     ok('초안은 무료 모델 두 개만 쓴다(유료 금지)', ev(S.ctx, 'IG_CARD_MODELS_').join(',') === 'gemini-4-hydrogen,gemini-3.8-flash');
@@ -4049,7 +4094,7 @@ console.log('\n[IG] 인스타 카드뉴스 초안 (gas/IgCardDraft.gs) — 선�
       return !!cardFolder && cardFolder.live().some((f) => f.name === 'ig_card_draft.json');
     })());
     ok('Channel_Logs 에 초안 기록을 남긴다', S.fx.logs._values.some((r) => r[4] === 'ig_card_draft' && r[2] === 'DY-1' && r[9] === 'OK' && r[3] === 'feed'));
-    eq('Contents 는 41칸(기존 40칸 + 시트에 있던 media_id)을 넘기지 않는다(열을 붙이지 않음)', S.fx.contents._values.every((r) => r.length <= 41), true);
+    eq('Contents 는 43칸(41칸 + 스레드 2칸)을 넘기지 않는다(카드뉴스가 열을 붙이지 않음)', S.fx.contents._values.every((r) => r.length <= 43), true);
   }
 
   /* 4. 개인정보는 전송 전에 가린다 */

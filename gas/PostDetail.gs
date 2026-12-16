@@ -19,7 +19,7 @@
 
 /** 트랙별 운영 채널 — seeds/track_channels.json 과 같아야 한다(gas/test/run.js 가 deepStrictEqual 로 대조). */
 const TRACK_CHANNELS = {
-  daejeon_youth: ['blog', 'shorts', 'reels', 'feed', 'clip', 'daangn'],
+  daejeon_youth: ['blog', 'shorts', 'reels', 'feed', 'clip', 'daangn', 'threads'],
   ppiyak_kimmary: ['shorts', 'reels', 'clip']
 };
 
@@ -40,14 +40,14 @@ const POST_DETAIL_DAILY_MAX_ = 60;
 
 const POST_CHANNEL_STATUS_COL_ = {
   blog: 'blog_status', shorts: 'shorts_status', reels: 'reels_status',
-  feed: 'ig_feed_status', clip: 'clip_status', daangn: 'daangn_status'
+  feed: 'ig_feed_status', clip: 'clip_status', daangn: 'daangn_status', threads: 'threads_status'
 };
 const POST_CHANNEL_URL_COL_ = {
   blog: 'blog_url', shorts: 'shorts_url', reels: 'reels_url',
-  feed: 'ig_feed_url', clip: 'clip_url', daangn: 'daangn_url'
+  feed: 'ig_feed_url', clip: 'clip_url', daangn: 'daangn_url', threads: 'threads_url'
 };
 /** 지표 API 가 없는 채널 — 비교표에 '게시 완료(지표 없음)' 로 보인다. */
-const POST_NO_METRIC_CHANNELS_ = ['clip', 'daangn'];
+const POST_NO_METRIC_CHANNELS_ = ['clip', 'daangn', 'threads'];
 
 /* ------------------------------------------------------------------ *
  * ID 정규화 — tools/analytics/lib/ids.js 와 같은 규칙(복제)

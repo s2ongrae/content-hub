@@ -630,7 +630,8 @@ function channelLine(item) {
     ['릴스', item.reels_status],
     ['피드', item.ig_feed_status],
     ['클립', item.clip_status],
-    ['당근', item.daangn_status]
+    ['당근', item.daangn_status],
+    ['스레드', item.threads_status]
   ];
   return map.filter((m) => m[1] && m[1] !== 'SKIPPED').map((m) => `${m[0]} ${statusKo(m[1])}`).join(' · ');
 }

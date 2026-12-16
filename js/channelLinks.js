@@ -14,17 +14,18 @@
  * 브라우저 전용 API 를 쓰지 않는다 — 노드에서 그대로 불러 시험한다.
  */
 
-import { trackChannelsOf, STATUS_COLUMN, DONE_STATES, CHANNEL_LABEL } from './trackChannels.js?v=20261123c';
+import { trackChannelsOf, STATUS_COLUMN, DONE_STATES, CHANNEL_LABEL } from './trackChannels.js?v=20261216a';
 
 /** 주소를 적는 4채널 — 이 순서로 화면에 놓는다 */
 export const LINK_CHANNELS = ['blog', 'shorts', 'reels', 'clip'];
 
-export const LINK_LABEL = Object.assign({}, CHANNEL_LABEL, { feed: '인스타 피드', daangn: '당근' });
+export const LINK_LABEL = Object.assign({}, CHANNEL_LABEL, { feed: '인스타 피드', daangn: '당근', threads: '스레드' });
 
 /** 채널 키 → Contents 열 이름(주소) */
 export const URL_COLUMN = {
   blog: 'blog_url', shorts: 'shorts_url', reels: 'reels_url',
-  feed: 'ig_feed_url', clip: 'clip_url', daangn: 'daangn_url'
+  feed: 'ig_feed_url', clip: 'clip_url', daangn: 'daangn_url',
+  threads: 'threads_url'
 };
 
 /**
@@ -80,6 +81,13 @@ export function identifyChannel(raw) {
   /* 인스타는 /p/ 가 피드(카드뉴스), /reel/ 이 릴스 — 채널 표보다 먼저 가른다(계정이 앞에 붙은 형태도) */
   if (host === 'instagram.com' && /^\/(?:[A-Za-z0-9_.]+\/)?p\//.test(hp.path)) {
     return { ok: true, channel: 'feed', url, label: LINK_LABEL.feed, reason: '' };
+  }
+  /* 스레드(2026-12-16) — threads.com/@계정/post/… (옛 threads.net 도). 주소는 선택이라 LINK_RULES(시트 유효성)에는 넣지 않는다 */
+  if (host === 'threads.com' || host === 'threads.net') {
+    if (/^\/@[A-Za-z0-9_.]+\/post\/[A-Za-z0-9_-]+/.test(hp.path)) {
+      return { ok: true, channel: 'threads', url, label: LINK_LABEL.threads, reason: '' };
+    }
+    return { ok: false, channel: '', url, label: LINK_LABEL.threads, reason: '스레드 글 주소(/@계정/post/…)를 넣어 주세요' };
   }
   const channel = Object.keys(LINK_RULES).filter((ch) => LINK_RULES[ch].host === host)[0] || '';
 

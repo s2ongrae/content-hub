@@ -17,10 +17,10 @@
  *  · 리프레시: D+14 검색유입이 D+7의 70% 이하로 떨어짐.
  */
 
-import { renderAnalyticsPanel } from './analyticsView.js?v=20261126c';
-import { renderChannelView } from './channelView.js?v=20261127c';
-import { renderDiagnosisPanel } from './perfDiagnosis.js?v=20261127c';
-import { trackChannelsOf } from './trackChannels.js?v=20261123c';
+import { renderAnalyticsPanel } from './analyticsView.js?v=20261216a';
+import { renderChannelView } from './channelView.js?v=20261216a';
+import { renderDiagnosisPanel } from './perfDiagnosis.js?v=20261216a';
+import { trackChannelsOf } from './trackChannels.js?v=20261216a';
 import { friendlyError, isDeployGap, withBusy } from './uiState.js?v=20261126a';
 import { statsGapBadge } from './blogView.js?v=20261216a';
 

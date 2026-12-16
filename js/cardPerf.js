@@ -16,7 +16,7 @@
  *  · 숫자를 모르면 0이 아니라 null 로 두고 화면이 '수집 전'을 고른다.
  */
 
-import { CHANNEL_LABEL, DONE_STATES, trackChannelsOf } from './trackChannels.js?v=20261123c';
+import { CHANNEL_LABEL, DONE_STATES, trackChannelsOf } from './trackChannels.js?v=20261216a';
 
 const NF = (n) => (Number(n) || 0).toLocaleString('ko-KR');
 
@@ -77,7 +77,8 @@ export function channelRows(card, metrics, analytics, brand, opts) {
     reels: { st: 'reels_status', url: 'reels_url' },
     feed: { st: 'ig_feed_status', url: 'ig_feed_url' },
     clip: { st: 'clip_status', url: 'clip_url' },
-    daangn: { st: 'daangn_status', url: 'daangn_url' }
+    daangn: { st: 'daangn_status', url: 'daangn_url' },
+    threads: { st: 'threads_status', url: 'threads_url' }
   };
   const mrows = (metrics || []).filter((r) => r && String(r.content_id) === cid);
   const arows = (analytics || []).filter((r) => r && String(r.content_id) === cid);
@@ -90,7 +91,7 @@ export function channelRows(card, metrics, analytics, brand, opts) {
     const out = {
       channel: ch, label: CHANNEL_LABEL[ch] || ch, status, url,
       value: null, valueLabel: '', sub: '', trend: null, history: [],
-      collected: false, noApi: ch === 'clip' || ch === 'daangn', source: '', external_id: ''
+      collected: false, noApi: ch === 'clip' || ch === 'daangn' || ch === 'threads', source: '', external_id: ''
     };
 
     /* ① 자동 수집(쇼츠·릴스·피드) — 있으면 먼저 */
@@ -216,7 +217,7 @@ export function blogLogNo(url) {
 export function cardTotals(rows, card, brand, analytics) {
   const list = rows || [];
   const channels = trackChannelsOf(brand || (card && card.brand) || '');
-  const doneStatuses = { blog: 'blog_status', shorts: 'shorts_status', reels: 'reels_status', feed: 'ig_feed_status', clip: 'clip_status', daangn: 'daangn_status' };
+  const doneStatuses = { blog: 'blog_status', shorts: 'shorts_status', reels: 'reels_status', feed: 'ig_feed_status', clip: 'clip_status', daangn: 'daangn_status', threads: 'threads_status' };
   let views = 0, reward = 0, measured = 0;
   list.forEach((r) => {
     if (r.value == null) return;

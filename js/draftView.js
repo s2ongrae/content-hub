@@ -43,7 +43,8 @@ const CHANNELS = [
   { key: 'reels', label: '릴스', st: 'reels_status' },
   { key: 'ig_feed', label: '피드', st: 'ig_feed_status' },
   { key: 'clip', label: '클립', st: 'clip_status' },
-  { key: 'daangn', label: '당근', st: 'daangn_status' }
+  { key: 'daangn', label: '당근', st: 'daangn_status' },
+  { key: 'threads', label: '스레드', st: 'threads_status' }
 ];
 
 const DRAFTISH = ['DRAFT', 'DRAFTING', 'GENERATING', 'REVIEW', 'EDITING'];
