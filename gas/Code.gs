@@ -58,6 +58,7 @@ function doPost(e) {
   const t0 = Date.now();
   const ctx = { action: '', brand: '', clientId: 'unknown', idempotencyKey: '', startedAtMs: t0 };
   let ss = null;
+  let rawAction = '';   // 인증 전에 실패해도 어떤 액션이었는지(블로그 통계 전송 실패 기록용)
 
   try {
     const raw = (e && e.postData && e.postData.contents) || '';
@@ -72,6 +73,7 @@ function doPost(e) {
     if (!body || typeof body !== 'object') {
       throw createAppError_('ERR_VALIDATION_FAILED', '요청 본문이 비어 있습니다.');
     }
+    rawAction = String(body.action || '');
 
     ss = SpreadsheetApp.getActiveSpreadsheet();
     ensureSchemaV2_(ss);   // 당근 2칸 + Metrics 3칸 — 첫 호출에만 헤더를 늘린다(기존 열 순서 불변)
@@ -171,6 +173,8 @@ function doPost(e) {
 
   } catch (err) {
     if (isQuotaError_(err)) recordQuotaFailure_(err.message);
+    // 블로그 로그인 통계 전송이 거절·실패하면 사유 코드와 시각만 남긴다(gas/Blog.gs, 최근 5건)
+    if ((ctx.action || rawAction) === 'blog_stats_ingest') recordBlogIngestResult_({ ok: false, code: err && err.code });
 
     try {
       if (ss) {

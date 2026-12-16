@@ -3512,7 +3512,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('오프라인이면 30초를 기다리지 않고 바로 ERR_OFFLINE', /navigator\.onLine === false/.test(apiSrc) && /ERR_OFFLINE/.test(apiSrc));
     ok('서버가 준 retry_after_ms 를 먼저 존중한다(최대 8초)', /retry_after_ms/.test(apiSrc) && /retryDelayMs\(err, attempt\)/.test(apiSrc) && /Math\.min\(asked, 8000\)/.test(apiSrc));
     ok('기존 재시도 규칙(429/5xx·ERR_BUSY 3회)은 그대로', /RETRY_DELAYS = \[800, 1600, 3200\]/.test(apiSrc));
-    ok('index.html 이 app.js 새 버전을 부른다', /js\/app\.js\?v=20261216a/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
+    ok('index.html 이 app.js 새 버전을 부른다', /js\/app\.js\?v=20261216b/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
   } catch (err) {
     ok('공통 실패·기다림 안내 시험', false, (err && err.stack) || err);
   }
@@ -3717,7 +3717,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('화면: 설명란 해시태그가 운영 트랙 색을 따른다', /trackTagList\(brandTrack, f\)/.test(pvSrc));
     ok('화면: 상품명·사진·특징 3칸은 트랙 패널 밖(사실 카드)에 있다 — 전환해도 지우지 않는다', /const kpEls = slotValues\.map/.test(pvSrc) && pvSrc.indexOf('switchBrand') < pvSrc.indexOf('const kpEls'));
     ok('화면: 트랙을 바꿔도 스튜디오로 넘길 브랜드가 함께 바뀐다', /let brand = brandOfTrack\(brandTrack\)/.test(pvSrc) && /brand = plan\.brand/.test(pvSrc));
-    ok('index.html: 새 화면 캐시 버전(js/app.js · studio.css c)', /js\/app\.js\?v=20261216a/.test(idxSrc) && /css\/studio\.css\?v=20261130b/.test(idxSrc));
+    ok('index.html: 새 화면 캐시 버전(js/app.js · studio.css c)', /js\/app\.js\?v=20261216b/.test(idxSrc) && /css\/studio\.css\?v=20261130b/.test(idxSrc));
 
     /* ⑩ 화면을 실제로 그려 본다(가짜 DOM) — 트랙을 바꿔도 적은 값이 남는지, 실패하면 5단계가 뜨는지 */
     {
@@ -4123,7 +4123,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('api: ig_card_draft_run · ig_card_review 를 부른다', /ig_card_draft_run/.test(apiSrc2) && /ig_card_review/.test(apiSrc2) && /newIdempotencyKey\('igreview'\)/.test(apiSrc2));
     ok('api: 재시도 규칙은 그대로(429/5xx·ERR_BUSY 3회)', /RETRY_DELAYS = \[800, 1600, 3200\]/.test(apiSrc2));
     ok('index.html: studioCanvas 를 새 버전으로 부른다', /studioCanvas\.js\?v=20261130d/.test(fs.readFileSync(path.join(ROOT, 'js', 'createStudio.js'), 'utf8') + qaSrc2));
-    ok('index.html: 새 화면 캐시 버전(app.js · style.css m2-40 · v2-m85)', /js\/app\.js\?v=20261216a/.test(html2) && /css\/style\.css\?v=m2-41/.test(html2) && /v2-m89/.test(html2));
+    ok('index.html: 새 화면 캐시 버전(app.js · style.css m2-40 · v2-m85)', /js\/app\.js\?v=20261216b/.test(html2) && /css\/style\.css\?v=m2-42/.test(html2) && /v2-m90/.test(html2));
     ok('카드뉴스 카드도 innerHTML 을 쓰지 않는다', !/\.innerHTML\s*=|outerHTML|insertAdjacentHTML/.test(qaSrc2));
   } catch (err) {
     ok('인스타 카드뉴스 초안 화면 시험', false, (err && err.stack) || err);
@@ -4359,7 +4359,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     const cssT = fs.readFileSync(path.join(ROOT, 'css', 'style.css'), 'utf8');
     ok('폰 360px: 막대는 100% 폭 · 손가락 끌기는 브라우저 스크롤을 막는다', /\.tl-bar \{[^}]*width: 100%/.test(cssT) && /\.tl-bar \{[^}]*touch-action: none/.test(cssT));
     ok('폰 360px: 9:16 무대는 300px 까지 · 고정 px 폭을 쓰지 않는다', /\.tl-stage \{[^}]*max-width: 300px/.test(cssT) && !/\.tl-(bar|stage|lane)[^{]*\{[^}]*width: (3[7-9]\d|4\d\d)px/.test(cssT));
-    ok('index.html 캐시 버전·빌드 라벨을 올렸다(style m2-40 · v2-m85)', /css\/style\.css\?v=m2-41/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')) && /v2-m89/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
+    ok('index.html 캐시 버전·빌드 라벨을 올렸다(style m2-40 · v2-m85)', /css\/style\.css\?v=m2-42/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')) && /v2-m90/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
 
     /* ⑩ 화면을 실제로 그려 본다(가짜 DOM) — 영상 없이도 컷·자막 트랙이 그려지나 */
     {
@@ -5423,7 +5423,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
 
     /* ⑩ 캐시 버전 */
     const idxVm = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-    ok('index.html: 새 화면 캐시 버전(app.js · style.css · 빌드 라벨)을 올렸다', /js\/app\.js\?v=20261216a/.test(idxVm) && /css\/style\.css\?v=m2-41/.test(idxVm) && /v2-m89/.test(idxVm) && /css\/studio\.css\?v=20261130b/.test(idxVm));
+    ok('index.html: 새 화면 캐시 버전(app.js · style.css · 빌드 라벨)을 올렸다', /js\/app\.js\?v=20261216b/.test(idxVm) && /css\/style\.css\?v=m2-42/.test(idxVm) && /v2-m90/.test(idxVm) && /css\/studio\.css\?v=20261130b/.test(idxVm));
   } catch (err) {
     ok('카드에 올린 영상 선택 시험', false, (err && err.stack) || err);
   }
@@ -5598,6 +5598,61 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('확인 못 한 것은 목록으로 남긴다', Array.isArray(seed.unverified) && seed.unverified.length >= 3, seed.unverified && seed.unverified.length);
   } catch (err) {
     ok('파트너스 등록부 시험', false, (err && err.stack) || err);
+  }
+
+  console.log('\n[30] 블로그 통계 공백 배지 · 표본 표기 · 최근 전송 결과 (2026-12-16)');
+  try {
+    const SG = await import('file://' + path.join(ROOT, 'js', 'statsGap.js'));
+    const today = '2026-12-16';
+    /* ① 판정 3경우 + 배지 문구 — 서버 blogStatsGap_ 와 같은 규칙(gas/test/run.js [B6-gap]) */
+    const gY = SG.statsGap('2026-12-15', today), g3 = SG.statsGap('2026-12-13', today), gN = SG.statsGap('', today);
+    ok('마지막 수집이 어제 → 공백 아님 · 배지 없음', gY.state === 'ok' && gY.missing === 0 && SG.gapBadgeText(gY) === '');
+    ok('마지막 수집이 3일 전 → 공백 2일', g3.state === 'gap' && g3.missing === 2);
+    eq('3일 전 배지 문구', SG.gapBadgeText(g3), '통계 공백 2일 · 마지막 수집 2026-12-13 — 이 기간 비교는 참고용입니다.');
+    ok('기록 없음 → 공백(일수 모름)', gN.state === 'none' && gN.missing === null);
+    eq('기록 없음 배지 문구', SG.gapBadgeText(gN), '통계 공백 · 아직 수집 기록 없음 — 이 기간 비교는 참고용입니다.');
+    ok('그제까지면 아직 공백 아님(새벽 수집 전)', SG.statsGap('2026-12-14', today).state === 'ok');
+    eq('이번 일(12/12~15 공백, 마지막 12/11)', SG.gapBadgeText(SG.statsGap('2026-12-11', today)), '통계 공백 4일 · 마지막 수집 2026-12-11 — 이 기간 비교는 참고용입니다.');
+    ok('백필로 채워지면 배지가 사라진다', SG.gapBadgeText(SG.statsGap('2026-12-15', today)) === '');
+
+    /* ② 표본 — 빠진 날은 0이 아니라 '없음' */
+    const miss = SG.missingDaysIn(['2026-12-09', '2026-12-10', '2026-12-11'], '2026-12-09', '2026-12-15');
+    eq('빠진 날 4일(12/12~15)', miss.join(','), '2026-12-12,2026-12-13,2026-12-14,2026-12-15');
+    eq('표본 표기', SG.sampleNote(miss.length), '표본 4일 빠짐');
+    eq('빠진 날 없으면 표기 없음', SG.sampleNote(0), '');
+    const byDay = new Map();
+    ['2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06', '2026-12-07', '2026-12-08'].forEach((d) => byDay.set(d, 10));
+    ['2026-12-09', '2026-12-10', '2026-12-11'].forEach((d) => byDay.set(d, 10));
+    const c = SG.compareWindows(byDay, { from: '2026-12-09', to: '2026-12-15' }, { from: '2026-12-02', to: '2026-12-08' });
+    ok('같은 하루 수준이면 빠진 날 때문에 −57% 가 되지 않는다(하루 평균 비교)', c.pct === 0 && c.sum === 30 && c.days === 3 && c.missing === 4, c);
+    eq('비교 문장에 표본 부족 라벨', SG.compareText(c.pct, c.shortSample), '앞 7일보다 +0% · 표본 부족');
+    const full = SG.compareWindows(new Map([...byDay, ['2026-12-12', 12], ['2026-12-13', 12], ['2026-12-14', 12], ['2026-12-15', 12]]), { from: '2026-12-09', to: '2026-12-15' }, { from: '2026-12-02', to: '2026-12-08' });
+    ok('빠진 날 없으면 라벨 없음', full.shortSample === false && SG.compareText(full.pct, full.shortSample) === '앞 7일보다 +11%', full);
+
+    /* ③ 최근 전송 결과 — 성공은 날짜·건수, 실패는 사유 코드 */
+    const rows = SG.ingestLogRows([
+      { at: '2026-12-16T05:01:00+09:00', ok: false, code: 'ERR_AUTH_FAILED' },
+      { at: '2026-12-11T05:00:00+09:00', ok: true, day: '2026-12-10', rows: 42 },
+      {}, {}, {}, {}, {}
+    ]);
+    ok('최대 5건', rows.length === 5);
+    ok('실패 줄: 사유 코드와 시각', rows[0].ok === false && rows[0].text === '거절 · ERR_AUTH_FAILED' && rows[0].at === '2026-12-16 05:01');
+    ok('성공 줄: 날짜·건수', rows[1].ok === true && rows[1].text === '2026-12-10 하루치 · 42건 받음');
+
+    /* ④ 화면 연결 — #/blog·#/perf 맨 위 배지, 닫기 버튼 없음, 0 채우기 없음 */
+    const bv = fs.readFileSync(path.join(ROOT, 'js', 'blogView.js'), 'utf8');
+    const pv = fs.readFileSync(path.join(ROOT, 'js', 'perfView.js'), 'utf8');
+    ok('#/blog 맨 위(발행 대기 글 앞)에 배지', bv.indexOf('statsGapBadge(h, blog)') > 0 && bv.indexOf('statsGapBadge(h, blog)') < bv.indexOf('main.appendChild(draftPanel('));
+    ok('#/perf 에도 같은 배지(대전 청년)', /statsGapBadge\(h, state\.blog\)/.test(pv) && /from '\.\/blogView\.js\?v=20261216a'/.test(pv));
+    ok('app.js 와 perfView 가 같은 blogView 를 부른다(모듈 한 벌)', /blogView\.js\?v=20261216a/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8')));
+    const badgeSrc = bv.split('export function statsGapBadge')[1] || '';
+    ok('배지에 닫기 버튼이 없다', badgeSrc && !/button/.test(badgeSrc.split('\n}')[0]));
+    ok('설정 패널에 최근 인제스트 결과(5건)', /최근 인제스트 결과/.test(bv) && /ingestLogRows\(blog\.stats_ingest_log\)/.test(bv));
+    ok('옛 서버(공백 칸 없음)면 배지를 그리지 않는다', /hasOwnProperty\.call\(blog, 'stats_last_day'\)/.test(bv));
+    const BV = await import('file://' + path.join(ROOT, 'js', 'blogView.js'));
+    ok('blogStatsGapOf: 옛 서버 null · 새 서버 판정', BV.blogStatsGapOf({}, today) === null && BV.blogStatsGapOf({ stats_last_day: '2026-12-11' }, today).missing === 4);
+  } catch (err) {
+    ok('[30] 통계 공백 시험', false, (err && err.stack) || err);
   }
 
   console.log('\n' + (failed ? '❌ 실패 ' + failed + '건' : '✅ content-hub 시험 전부 통과'));

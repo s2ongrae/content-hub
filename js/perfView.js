@@ -22,6 +22,7 @@ import { renderChannelView } from './channelView.js?v=20261216a';
 import { renderDiagnosisPanel } from './perfDiagnosis.js?v=20261216a';
 import { trackChannelsOf } from './trackChannels.js?v=20261216a';
 import { friendlyError, isDeployGap, withBusy } from './uiState.js?v=20261126a';
+import { statsGapBadge } from './blogView.js?v=20261216a';
 
 const PERF_CHANNELS = ['blog', 'shorts', 'reels', 'clip', 'daangn'];
 const CH_LABEL = { blog: '블로그', shorts: '쇼츠', reels: '릴스', clip: '클립', daangn: '당근' };
@@ -230,6 +231,12 @@ export function renderPerfView(main, ctx) {
       h('h3', null, '⚙︎ 연결하면 성과 숫자가 쌓입니다'),
       h('p', { class: 'hint', text: 'GAS URL과 API 토큰을 연결하면 시트의 Metrics 행을 읽어 여기에 그립니다. 연결 전에는 숫자를 저장할 수 없습니다.' })));
     return;
+  }
+
+  /* 블로그 로그인 통계 공백 배지(2026-12-16) — #/blog 와 같은 줄. state.blog 는 앱 새로고침 때 읽어 둔다(대전 청년만). */
+  if (state.brand === 'daejeon_youth' && state.blog && state.blogBrand === state.brand) {
+    const gapEl = statsGapBadge(h, state.blog);
+    if (gapEl) main.appendChild(gapEl);
   }
 
   /* 서브탭 — 전체(아래 기존 화면) · 유튜브 · 인스타(채널 목록). 하단 탭 개수는 그대로 둔다. */

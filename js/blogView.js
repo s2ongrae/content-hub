@@ -17,10 +17,11 @@ import { lintBlog, loadLintRules } from './blogLint.js?v=20261127c';
 import { normalizeKeywords, trendRows, budgetText, rangeText } from './blogTrend.js?v=20261123c';
 import { axisShort, trendChip, trendTone, rankChip, docChip, splitRows, makeSeoSeed, putSeoSeed, titleLen } from './blogSeo.js?v=20261123c';
 import { loadingPanel, friendlyError, isDeployGap } from './uiState.js?v=20261126a';
+import { statsGap, gapBadgeText, missingDaysIn, sampleNote, compareWindows, compareText, ingestLogRows } from './statsGap.js?v=20261216a';
 
 const STATE_LABEL = { pass: '통과', near: '주의', warn: '고칠 것' };
 
-let loading = false;
+let loading = null;   // 불러오는 중이면 그 약속
 
 /* ───────────── 날짜·숫자 ───────────── */
 
@@ -39,22 +40,29 @@ function daysBetween(a, b) {
 
 /* ───────────── 데이터 ───────────── */
 
-export async function loadBlogStats(state, api) {
-  if (!api || !api.configured) { state.blog = null; state.blogError = 'ERR_NO_CONFIG'; return; }
-  if (loading) return;
-  loading = true;
-  try {
-    const res = await api.listBlogStats({ brand: state.brand, days: 60 });
-    state.blog = res.data || null;
-    state.blogError = null;
-    state.blogBrand = state.brand;
-  } catch (err) {
-    state.blog = null;
-    state.blogError = (err && err.code) || 'ERR_UNKNOWN';
-    state.blogErrorMsg = (err && err.message) || '';
-  } finally {
-    loading = false;
-  }
+/**
+ * ⚠ 불러오는 중에 또 부르면 '같은 약속(promise)'을 돌려준다(2026-12-16).
+ *   예전에는 즉시 끝난 약속을 돌려줘서, 앱 새로고침이 먼저 불러오는 사이 #/blog 를 그리면
+ *   '읽는 중' → renderRoute → '읽는 중' … 이 마이크로태스크로 계속 돌아 화면이 얼었다(ensureBlogSeo 와 같은 사고).
+ */
+export function loadBlogStats(state, api) {
+  if (!api || !api.configured) { state.blog = null; state.blogError = 'ERR_NO_CONFIG'; return Promise.resolve(); }
+  if (loading) return loading;
+  loading = (async () => {
+    try {
+      const res = await api.listBlogStats({ brand: state.brand, days: 60 });
+      state.blog = res.data || null;
+      state.blogError = null;
+      state.blogBrand = state.brand;
+    } catch (err) {
+      state.blog = null;
+      state.blogError = (err && err.code) || 'ERR_UNKNOWN';
+      state.blogErrorMsg = (err && err.message) || '';
+    } finally {
+      loading = null;
+    }
+  })();
+  return loading;
 }
 
 /** 순수 계산 — 화면 위 숫자들 */
@@ -74,6 +82,8 @@ export function summarize(blog) {
   const yesterday = byDay.has(kstDay(-1)) ? byDay.get(kstDay(-1)) : null;
   const last7 = sumRange(-7, -1);
   const prev7 = sumRange(-14, -8);
+  /* 2026-12-16 빠진 날은 0이 아니라 '없음' — 두 기간 날 수가 다르면 하루 평균으로 비교하고 '표본 부족'을 붙인다 */
+  const cmp = compareWindows(byDay, { from: kstDay(-7), to: kstDay(-1) }, { from: kstDay(-14), to: kstDay(-8) });
   const month = today.slice(0, 7);
   const monthPosts = posts.filter((p) => String(p.published_at).slice(0, 7) === month).length;
   const dates = posts.map((p) => String(p.published_at).slice(0, 10)).filter(Boolean).sort();
@@ -87,6 +97,7 @@ export function summarize(blog) {
     yesterday, todayCount: byDay.has(today) ? byDay.get(today) : null,
     last7: last7.n ? last7.s : null, last7Days: last7.n,
     prev7: prev7.n ? prev7.s : null,
+    trendPct: cmp.pct, trendShort: cmp.shortSample, last7Missing: cmp.missing, prev7Missing: cmp.prevMissing,
     monthPosts, totalPosts: posts.length,
     lastPost, sinceLast: lastPost ? daysBetween(lastPost, today) : null, gap,
     react7: hasDelta ? react7 : null
@@ -184,21 +195,24 @@ export function renderBlogView(main, ctx) {
 
   const s = summarize(blog);
 
-  /* ⓪-1 발행 대기 글 (임시저장 · 예약발행) */
-  main.appendChild(draftPanel(h, ctx, blog));
+  /* ⓪ 통계 공백 배지(2026-12-16) — 닫기 없음, 데이터가 채워지면 저절로 사라진다 */
+  const gapEl = statsGapBadge(h, blog);
+  if (gapEl) main.appendChild(gapEl);
 
-    /* ⓪-1 발행 대기 글 (임시저장 · 예약발행) */
+  /* ⓪-1 발행 대기 글 (임시저장 · 예약발행) */
   main.appendChild(draftPanel(h, ctx, blog));
 
     /* ⓪ 오늘의 추천 제목 10 — 아침에 서버가 만든 줄(0토큰). 누르면 초안 스튜디오로 넘긴다. */
   main.appendChild(seoPanel(h, ctx));
 
-  /* ① 큰 숫자 */
-  const trend = (s.last7 != null && s.prev7) ? Math.round(((s.last7 - s.prev7) / s.prev7) * 100) : null;
+  /* ① 큰 숫자 — 비교 문장은 빠진 날이 끼면 '표본 부족'(빠진 날을 0으로 세지 않는다) */
+  const missN = s.last7Missing + s.prev7Missing;
   main.appendChild(h('div', { class: 'kpi-grid blog-kpis' },
     kpi(h, '어제 방문자', s.yesterday == null ? '—' : nf(s.yesterday), s.todayCount != null ? '오늘 지금까지 ' + nf(s.todayCount) : '명'),
     kpi(h, '최근 7일 방문자', s.last7 == null ? '—' : nf(s.last7),
-      trend == null ? (s.last7Days < 7 ? s.last7Days + '일치만 있음' : '앞 7일 기록 없음') : '앞 7일보다 ' + (trend >= 0 ? '+' : '') + trend + '%'),
+      s.trendPct == null
+        ? (s.last7Days < 7 ? s.last7Days + '일치만 있음' : '앞 7일 기록 없음')
+        : compareText(s.trendPct, s.trendShort) + (s.trendShort ? ' (' + missN + '일 빠짐 · 하루 평균 비교)' : '')),
     kpi(h, '이번 달 발행', nf(s.monthPosts) + '편',
       s.sinceLast == null ? '' : '마지막 글 ' + (s.sinceLast === 0 ? '오늘' : s.sinceLast + '일 전') + (s.gap ? ' · 평균 ' + s.gap + '일 간격' : '')),
     kpi(h, '최근 7일 반응', s.react7 == null ? '—' : signed(s.react7), s.react7 == null ? '내일부터 비교돼요' : '댓글 + 공감 늘어난 수')));
@@ -374,6 +388,7 @@ function visitorChart(h, visitors) {
   for (let d = -29; d <= 0; d++) days.push({ day: kstDay(d), v: map.has(kstDay(d)) ? map.get(kstDay(d)) : null });
   const max = Math.max(1, ...days.map((d) => d.v || 0));
   const known = days.filter((d) => d.v != null).length;
+  const miss = sampleNote(days.filter((d) => d.v == null && d.day !== kstDay(0)).length);
 
   const bars = h('div', { class: 'vbars', role: 'img', 'aria-label': '최근 30일 방문자 수 막대' });
   days.forEach((d) => {
@@ -385,7 +400,8 @@ function visitorChart(h, visitors) {
   });
 
   return h('div', { class: 'panel' },
-    h('h3', null, '방문자 · 최근 30일', h('span', { class: 'tag', text: '최고 ' + nf(max) + '명' })),
+    h('h3', null, '방문자 · 최근 30일', h('span', { class: 'tag', text: '최고 ' + nf(max) + '명' }),
+      miss ? h('span', { class: 'tag warn', title: '기록이 없는 날은 0이 아니라 빈 칸으로 둡니다', text: miss }) : null),
     bars,
     h('div', { class: 'vbar-axis' }, h('span', { text: days[0].day.slice(5).replace('-', '/') }), h('span', { text: '오늘' })),
     known < 10 ? h('p', { class: 'hint', style: 'margin-top:8px',
@@ -660,9 +676,35 @@ function setupPanel(h, blog) {
     '조회수·검색어·독자: 피클이 매일 네이버 블로그 통계를 읽어 서버로 보냅니다 — 지시서는 docs/BLOG_STATS_INGEST.md. 네이버 로그인은 피클 쪽 브라우저에만 남고, 이 앱에는 비밀번호·쿠키가 들어오지 않습니다.',
     '키는 이 화면이나 저장소에 넣지 않습니다. 서버(스크립트 속성)에만 둡니다.'
   ];
-  return h('details', { class: 'panel blog-setup' },
+  const log = blog && Array.isArray(blog.stats_ingest_log) ? ingestLogRows(blog.stats_ingest_log) : null;
+  const logBox = log == null ? null : h('div', { class: 'ingest-log' },
+    h('p', { class: 'ingest-log-title', text: '최근 인제스트 결과 (피클 → 서버, 최근 5건)' }),
+    log.length
+      ? h('ul', null, log.map((r) => h('li', { class: r.ok ? 'ok' : 'fail' },
+        h('span', { class: 'ingest-log-at', text: r.at }), ' ', h('span', { text: (r.ok ? '✓ ' : '✗ ') + r.text }))))
+      : h('p', { class: 'hint', text: '아직 기록이 없어요. 피클이 처음 보내면 성공·거절이 여기 남습니다(값·토큰은 남기지 않고 날짜·건수·사유 코드만).' }));
+  return h('details', { class: 'panel blog-setup', open: !!(log && log.length && !log[0].ok) || null },
     h('summary', { text: '설정 · 자동 수집과 검색 순위 켜기' }),
-    h('ol', null, steps.map((t) => h('li', { text: t }))));
+    h('ol', null, steps.map((t) => h('li', { text: t }))),
+    logBox);
+}
+
+/* ───────────── 통계 공백 배지 (2026-12-16) ───────────── */
+
+/** 서버가 아직 공백 칸(stats_last_day)을 모르면(재배포 전) null — 옛 안내(ingestStatus)가 대신한다. */
+export function blogStatsGapOf(blog, today = kstDay(0)) {
+  if (!blog || !Object.prototype.hasOwnProperty.call(blog, 'stats_last_day')) return null;
+  return statsGap(blog.stats_last_day, today);
+}
+
+/** #/blog · #/perf 맨 위 한 줄. 공백이 아니면 null(닫기 버튼 없음 — 데이터가 채워지면 사라진다). */
+export function statsGapBadge(h, blog) {
+  const g = blogStatsGapOf(blog);
+  const text = gapBadgeText(g);
+  if (!text) return null;
+  return h('div', { class: 'banner warn stats-gap', role: 'status' },
+    h('span', { class: 'b-ico', text: '⚠' }),
+    h('div', null, h('span', { text })));
 }
 
 
@@ -670,10 +712,19 @@ function setupPanel(h, blog) {
 
 function ingestStatus(h, blog) {
   const at = blog.stats_last_ingest_at;
+  const hasGapField = Object.prototype.hasOwnProperty.call(blog, 'stats_last_day');
+  const log = ingestLogRows(blog.stats_ingest_log);
+  const lastFail = log.length && !log[0].ok ? log[0] : null;
+  const failLine = lastFail ? h('p', { class: 'hint err', text: '마지막 전송이 거절됐어요(' + lastFail.code + ') · ' + lastFail.at + '. 자세한 기록은 아래 [설정]의 \'최근 인제스트 결과\'.' }) : null;
+  if (hasGapField && (blog.stats_last_day || at)) {
+    /* 새 서버: 공백은 맨 위 배지가 알린다. 여기서는 마지막 실패만 보탠다. */
+    return failLine ? h('div', { class: 'panel ingest-note stale' }, failLine) : h('span');
+  }
   if (!at) {
     return h('div', { class: 'panel ingest-note' },
       h('h3', null, '조회수·검색어·독자 통계가 아직 안 들어왔어요'),
-      h('p', { class: 'hint', text: '이건 네이버에 로그인해야 보이는 숫자라 피클이 하루 한 번 읽어서 보내 줘야 해요. 아래 [설정]의 순서대로 피클에게 루틴을 시키면 이 화면에 조회수·유입 검색어·독자(성별·연령)가 채워집니다.' }));
+      h('p', { class: 'hint', text: '이건 네이버에 로그인해야 보이는 숫자라 피클이 하루 한 번 읽어서 보내 줘야 해요. 아래 [설정]의 순서대로 피클에게 루틴을 시키면 이 화면에 조회수·유입 검색어·독자(성별·연령)가 채워집니다.' }),
+      failLine);
   }
   const days = daysBetween(String(at).slice(0, 10), kstDay(0));
   if (days != null && days >= 2) {
@@ -689,6 +740,9 @@ function insightPanels(h, blog) {
   const inflow = blog.inflow_7d || [];
   const aud = blog.audience;
   if (!kws.length && !inflow.length && !aud) return null;
+  /* 최근 7일(어제까지) 중 로그인 통계가 안 들어온 날 — 합계는 있는 날만 더한 값이다 */
+  const miss7 = Array.isArray(blog.stats_days) ? sampleNote(missingDaysIn(blog.stats_days, kstDay(-7), kstDay(-1)).length) : '';
+  const missTag = () => (miss7 ? h('span', { class: 'tag warn', title: '빠진 날은 0으로 채우지 않았어요 — 그 날만큼 합계가 작습니다', text: miss7 }) : null);
 
   const bars = (rows, labelKey, unit) => {
     const max = Math.max(1, ...rows.map((r) => r.count));
@@ -701,13 +755,13 @@ function insightPanels(h, blog) {
   const wrap = h('div', { class: 'insight-grid' });
   if (kws.length) {
     wrap.appendChild(h('div', { class: 'panel' },
-      h('h3', null, '유입 검색어 · 최근 7일', h('span', { class: 'tag', text: String(kws.length) })),
+      h('h3', null, '유입 검색어 · 최근 7일', h('span', { class: 'tag', text: String(kws.length) }), missTag()),
       bars(kws.slice(0, 10), 'keyword', '회'),
       h('p', { class: 'hint', style: 'margin-top:8px', text: '독자가 어떤 말을 검색해서 들어왔는지예요. 많이 들어오는 말은 제목·태그에 더 넣고, 검색 순위 키워드로도 등록해 보세요.' })));
   }
   if (inflow.length) {
     wrap.appendChild(h('div', { class: 'panel' },
-      h('h3', null, '유입 경로 · 최근 7일'),
+      h('h3', null, '유입 경로 · 최근 7일', missTag()),
       bars(inflow, 'channel', '회')));
   }
   if (aud && aud.items && aud.items.length) {
