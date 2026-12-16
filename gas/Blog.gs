@@ -524,9 +524,16 @@ function handleListBlogStats_(ss, payload, ctx) {
   const ins = aggregateIngested_(ss, blogId, weekAgo);
 
   const props = PropertiesService.getScriptProperties();
+  const ingestDays = blogIngestDays_(ss, blogId);
+  const lastDay = blogLastIngestDay_(ss, blogId, ingestDays);
   return {
     blog_id: blogId,
     stats_last_ingest_at: props.getProperty('BLOG_LAST_INGEST_' + blogId) || '',
+    // 2026-12-16 공백 감지 — 데이터의 날짜 기준(받은 시각 아님). 화면은 빠진 날을 0으로 채우지 않는다.
+    stats_last_day: lastDay,
+    stats_days: ingestDays.filter(function (d) { return d >= from && d <= today; }),
+    stats_gap: blogStatsGap_(lastDay, today),
+    stats_ingest_log: readBlogIngestLog_(),
     keywords_7d: ins.keywords,
     inflow_7d: ins.inflow,
     audience: ins.audience,
@@ -764,7 +771,11 @@ function handleBlogStatsIngest_(ss, payload, ctx) {
       return { day: day, blog_id: blogId, kind: r.kind, label: r.label, pct: r.pct, synced_at: stamp };
     }));
   }
-  PropertiesService.getScriptProperties().setProperty('BLOG_LAST_INGEST_' + blogId, stamp);
+  const props = PropertiesService.getScriptProperties();
+  props.setProperty('BLOG_LAST_INGEST_' + blogId, stamp);
+  // 데이터의 날짜(받은 시각 아님) 중 가장 최근 것 — 지난날을 소급해 보내도 뒤로 가지 않는다
+  const prevDay = props.getProperty('BLOG_LAST_INGEST_DAY_' + blogId) || '';
+  if (day > prevDay) props.setProperty('BLOG_LAST_INGEST_DAY_' + blogId, day);
 
   const counts = {
     daily: n.daily ? 1 : 0, post_views: n.post_views.length, keywords: n.keywords.length,
@@ -776,10 +787,79 @@ function handleBlogStatsIngest_(ss, payload, ctx) {
     idempotencyKey: (ctx && ctx.idempotencyKey) || ''
   });
 
+  recordBlogIngestResult_({
+    ok: true, day: day,
+    rows: counts.daily + counts.post_views + counts.keywords + counts.inflow + counts.audience
+  });
+
   return {
     blog_id: blogId, day: day, saved_at: stamp, dropped: n.dropped,
     counts: counts
   };
+}
+
+/* ------------------------------------------------------------------ *
+ * 최근 전송 결과(2026-12-16) — 실패가 조용하지 않게.
+ *   성공: 시각 · day · 건수. 실패: 시각 · 사유 코드만(본문 값·토큰·주소는 남기지 않는다).
+ *   스크립트 속성 BLOG_INGEST_LOG 에 최근 5건만 둔다(새 것이 앞).
+ * ------------------------------------------------------------------ */
+
+const BLOG_INGEST_LOG_KEY_ = 'BLOG_INGEST_LOG';
+const BLOG_INGEST_LOG_MAX_ = 5;
+
+function readBlogIngestLog_() {
+  try {
+    const list = JSON.parse(PropertiesService.getScriptProperties().getProperty(BLOG_INGEST_LOG_KEY_) || '[]');
+    return Array.isArray(list) ? list.slice(0, BLOG_INGEST_LOG_MAX_) : [];
+  } catch (e) { return []; }
+}
+
+function recordBlogIngestResult_(r) {
+  try {
+    const at = formatKstIso_(new Date());
+    const entry = r && r.ok
+      ? { at: at, ok: true, day: String(r.day || '').slice(0, 10), rows: Math.max(0, Math.round(Number(r.rows) || 0)) }
+      : { at: at, ok: false, code: /^ERR_[A-Z0-9_]{1,40}$/.test(String(r && r.code)) ? String(r.code) : 'ERR_INTERNAL' };
+    const list = [entry].concat(readBlogIngestLog_()).slice(0, BLOG_INGEST_LOG_MAX_);
+    PropertiesService.getScriptProperties().setProperty(BLOG_INGEST_LOG_KEY_, JSON.stringify(list));
+  } catch (e) { /* 기록 실패가 응답을 바꾸지 않는다 */ }
+}
+
+/* ------------------------------------------------------------------ *
+ * 통계 공백(2026-12-16) — js/statsGap.js statsGap() 과 같은 규칙.
+ *   피클은 매일 '어제' 하루치를 보낸다 → 빠진 날 = 어제 − 마지막 수집일. 2일 이상이면 공백.
+ * ------------------------------------------------------------------ */
+
+const BLOG_GAP_MIN_DAYS_ = 2;
+
+function blogStatsGap_(lastDay, today) {
+  const last = String(lastDay || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(last)) return { gap: true, days: null, last_day: '' };
+  const diff = Math.round((Date.parse(String(today).slice(0, 10) + 'T00:00:00Z') - Date.parse(last + 'T00:00:00Z')) / 86400000);
+  const missing = Math.max(0, diff - 1);
+  return { gap: missing >= BLOG_GAP_MIN_DAYS_, days: missing, last_day: last };
+}
+
+/** 로그인 통계가 들어온 날 목록(오름차순). pageviews 가 있는 방문자 줄도 피클이 보낸 것이다. */
+function blogIngestDays_(ss, blogId) {
+  const seen = {};
+  ['Blog_Post_Views', 'Blog_Keywords', 'Blog_Inflow', 'Blog_Audience'].forEach(function (name) {
+    readSheetAsObjects_(ss, name).forEach(function (r) {
+      if (String(r.blog_id) === blogId) seen[dayKey_(r.day)] = 1;
+    });
+  });
+  readSheetAsObjects_(ss, 'Blog_Visitors').forEach(function (r) {
+    if (String(r.blog_id) === blogId && r.pageviews !== '' && r.pageviews != null) seen[dayKey_(r.day)] = 1;
+  });
+  return Object.keys(seen).filter(function (d) { return /^\d{4}-\d{2}-\d{2}$/.test(d); }).sort();
+}
+
+/** 마지막 수집일 — 속성(빠름)과 시트(배포 전 받은 것까지) 중 늦은 쪽 */
+function blogLastIngestDay_(ss, blogId, days) {
+  const list = days || blogIngestDays_(ss, blogId);
+  const fromSheet = list.length ? list[list.length - 1] : '';
+  const fromProp = PropertiesService.getScriptProperties().getProperty('BLOG_LAST_INGEST_DAY_' + blogId) || '';
+  return fromSheet > fromProp ? fromSheet : fromProp;
 }
 
 /**

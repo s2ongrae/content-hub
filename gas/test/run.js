@@ -4322,5 +4322,78 @@ console.log('\n[G] 무료 티어 Gemini 가드 (gas/GeminiGuard.gs) — 모델·
   }
 }
 
+
+console.log('\n[B6-gap] 블로그 통계 공백 감지 · 하루 1회 알림 · 최근 전송 결과 (2026-12-16)');
+{
+  const G = loadGas();
+  const kd = (n) => new Date(Date.now() + 9 * 3600000 + n * 86400000).toISOString().slice(0, 10);
+  const today = kd(0);
+
+  /* ① 판정 3경우 — js/statsGap.js 와 같은 값(test/run.js [30] 이 같은 날짜로 고정) */
+  const gY = G.ctx.blogStatsGap_(kd(-1), today), g3 = G.ctx.blogStatsGap_(kd(-3), today), gN = G.ctx.blogStatsGap_('', today);
+  ok('어제까지 들어왔으면 공백 아님(빠진 날 0)', gY.gap === false && gY.days === 0, gY);
+  ok('그제까지는 아직 공백 아님(새벽 수집 전)', G.ctx.blogStatsGap_(kd(-2), today).gap === false);
+  ok('3일 전이 마지막이면 공백 2일', g3.gap === true && g3.days === 2 && g3.last_day === kd(-3), g3);
+  ok('한 번도 없으면 공백(일수 모름)', gN.gap === true && gN.days === null && gN.last_day === '', gN);
+  ok('12/12~15 비고 12/11 이 마지막이면 공백 4일', G.ctx.blogStatsGap_('2026-12-11', '2026-12-16').days === 4);
+
+  /* ② 수신하면 마지막 수집일이 '데이터 날짜'로 남고, 소급 전송은 뒤로 돌리지 않는다 */
+  const S = new FakeSS();
+  callHandler(G.ctx, 'handleBlogStatsIngest_', S, { day: kd(-1), keywords: [{ keyword: '봉명동 냉삼', count: 3 }] }, { brand: 'daejeon_youth' });
+  callHandler(G.ctx, 'handleBlogStatsIngest_', S, { day: kd(-5), inflow: [{ channel: '네이버 검색', count: 2 }] }, { brand: 'daejeon_youth' });
+  eq('마지막 수집일 = 가장 최근 데이터 날짜(소급해도 그대로)', G.env.props.get('BLOG_LAST_INGEST_DAY_youth-daejeon'), kd(-1));
+  eq('시트에서 읽은 마지막 수집일도 같다', G.ctx.blogLastIngestDay_(S, 'youth-daejeon'), kd(-1));
+  ok('수집한 날 목록(오름차순)', JSON.stringify(G.ctx.blogIngestDays_(S, 'youth-daejeon')) === JSON.stringify([kd(-5), kd(-1)]));
+
+  /* ③ 최근 전송 결과 — 성공은 day·건수, 실패는 사유 코드·시각만. 최근 5건 */
+  const log1 = JSON.parse(G.env.props.get('BLOG_INGEST_LOG'));
+  ok('성공 기록: day·건수만', log1.length === 2 && log1[0].ok === true && log1[0].day === kd(-5) && log1[0].rows === 1
+    && Object.keys(log1[0]).sort().join(',') === 'at,day,ok,rows', log1[0]);
+  callHandler(G.ctx, 'handleBlogStatsIngest_', S, { day: '2999-01-01', keywords: [{ keyword: 'a', count: 1 }] }, { brand: 'daejeon_youth' });
+  const secret = 'tok-should-not-be-saved-123';
+  const out = G.ctx.doPost({ postData: { contents: JSON.stringify({ action: 'blog_stats_ingest', auth_token: secret, client_id: 'pickle', payload: { day: kd(-1), keywords: [{ keyword: '비밀값', count: 1 }] } }) } });
+  const resp = JSON.parse(out.getContent());
+  const log2 = JSON.parse(G.env.props.get('BLOG_INGEST_LOG'));
+  ok('라우터에서 거절된 전송도 실패로 남는다(사유 코드)', resp.ok === false && log2[0].ok === false && /^ERR_[A-Z_]+$/.test(log2[0].code) && log2[0].code === resp.error.code, { resp: resp.error, log: log2[0] });
+  ok('실패 기록에는 시각·사유 코드만(값·토큰 없음)', Object.keys(log2[0]).sort().join(',') === 'at,code,ok'
+    && G.env.props.get('BLOG_INGEST_LOG').indexOf(secret) < 0 && G.env.props.get('BLOG_INGEST_LOG').indexOf('비밀값') < 0);
+  for (let i = 0; i < 6; i++) G.ctx.recordBlogIngestResult_({ ok: false, code: 'ERR_VALIDATION_FAILED' });
+  eq('기록은 최근 5건만', JSON.parse(G.env.props.get('BLOG_INGEST_LOG')).length, 5);
+  G.ctx.recordBlogIngestResult_({ ok: false, code: 'https://x.example/?t=abc' });
+  eq('코드 모양이 아니면 ERR_INTERNAL 로 바꿔 남긴다', JSON.parse(G.env.props.get('BLOG_INGEST_LOG'))[0].code, 'ERR_INTERNAL');
+
+  /* ④ list_blog_stats 가 공백 칸을 싣는다 */
+  S.insertSheet('Blog_Posts').rows = [['blog_id', 'log_no', 'title', 'url', 'category', 'published_at', 'comment_cnt', 'sympathy_cnt', 'share_cnt', 'photo_count', 'content_id', 'first_seen_at', 'synced_at']];
+  S.insertSheet('Contents').rows = [['content_id']];
+  S.insertSheet('Rank_Log').rows = [['rank_log_id']];
+  const L = callHandler(G.ctx, 'handleListBlogStats_', S, { days: 30 }, { brand: 'daejeon_youth' });
+  ok('목록에 마지막 수집일·수집한 날·공백 판정·최근 결과', L.ok && L.data.stats_last_day === kd(-1) && L.data.stats_days.length === 2
+    && L.data.stats_gap.gap === false && Array.isArray(L.data.stats_ingest_log) && L.data.stats_ingest_log.length === 5, L.data && { d: L.data.stats_days, g: L.data.stats_gap });
+
+  /* ⑤ 알림 — 공백 2일 이상이면 하루 1회만 */
+  const N = loadGas();
+  N.env.props.set('SLACK_WEBHOOK_URL', 'https://hooks.slack.example/x');
+  N.env.props.set('BLOG_LAST_INGEST_DAY_youth-daejeon', kd(-1));
+  let r = N.ctx.evaluateBlogStatsGapAlert_();
+  ok('어제까지 들어왔으면 알리지 않는다', r.sent === false && N.env.fetched.length === 0, r);
+  N.env.props.delete('ALERT_BLOG_GAP_DAY');
+  N.env.props.delete('BLOG_LAST_INGEST_DAY_youth-daejeon');
+  r = N.ctx.evaluateBlogStatsGapAlert_();
+  ok('한 번도 안 받았으면 알리지 않는다(루틴 켜기 전)', r.sent === false && N.env.fetched.length === 0, r);
+  N.env.props.delete('ALERT_BLOG_GAP_DAY');
+  N.env.props.set('BLOG_LAST_INGEST_DAY_youth-daejeon', kd(-3));
+  r = N.ctx.evaluateBlogStatsGapAlert_();
+  ok('공백 2일 → 1줄 보낸다', r.sent === true && N.env.fetched.length === 1
+    && /블로그 통계 공백 2일 · 마지막 수집 /.test(N.env.fetched[0].body.text), N.env.fetched[0] && N.env.fetched[0].body);
+  r = N.ctx.evaluateBlogStatsGapAlert_();
+  ok('같은 날 다시 불러도 보내지 않는다(15분 트리거 중복 방지)', r.sent === false && r.reason === 'done_today' && N.env.fetched.length === 1, r);
+  N.env.setNowShift(86400000);
+  N.env.cache.clear();
+  r = N.ctx.evaluateBlogStatsGapAlert_();
+  ok('다음 날에는 다시 한 번(공백이 이어지면)', r.sent === true && N.env.fetched.length === 2 && /공백 3일/.test(N.env.fetched[1].body.text), r);
+  N.env.setNowShift(0);
+  ok('15분 헬스 점검에 공백 알림이 들어 있다', /evaluateBlogStatsGapAlert_\(\)/.test(fs.readFileSync(path.join(__dirname, '..', 'Notify.gs'), 'utf8').split('function checkAndNotifyHealth_')[1].split('\n}')[0]));
+}
+
 console.log('\n' + (failed ? '❌ 실패 ' + failed + '건 / 통과 ' + passed + '건' : '✅ 전부 통과 ' + passed + '건'));
 process.exit(failed ? 1 : 0);
