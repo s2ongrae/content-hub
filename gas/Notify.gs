@@ -1,10 +1,11 @@
 /**
  * gas/Notify.gs  —  헬스 경보 (Slack 웹훅 → 메일 폴백)
  *
- * 경보 3종
+ * 경보 4종
  *  - ALERT_BACKUP_FAIL      : 백업·트리거 실패 또는 최신 성공 백업이 48시간 초과
  *  - ALERT_QUOTA_80         : 일일 호출량이 한도(기본 20,000)의 80% 도달 → 폴링 감속 유도
  *  - ALERT_NEEDS_HUMAN_STALE: NEEDS_HUMAN 이 2건 이상이거나 2시간 이상 방치
+ *  - ALERT_BLOG_STATS_GAP   : 블로그 로그인 통계가 2일 이상 비었음(하루 1회, 2026-12-16)
  *
  *  - 같은 경보는 4시간 쿨다운(CacheService)으로 스팸 차단
  *  - Slack Webhook 미설정·실패 시 MailApp 폴백
@@ -20,6 +21,7 @@ function checkAndNotifyHealth_() {
   try { results.push(evaluateBackupAlert_()); } catch (e) { results.push({ type: 'ALERT_BACKUP_FAIL', skipped: 'error' }); }
   try { results.push(evaluateQuotaAlert_()); } catch (e) { results.push({ type: 'ALERT_QUOTA_80', skipped: 'error' }); }
   try { results.push(evaluateNeedsHumanAlert_()); } catch (e) { results.push({ type: 'ALERT_NEEDS_HUMAN_STALE', skipped: 'error' }); }
+  try { results.push(evaluateBlogStatsGapAlert_()); } catch (e) { results.push({ type: 'ALERT_BLOG_STATS_GAP', skipped: 'error' }); }
   return results;
 }
 
@@ -98,6 +100,39 @@ function evaluateNeedsHumanAlert_() {
       }).join('\n')
     ]
   });
+}
+
+/**
+ * 블로그 로그인 통계 공백(2026-12-16) — 마지막 수집일이 오늘−2일보다 과거면(빠진 날 2일 이상) 하루 1회 1줄.
+ * 판정 규칙은 gas/Blog.gs blogStatsGap_. 한 번도 받은 적 없으면(피클 루틴을 아직 안 켬) 알리지 않는다.
+ * 15분 트리거마다 불리지만, 그날 한 번 판정을 마치면(보냄 또는 공백 없음) 다음 날까지 시트를 읽지 않는다.
+ */
+function evaluateBlogStatsGapAlert_() {
+  const TYPE = 'ALERT_BLOG_STATS_GAP';
+  const props = PropertiesService.getScriptProperties();
+  const today = kstDay_(new Date());
+  if (props.getProperty('ALERT_BLOG_GAP_DAY') === today) return { type: TYPE, sent: false, reason: 'done_today' };
+
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const gaps = Object.keys(BLOG_IDS_).map(function (brand) {
+    const blogId = blogIdFor_(brand);
+    return { blogId: blogId, g: blogStatsGap_(blogLastIngestDay_(ss, blogId), today) };
+  }).filter(function (x) { return x.g.gap && x.g.last_day; });
+
+  if (!gaps.length) {
+    props.setProperty('ALERT_BLOG_GAP_DAY', today);
+    return { type: TYPE, sent: false };
+  }
+
+  const res = notifyOnce_(TYPE, {
+    title: '블로그 통계 공백',
+    severity: 'WARN',
+    lines: [gaps.map(function (x) {
+      return '블로그 통계 공백 ' + x.g.days + '일 · 마지막 수집 ' + x.g.last_day + ' (' + x.blogId + ') — 피클 네이버 로그인 확인 필요';
+    }).join(' / ')]
+  });
+  if (res.sent) props.setProperty('ALERT_BLOG_GAP_DAY', today);   // 못 보냈으면(쿨다운·발송 실패) 다음 15분에 다시
+  return res;
 }
 
 /* ------------------------------------------------------------------ *
