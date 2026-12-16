@@ -10,32 +10,32 @@ import { api, ApiError, loadConfig, saveConfig, clearToken } from './api.js';
 import { maskToken } from './tokenMask.js?v=20261206a';
 import { copyButton } from './clipboard.js?v=20261126a';
 import { friendlyError, errorPanel, withBusy } from './uiState.js?v=20261126a';
-import { QuickApproveView } from './quickApprove.js?v=20261130d';
+import { QuickApproveView } from './quickApprove.js?v=20261216a';
 import { renderSeriesView } from './seriesView.js?v=20261204a';
-import { renderPerfView, loadMetrics, kstToday } from './perfView.js?v=20261127c';
-import { renderPostView } from './postView.js?v=20261127c';
-import { trackChannelsOf } from './trackChannels.js?v=20261123k';
+import { renderPerfView, loadMetrics, kstToday } from './perfView.js?v=20261216a';
+import { renderPostView } from './postView.js?v=20261216a';
+import { trackChannelsOf } from './trackChannels.js?v=20261216a';
 import { renderLintView } from './lintView.js?v=20261127c';
 import { loadDaangnSeed } from './daangnView.js?v=20261123k';
-import { getAnalytics } from './analyticsView.js?v=20261126c';
-import { channelRows, cardTotals, compact, daangnWarnings, daangnGoal } from './cardPerf.js?v=20261123k';
+import { getAnalytics } from './analyticsView.js?v=20261216a';
+import { channelRows, cardTotals, compact, daangnWarnings, daangnGoal } from './cardPerf.js?v=20261216a';
 import { renderCreateView } from './create-view.js?v=20261126c';
-import { renderCreateStudio } from './createStudio.js?v=20261215a';
+import { renderCreateStudio } from './createStudio.js?v=20261216a';
 import { mountSeasonCard } from './seasonView.js?v=20261207a';
 import { renderProductView } from './productView.js?v=20261130d';
 import { renderBlogView, loadBlogStats } from './blogView.js?v=20261127c';
-import { draftSection, draftPreview } from './draftView.js?v=20261127c';
-import { produceSection } from './produceView.js?v=20261215a';
+import { draftSection, draftPreview } from './draftView.js?v=20261216a';
+import { produceSection } from './produceView.js?v=20261216a';
 import { buildThreadsDraft, THREADS_MAX } from './threadsPost.js?v=20261215a';
 import {
   LINK_CHANNELS, LINK_LABEL, parseLinkText, identifyChannel, matchesChannel,
   auditLinks, auditSummary, linkPatch, publishGuard
-} from './channelLinks.js?v=20261126b';
+} from './channelLinks.js?v=20261216a';
 
 /* ────────────────────────── 상수 ────────────────────────── */
 
 const BRANDS = {
-  daejeon_youth: { name: '대전 청년', emoji: '🍺', channels: '블로그 · 쇼츠 · 인스타(릴스·피드) · 클립 · 당근' },
+  daejeon_youth: { name: '대전 청년', emoji: '🍺', channels: '블로그 · 쇼츠 · 인스타(릴스·피드) · 클립 · 당근 · 스레드' },
   ppiyak_kimmary: { name: '삐약 김메리', emoji: '🐱', channels: '쇼츠 · 릴스 · 클립' }
 };
 
@@ -165,7 +165,9 @@ const CHANNELS = [
   { key: 'feed', label: '피드', st: 'ig_feed_status', url: 'ig_feed_url' },
   { key: 'clip', label: '클립', st: 'clip_status', url: 'clip_url' },
   /* 5번째 발행 채널 — 대전 청년만. 메리 트랙은 daangn_status=SKIPPED 고정으로 제외한다. */
-  { key: 'daangn', label: '당근', st: 'daangn_status', url: 'daangn_url' }
+  { key: 'daangn', label: '당근', st: 'daangn_status', url: 'daangn_url' },
+  /* 7번째 — 스레드(2026-12-16). 대전 청년만, 블로그 요약을 짧은 글로(초안은 원본 자료 탭). 메리 트랙은 SKIPPED. */
+  { key: 'threads', label: '스레드', st: 'threads_status', url: 'threads_url' }
 ];
 
 const DONE_STATES = ['UPLOADED', 'DONE', 'PUBLISHED', 'LINKED'];
@@ -205,7 +207,8 @@ const CH_ICONS = {
   reels: ['M2.3 2.5h7.4v7H2.3z', 'M2.3 4.6h7.4', 'M4.3 2.5l.9 2.1', 'M6.9 2.5l.9 2.1'],
   feed: ['M2.4 2.4h3v3h-3z', 'M6.6 2.4h3v3h-3z', 'M2.4 6.6h3v3h-3z', 'M6.6 6.6h3v3h-3z'],
   clip: ['M7.1 1.9L3.3 6.5h2.5l-.7 3.6 3.8-4.7H6.3z'],
-  daangn: ['M6 10.6L2.9 5.4h6.2z', 'M4.6 3.4c.4-.9 1.2-1.5 1.9-1.4', 'M7.4 3.4c-.4-.9-1.2-1.5-1.9-1.4']
+  daangn: ['M6 10.6L2.9 5.4h6.2z', 'M4.6 3.4c.4-.9 1.2-1.5 1.9-1.4', 'M7.4 3.4c-.4-.9-1.2-1.5-1.9-1.4'],
+  threads: ['M8.2 6.1a2.2 2.2 0 1 1-.1-1.6', 'M8.2 4.3v2.4c0 .9.5 1.4 1.1 1.4', 'M9.6 6A3.6 3.6 0 1 0 8 9.1']
 };
 
 function channelIcon(key, size = 12) {
@@ -1662,6 +1665,7 @@ function channelTile(r, ctx) {
   } else if (done) {
     const msg = r.noApi && r.channel === 'daangn'
       ? '숫자를 넣으면 여기에 쌓입니다'
+      : r.channel === 'threads' ? '올림 — 스레드는 숫자를 자동으로 못 읽어요'
       : (r.channel === 'clip' ? '조회수를 넣어 주세요' : (state.analyticsError && state.analyticsError !== 'ERR_NO_CONFIG'
         ? '⚠️ 수집 오류 — 관리 탭에서 토큰 확인'
         : '⏳ 수집 대기 (매일 아침 반영)'));
@@ -1687,7 +1691,8 @@ function channelTile(r, ctx) {
 
   /* 수동 입력이 필요한 채널 — 블로그(조회·검색유입) · 클립(조회) · 당근(유효시청·좋아요·보상 + 링크) */
   /* 4채널은 주소를 여기서 기록한다 — 상태가 비어 있으면 저장할 때 '올림'으로 남긴다(2026-11-26) */
-  if (LINK_CHANNELS.indexOf(r.channel) >= 0 && st !== 'skip') {
+  /* 스레드(2026-12-16)는 주소가 선택이지만 같은 칸에서 남길 수 있게 한다 — 주소를 넣으면 '올림'으로 바뀐다 */
+  if ((LINK_CHANNELS.indexOf(r.channel) >= 0 || r.channel === 'threads') && st !== 'skip') {
     tile.appendChild(channelLinkRow(ctx, r));
   }
   if (r.channel === 'blog' && done) {
@@ -1811,7 +1816,8 @@ const LINK_PLACEHOLDER = {
   blog: 'https://blog.naver.com/아이디/123456789',
   shorts: 'https://youtube.com/shorts/…',
   reels: 'https://www.instagram.com/reel/… (계정/reel/… 도 됩니다)',
-  clip: 'https://naver.me/… 또는 https://clip.naver.com/…'
+  clip: 'https://naver.me/… 또는 https://clip.naver.com/…',
+  threads: 'https://www.threads.com/@계정/post/…'
 };
 
 /** 저장 뒤 화면을 그 카드의 성과 탭으로 다시 연다(숫자 입력과 같은 방식). */

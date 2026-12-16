@@ -75,6 +75,7 @@ function doPost(e) {
 
     ss = SpreadsheetApp.getActiveSpreadsheet();
     ensureSchemaV2_(ss);   // 당근 2칸 + Metrics 3칸 — 첫 호출에만 헤더를 늘린다(기존 열 순서 불변)
+    ensureSchemaThreads_(ss);   // 스레드 2칸(2026-12-16) — 첫 호출에만
 
     // 인증 · 화이트리스트 · 브랜드
     const auth = authenticateRequest_(e, body, { allowAllBrand: true, requireBrand: false });
@@ -358,7 +359,8 @@ function handleListContents_(ss, payload, ctx) {
         target_keywords: r.target_keywords,
         series_id: r.series_id, episode_no: r.episode_no, hook_variant: r.hook_variant,
         ig_feed_status: r.ig_feed_status, ig_feed_url: r.ig_feed_url, ig_carousel_count: r.ig_carousel_count,
-        daangn_status: r.daangn_status, daangn_url: r.daangn_url
+        daangn_status: r.daangn_status, daangn_url: r.daangn_url,
+        threads_status: r.threads_status, threads_url: r.threads_url
       };
     })
   };
@@ -467,6 +469,8 @@ function handleCreateContent_(ss, payload, ctx) {
     clip_url: '',
     daangn_status: isKimmary ? 'SKIPPED' : 'PENDING',   // 당근 스토리 — 대전 청년만 5번째 채널
     daangn_url: '',
+    threads_status: isKimmary ? 'SKIPPED' : 'PENDING',  // 스레드 — 대전 청년만(2026-12-16)
+    threads_url: '',
     allow_partial_shortform: payload.allow_partial_shortform === true,
     growth_tag: 'NONE',
     created_at: now,
@@ -522,7 +526,8 @@ function handleUpdateContent_(ss, payload, ctx) {
     'series_id', 'episode_no', 'hook_variant',
     'ig_feed_status', 'ig_feed_url', 'ig_carousel_count',
     'photo_clip_status', 'photo_clip_url', 'photo_clip_count',
-    'daangn_status', 'daangn_url'];
+    'daangn_status', 'daangn_url',
+    'threads_status', 'threads_url'];
 
   /* 4채널 발행 가드레일 (2026-11-26) — '전 채널 발행 완료(LINKED)'는 기록이 다 찬 카드에만.
      화면도 같은 판정을 먼저 보여 주지만, 노트북·스크립트가 직접 부를 수 있으므로 서버에서도 막는다.
@@ -894,6 +899,47 @@ function ensureSchemaV2_(ss) {
   ensureSheetColumns_(ss, 'Contents', ['daangn_status', 'daangn_url']);
   ensureSheetColumns_(ss, 'Metrics', ['valid_views', 'saves', 'reward_krw']);
   props.setProperty('SCHEMA_V2_DAANGN', '1');
+}
+
+/**
+ * 2026-12-16 스레드 채널 — Contents 에 threads_status·threads_url 을 붙이고, 이미 있던 카드의 빈 상태를 채운다.
+ *  · 김메리 카드 → SKIPPED (스레드는 대전 청년만)
+ *  · 대전 청년 카드 중 이미 다 끝난 카드(LINKED) → SKIPPED (예전 글을 지금 와서 미완료로 만들지 않는다)
+ *  · 그 밖의 대전 청년 카드 → PENDING
+ * 빈 칸만 채우고 사람이 적은 값은 건드리지 않는다. 한 번 하면 ScriptProperty 로 표시한다.
+ */
+function ensureSchemaThreads_(ss) {
+  const props = PropertiesService.getScriptProperties();
+  if (props.getProperty('SCHEMA_THREADS') === '1') return;
+  ensureSheetColumns_(ss, 'Contents', ['threads_status', 'threads_url']);
+  backfillThreadsStatus_(ss);
+  props.setProperty('SCHEMA_THREADS', '1');
+}
+
+function backfillThreadsStatus_(ss) {
+  const sheet = ss.getSheetByName('Contents');
+  if (!sheet) return 0;
+  const lastRow = sheet.getLastRow();
+  const lastCol = sheet.getLastColumn();
+  if (lastRow < 2 || lastCol < 1) return 0;
+  const headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(String);
+  const stCol = headers.indexOf('threads_status');
+  const brandCol = headers.indexOf('brand');
+  const statusCol = headers.indexOf('status');
+  if (stCol < 0 || brandCol < 0) return 0;
+  const range = sheet.getRange(2, stCol + 1, lastRow - 1, 1);
+  const cur = range.getValues();
+  const rows = sheet.getRange(2, 1, lastRow - 1, lastCol).getValues();
+  let changed = 0;
+  for (let i = 0; i < rows.length; i++) {
+    if (String(cur[i][0] || '') !== '') continue;
+    const brand = String(rows[i][brandCol] || '');
+    const st = statusCol >= 0 ? String(rows[i][statusCol] || '') : '';
+    cur[i][0] = (brand !== 'daejeon_youth' || st === 'LINKED') ? 'SKIPPED' : 'PENDING';
+    changed++;
+  }
+  if (changed) range.setValues(cur);
+  return changed;
 }
 
 /** 시트에 없는 열만 헤더 줄 끝에 붙인다(기존 열 위치·값 불변). */

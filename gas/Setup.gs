@@ -24,7 +24,9 @@ const SHEET_SCHEMAS = {
     'photo_clip_status', 'photo_clip_url', 'photo_clip_uploaded_at',
     // 2026-11-29 — 실제 시트에 41번째로 붙어 있는 열(코드에서 아직 읽지 않는다).
     // 스키마에 없으면 무결성 점검이 매일 밤 '헤더가 스키마와 다릅니다' WARN 을 새로 쌓는다.
-    'media_id'
+    'media_id',
+    // 2026-12-16 — 스레드(대전 청년 7번째 채널). 기존 41칸 순서·이름 불변, 뒤에만 덧붙임(Code.gs ensureSchemaThreads_ 와 같은 순서)
+    'threads_status', 'threads_url'
   ],
   Channel_Logs: [
     'log_id', 'brand', 'content_id', 'channel', 'task_type', 'idempotency_key', 'client_id',
@@ -498,12 +500,15 @@ const CONTENT_DONE_STATES = ['UPLOADED', 'DONE', 'PUBLISHED', 'LINKED'];
 
 const CONTENT_ALL_STATUS_COL = {
   blog: 'blog_status', shorts: 'shorts_status', reels: 'reels_status',
-  feed: 'ig_feed_status', clip: 'clip_status', daangn: 'daangn_status'
+  feed: 'ig_feed_status', clip: 'clip_status', daangn: 'daangn_status', threads: 'threads_status'
 };
 const CONTENT_ALL_URL_COL = {
   blog: 'blog_url', shorts: 'shorts_url', reels: 'reels_url',
-  feed: 'ig_feed_url', clip: 'clip_url', daangn: 'daangn_url'
+  feed: 'ig_feed_url', clip: 'clip_url', daangn: 'daangn_url', threads: 'threads_url'
 };
+
+/** 주소 규칙이 없는 채널의 이름(거절 문구에 영문 키가 나오지 않게) — js/channelLinks.js LINK_LABEL 과 같은 말 */
+const CONTENT_CHANNEL_LABEL = { feed: '인스타 피드', daangn: '당근', threads: '스레드' };
 
 /** 그 채널의 주소가 규칙에 맞는가 — 빈 값은 false */
 function linkUrlMatches_(channel, url) {
@@ -522,7 +527,7 @@ function linkUrlMatches_(channel, url) {
 function channelLinkAudit_(row) {
   const r = row || {};
   const brand = r.brand || 'daejeon_youth';
-  const track = (typeof TRACK_CHANNELS !== 'undefined' && TRACK_CHANNELS[brand]) || ['blog', 'shorts', 'reels', 'feed', 'clip', 'daangn'];
+  const track = (typeof TRACK_CHANNELS !== 'undefined' && TRACK_CHANNELS[brand]) || ['blog', 'shorts', 'reels', 'feed', 'clip', 'daangn', 'threads'];
   const items = [];
   let missing = 0;
   for (let i = 0; i < track.length; i++) {
@@ -540,7 +545,7 @@ function channelLinkAudit_(row) {
     else if (needsUrl && !url) { state = 'no_url'; note = '주소 없음'; }
     else if (needsUrl && url && !linkUrlMatches_(ch, url)) { state = 'bad_url'; note = '주소 확인'; }
     if (state !== 'ok') missing++;
-    items.push({ channel: ch, label: (CONTENT_LINK_RULES[ch] || {}).label || ch, status: status, url: url, state: state, note: note });
+    items.push({ channel: ch, label: (CONTENT_LINK_RULES[ch] || {}).label || CONTENT_CHANNEL_LABEL[ch] || ch, status: status, url: url, state: state, note: note });
   }
   const pick = function (st) {
     return items.filter(function (it) { return it.state === st; }).map(function (it) { return it.channel; });

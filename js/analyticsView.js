@@ -14,7 +14,7 @@
  *    화면은 이 값을 '있는 그대로' 넘기고, 없는 값을 추정해 채우지 않는다(js/perfDiagnosis.js 가 판단).
  */
 
-import { isTrackRow } from './trackChannels.js?v=20261123c';
+import { isTrackRow } from './trackChannels.js?v=20261216a';
 import { friendlyError, isDeployGap } from './uiState.js?v=20261126a';
 
 const CH_LABEL = { shorts: '쇼츠', longform: '롱폼', channel: '채널', reels: '릴스', feed: '피드' };

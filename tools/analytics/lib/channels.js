@@ -10,7 +10,7 @@
  */
 
 const TRACK_CHANNELS = {
-  daejeon_youth: ['blog', 'shorts', 'reels', 'feed', 'clip', 'daangn'],
+  daejeon_youth: ['blog', 'shorts', 'reels', 'feed', 'clip', 'daangn', 'threads'],
   ppiyak_kimmary: ['shorts', 'reels', 'clip']
 };
 

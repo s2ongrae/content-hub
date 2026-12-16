@@ -125,7 +125,9 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('스레드: 긴 원고도 500자를 넘지 않게 줄을 뺀다', (() => { const long = Array.from({ length: 30 }, (_, k) => k + '번째 문단은 아주 길게 이어지는 설명 문장이라 스레드에 다 들어가지 않습니다 그래서 줄여야 해요.').join('\n'); const r = th.buildThreadsDraft({ brand: 'daejeon_youth', title: '긴 글', body: long, blogUrl: 'https://blog.naver.com/a/1' }); return r.ok && r.chars <= 500; })());
     ok('스레드: 카드 상세에 초안·복사 버튼을 붙였다(대전 청년만)', (() => { const a = fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8'); return /buildThreadsDraft\(/.test(a) && /스레드 글 복사/.test(a) && /=== 'daejeon_youth' && \(blogBody\.trim\(\)/.test(a); })());
     ok('트랙 B = 쇼츠·릴스·클립 3개', same(seed.ppiyak_kimmary, ['shorts', 'reels', 'clip']));
-    ok('트랙 A = 6개(블로그·쇼츠·릴스·피드·클립·당근)', same(seed.daejeon_youth, ['blog', 'shorts', 'reels', 'feed', 'clip', 'daangn']));
+    ok('트랙 A = 7개(블로그·쇼츠·릴스·피드·클립·당근·스레드)', same(seed.daejeon_youth, ['blog', 'shorts', 'reels', 'feed', 'clip', 'daangn', 'threads']));
+    ok('트랙 B 에 스레드가 없다', tc.trackChannelsOf('ppiyak_kimmary').indexOf('threads') < 0);
+    ok('스레드 상태 칸·이름·지표 없음', tc.STATUS_COLUMN.threads === 'threads_status' && tc.CHANNEL_LABEL.threads === '스레드' && tc.NO_METRIC_CHANNELS.indexOf('threads') >= 0);
 
     /* 트랙 분기 */
     ok('트랙 B 에 블로그·피드·당근이 없다', ['blog', 'feed', 'daangn'].every((c) => tc.trackChannelsOf('ppiyak_kimmary').indexOf(c) < 0));
@@ -136,8 +138,8 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('트랙 B 3/3 이면 완료', same(tc.completionOf(cardB), { done: 3, total: 3, targets: ['shorts', 'reels', 'clip'], complete: true }), tc.completionOf(cardB));
     ok('클립이 PUBLISHING 이면 2/3(지연이 드러난다)', (() => { const c = tc.completionOf(Object.assign({}, cardB, { clip_status: 'PUBLISHING' })); return c.done === 2 && c.total === 3 && !c.complete; })());
     ok('피드 상태가 있어도 트랙 B 분모에 안 들어간다', tc.completionOf(Object.assign({}, cardB, { ig_feed_status: 'UPLOADED' })).total === 3);
-    const cardA = { brand: 'daejeon_youth', blog_status: 'PUBLISHED', shorts_status: 'LINKED', reels_status: 'UPLOADED', ig_feed_status: 'PUBLISHING', clip_status: 'DONE', daangn_status: 'SKIPPED' };
-    ok('트랙 A: SKIPPED(당근) 는 분모에서 빠져 4/5', (() => { const c = tc.completionOf(cardA); return c.done === 4 && c.total === 5; })());
+    const cardA = { brand: 'daejeon_youth', blog_status: 'PUBLISHED', shorts_status: 'LINKED', reels_status: 'UPLOADED', ig_feed_status: 'PUBLISHING', clip_status: 'DONE', daangn_status: 'SKIPPED', threads_status: 'SKIPPED' };
+    ok('트랙 A: SKIPPED(당근·스레드) 는 분모에서 빠져 4/5', (() => { const c = tc.completionOf(cardA); return c.done === 4 && c.total === 5; })());
     ok('올라간 상태 4종', ['UPLOADED', 'DONE', 'PUBLISHED', 'LINKED'].every((s) => tc.DONE_STATES.indexOf(s) >= 0) && tc.DONE_STATES.length === 4);
 
     /* 이미 쌓인 트랙 B 피드 행은 걸러진다 */
@@ -185,7 +187,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
       shorts_status: 'UPLOADED', shorts_url: 'https://youtu.be/Gx9-FiEXIiI',
       reels_status: 'UPLOADED', reels_url: 'https://www.instagram.com/reel/Df0xLg-Jf_j/',
       ig_feed_status: 'PUBLISHING', ig_feed_url: '', clip_status: 'UPLOADED', clip_url: 'https://naver.me/xXnTEdXL',
-      daangn_status: 'PENDING', daangn_url: '' };
+      daangn_status: 'PENDING', daangn_url: '', threads_status: 'PENDING', threads_url: '' };
     const aRows = [
       { content_id: 'DY-1', source: 'youtube', channel: 'shorts', external_id: 'Gx9-FiEXIiI', collected_date: '2026-11-18', collected_at: '2026-11-18T06:10:00+09:00', views: 1000, likes: 50, comments: 5, saves: 0, shares: 0, reach: 0 },
       { content_id: 'DY-1', source: 'youtube', channel: 'shorts', external_id: 'Gx9-FiEXIiI', collected_date: '2026-11-19', collected_at: '2026-11-19T06:10:00+09:00', views: 1400, likes: 70, comments: 6, saves: 0, shares: 0, reach: 0 },
@@ -198,7 +200,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ];
     const crow = cp.channelRows(card, mRows, aRows, 'daejeon_youth');
     const byCh = {}; crow.forEach((r) => { byCh[r.channel] = r; });
-    ok('타일 6칸(트랙 A)', crow.length === 6 && crow.map((r) => r.channel).join(',') === 'blog,shorts,reels,feed,clip,daangn');
+    ok('타일 7칸(트랙 A, 스레드 포함)', crow.length === 7 && crow.map((r) => r.channel).join(',') === 'blog,shorts,reels,feed,clip,daangn,threads');
     ok('쇼츠는 자동 수집 최신값 1400 · 증가율 +40%', byCh.shorts.value === 1400 && byCh.shorts.trend === 40 && byCh.shorts.trendKind === 'pct', byCh.shorts);
     ok('릴스는 조회 300 · 저장·공유 보조', byCh.reels.value === 300 && /저장·공유 7/.test(byCh.reels.sub), byCh.reels);
     ok('블로그는 사람 입력 500 · 검색유입 64%', byCh.blog.value === 500 && /검색유입 64%/.test(byCh.blog.sub), byCh.blog);
@@ -209,7 +211,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('총 조회 = 500+1400+300+900', totals.views === 3100, totals);
     ok('총 반응 = 좋아요·리댓·저장·공유 + 당근 좋아요', totals.reactions === (70 + 6) + (20 + 2 + 4 + 3) + 12, totals);
     ok('댓글 합', totals.comments === 8);
-    ok('비중 막대 4칸 · 발행 4/6', totals.share.length === 4 && totals.done === 4 && totals.total === 6, totals.share);
+    ok('비중 막대 4칸 · 발행 4/7', totals.share.length === 4 && totals.done === 4 && totals.total === 7, totals.share);
     ok('compact: 1.4만 · 412', cp.compact(14000) === '1.4만' && cp.compact(412) === '412' && cp.compact(0) === '0');
 
     /* 당근 자동 점검 — 통과하면 빈 배열, 대본 없으면 판정 안 함 */
@@ -3154,7 +3156,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
       shorts_status: 'UPLOADED', shorts_url: 'https://youtube.com/shorts/AbCdEf12345',
       reels_status: 'UPLOADED', reels_url: 'https://www.instagram.com/m2ow.mari/reel/DcVyJUjzQUG/',
       clip_status: 'UPLOADED', clip_url: 'https://naver.me/AbCd1234',
-      ig_feed_status: 'SKIPPED', daangn_status: 'SKIPPED'
+      ig_feed_status: 'SKIPPED', daangn_status: 'SKIPPED', threads_status: 'SKIPPED'
     };
     ok('실 시트 형태 카드는 기록이 다 차 complete(핫픽스 전에는 bad-url 이었다)', CL.auditLinks(liveCard).complete === true
       && CL.publishGuard(liveCard).ok === true, CL.auditLinks(liveCard));
@@ -3185,10 +3187,14 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
       shorts_status: 'LINKED', shorts_url: '',
       reels_status: '', reels_url: '',
       clip_status: 'UPLOADED', clip_url: 'https://clip.naver.com/info/abc123',
-      ig_feed_status: 'SKIPPED', daangn_status: 'SKIPPED'
+      ig_feed_status: 'SKIPPED', daangn_status: 'SKIPPED', threads_status: 'SKIPPED'
     };
     const aAudit = CL.auditLinks(cardA, 'daejeon_youth');
     eq('건너뛴 채널은 분모에서 뺀다(4채널)', aAudit.total, 4);
+    ok('스레드 주소를 알아본다(threads.com · 옛 threads.net)', CL.identifyChannel('https://www.threads.com/@daejeon_daily/post/DA1bC2dE3').channel === 'threads' && CL.identifyChannel('threads.net/@daejeon_daily/post/XyZ123').channel === 'threads');
+    ok('스레드 프로필 주소는 글 주소가 아니라고 알린다', CL.identifyChannel('https://www.threads.com/@daejeon_daily').ok === false);
+    ok('스레드 링크를 붙이면 threads_url 과 올림 상태가 같이 들어간다', (() => { const p = CL.linkPatch(CL.parseLinkText('https://www.threads.com/@daejeon_daily/post/DA1bC2dE3').links, { threads_status: 'PENDING' }).patch; return p.threads_url && p.threads_status === 'UPLOADED'; })());
+    ok('스레드가 대기면 발행 완료 전 "스레드(기록 없음)"', (() => { const g = CL.publishGuard(Object.assign({}, cardA, { threads_status: 'PENDING' }), 'daejeon_youth'); return !g.ok && /스레드\(기록 없음\)/.test(g.headline); })());
     ok('쇼츠=주소 없음 · 릴스=기록 없음', aAudit.noUrl.indexOf('shorts') >= 0 && aAudit.missing.indexOf('reels') >= 0 && !aAudit.complete, aAudit);
     ok('맞는 채널 주소만 통과(blog·clip 은 ok)', aAudit.items.filter((it) => it.state === 'ok').map((it) => it.channel).join(',') === 'blog,clip');
     const badCard = Object.assign({}, cardA, { shorts_status: 'LINKED', shorts_url: 'https://www.instagram.com/reel/x/' });
@@ -3506,7 +3512,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('오프라인이면 30초를 기다리지 않고 바로 ERR_OFFLINE', /navigator\.onLine === false/.test(apiSrc) && /ERR_OFFLINE/.test(apiSrc));
     ok('서버가 준 retry_after_ms 를 먼저 존중한다(최대 8초)', /retry_after_ms/.test(apiSrc) && /retryDelayMs\(err, attempt\)/.test(apiSrc) && /Math\.min\(asked, 8000\)/.test(apiSrc));
     ok('기존 재시도 규칙(429/5xx·ERR_BUSY 3회)은 그대로', /RETRY_DELAYS = \[800, 1600, 3200\]/.test(apiSrc));
-    ok('index.html 이 app.js 새 버전을 부른다', /js\/app\.js\?v=20261215a/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
+    ok('index.html 이 app.js 새 버전을 부른다', /js\/app\.js\?v=20261216a/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
   } catch (err) {
     ok('공통 실패·기다림 안내 시험', false, (err && err.stack) || err);
   }
@@ -3711,7 +3717,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('화면: 설명란 해시태그가 운영 트랙 색을 따른다', /trackTagList\(brandTrack, f\)/.test(pvSrc));
     ok('화면: 상품명·사진·특징 3칸은 트랙 패널 밖(사실 카드)에 있다 — 전환해도 지우지 않는다', /const kpEls = slotValues\.map/.test(pvSrc) && pvSrc.indexOf('switchBrand') < pvSrc.indexOf('const kpEls'));
     ok('화면: 트랙을 바꿔도 스튜디오로 넘길 브랜드가 함께 바뀐다', /let brand = brandOfTrack\(brandTrack\)/.test(pvSrc) && /brand = plan\.brand/.test(pvSrc));
-    ok('index.html: 새 화면 캐시 버전(js/app.js · studio.css c)', /js\/app\.js\?v=20261215a/.test(idxSrc) && /css\/studio\.css\?v=20261130b/.test(idxSrc));
+    ok('index.html: 새 화면 캐시 버전(js/app.js · studio.css c)', /js\/app\.js\?v=20261216a/.test(idxSrc) && /css\/studio\.css\?v=20261130b/.test(idxSrc));
 
     /* ⑩ 화면을 실제로 그려 본다(가짜 DOM) — 트랙을 바꿔도 적은 값이 남는지, 실패하면 5단계가 뜨는지 */
     {
@@ -4117,7 +4123,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('api: ig_card_draft_run · ig_card_review 를 부른다', /ig_card_draft_run/.test(apiSrc2) && /ig_card_review/.test(apiSrc2) && /newIdempotencyKey\('igreview'\)/.test(apiSrc2));
     ok('api: 재시도 규칙은 그대로(429/5xx·ERR_BUSY 3회)', /RETRY_DELAYS = \[800, 1600, 3200\]/.test(apiSrc2));
     ok('index.html: studioCanvas 를 새 버전으로 부른다', /studioCanvas\.js\?v=20261130d/.test(fs.readFileSync(path.join(ROOT, 'js', 'createStudio.js'), 'utf8') + qaSrc2));
-    ok('index.html: 새 화면 캐시 버전(app.js · style.css m2-40 · v2-m85)', /js\/app\.js\?v=20261215a/.test(html2) && /css\/style\.css\?v=m2-41/.test(html2) && /v2-m88/.test(html2));
+    ok('index.html: 새 화면 캐시 버전(app.js · style.css m2-40 · v2-m85)', /js\/app\.js\?v=20261216a/.test(html2) && /css\/style\.css\?v=m2-41/.test(html2) && /v2-m89/.test(html2));
     ok('카드뉴스 카드도 innerHTML 을 쓰지 않는다', !/\.innerHTML\s*=|outerHTML|insertAdjacentHTML/.test(qaSrc2));
   } catch (err) {
     ok('인스타 카드뉴스 초안 화면 시험', false, (err && err.stack) || err);
@@ -4218,7 +4224,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     const setupS = fs.readFileSync(path.join(ROOT, 'gas', 'Setup.gs'), 'utf8');
     ok('GAS 경보는 아직 3종 그대로(새 경보는 문서만)', ['ALERT_BACKUP_FAIL', 'ALERT_QUOTA_80', 'ALERT_NEEDS_HUMAN_STALE'].every((a) => notifyS.indexOf(a) >= 0) && notifyS.indexOf('STATS_STALE') < 0);
     // 2026-11-29 — 시트 1행에 이미 있던 media_id 한 칸을 스키마에 등재했다(기능이 붙인 열은 없다).
-    ok('Contents 스키마는 photo_clip 3칸 뒤 media_id 한 칸만 더 있다(새 기능 열 없음)', /'photo_clip_uploaded_at',/.test(setupS) && /'media_id'\s*\]/.test(setupS) && setupS.indexOf('alerts_') < 0);
+    ok('Contents 스키마는 photo_clip 3칸 뒤 media_id, 그 뒤엔 스레드 2칸만(2026-12-16)', /'photo_clip_uploaded_at',/.test(setupS) && /'media_id',\s*\/\/[^\n]*\n\s*'threads_status', 'threads_url'\s*\]/.test(setupS) && setupS.indexOf('alerts_') < 0);
   } catch (err) {
     ok('카드뉴스 2단계 · 발행/경보 규정 시험', false, (err && err.stack) || err);
   }
@@ -4353,7 +4359,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     const cssT = fs.readFileSync(path.join(ROOT, 'css', 'style.css'), 'utf8');
     ok('폰 360px: 막대는 100% 폭 · 손가락 끌기는 브라우저 스크롤을 막는다', /\.tl-bar \{[^}]*width: 100%/.test(cssT) && /\.tl-bar \{[^}]*touch-action: none/.test(cssT));
     ok('폰 360px: 9:16 무대는 300px 까지 · 고정 px 폭을 쓰지 않는다', /\.tl-stage \{[^}]*max-width: 300px/.test(cssT) && !/\.tl-(bar|stage|lane)[^{]*\{[^}]*width: (3[7-9]\d|4\d\d)px/.test(cssT));
-    ok('index.html 캐시 버전·빌드 라벨을 올렸다(style m2-40 · v2-m85)', /css\/style\.css\?v=m2-41/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')) && /v2-m88/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
+    ok('index.html 캐시 버전·빌드 라벨을 올렸다(style m2-40 · v2-m85)', /css\/style\.css\?v=m2-41/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')) && /v2-m89/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
 
     /* ⑩ 화면을 실제로 그려 본다(가짜 DOM) — 영상 없이도 컷·자막 트랙이 그려지나 */
     {
@@ -4610,7 +4616,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     eq('자리가 숫자가 아니면 0', QA3.saveIndexOf({ _saveIndex: 'x' }, 3), 0);
     const qaSaveSrc = fs.readFileSync(path.join(ROOT, 'js', 'quickApprove.js'), 'utf8');
     ok('전체 저장이 복제본을 indexOf 로 찾지 않는다', !/cards\.indexOf\(c\)/.test(qaSaveSrc) && /saveIndexOf\(c, cards\.length\)/.test(qaSaveSrc));
-    ok('app.js 가 quickApprove 새 버전을 부른다(캐시)', /quickApprove\.js\?v=20261130d/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8')));
+    ok('app.js 가 quickApprove 새 버전을 부른다(캐시)', /quickApprove\.js\?v=20261216a/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8')));
 
     const realPost3 = apimod3.api.post;
     const asked3 = [];
@@ -4809,8 +4815,8 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('화면: 스튜디오 피드 카드에도 포토피아 링크가 붙는다', /photopeaCardLink\(card, ctx\)/.test(csSrc2) && /포토피아/.test(csSrc2));
     ok('화면: 잘렸으면 누를 때 알린다(조용히 잘리지 않게)', /plan\.note/.test(qaSrc2) && /plan\.note/.test(csSrc2));
     ok('app.js 가 새 버전을 부른다(캐시): quickApprove · createStudio',
-      /quickApprove\.js\?v=20261130d/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8'))
-      && /createStudio\.js\?v=20261215a/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8')));
+      /quickApprove\.js\?v=20261216a/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8'))
+      && /createStudio\.js\?v=20261216a/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8')));
     ok('설계 문서가 저장소에 있다', fs.existsSync(path.join(ROOT, 'docs', 'PHOTOPEA_P1_v1.md')));
   } catch (err) {
     ok('포토피아 열기 링크 시험', false, (err && err.stack) || err);
@@ -5417,7 +5423,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
 
     /* ⑩ 캐시 버전 */
     const idxVm = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-    ok('index.html: 새 화면 캐시 버전(app.js · style.css · 빌드 라벨)을 올렸다', /js\/app\.js\?v=20261215a/.test(idxVm) && /css\/style\.css\?v=m2-41/.test(idxVm) && /v2-m88/.test(idxVm) && /css\/studio\.css\?v=20261130b/.test(idxVm));
+    ok('index.html: 새 화면 캐시 버전(app.js · style.css · 빌드 라벨)을 올렸다', /js\/app\.js\?v=20261216a/.test(idxVm) && /css\/style\.css\?v=m2-41/.test(idxVm) && /v2-m89/.test(idxVm) && /css\/studio\.css\?v=20261130b/.test(idxVm));
   } catch (err) {
     ok('카드에 올린 영상 선택 시험', false, (err && err.stack) || err);
   }
