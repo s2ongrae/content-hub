@@ -128,7 +128,7 @@ export function renderCreateView(main, ctx) {
       field('wait_time', '대기', '평일 18:40 기준 15분')),
     h('div', { class: 'form-grid two' },
       field('price_menu', ' 대표메뉴·가격', '삼겹 16,000원 · 돌판짜파게티 6,500원'),
-      field('tel', '전화', '0507-1462-1028')),
+      field('tel', '전화', '042-000-0000')),
     field('address', '주소', '대전 유성구 대학로 60'),
     h('label', { class: 'switch' }, receipt, h('span', { text: '영수증·방문 사진 있음' })),
 
