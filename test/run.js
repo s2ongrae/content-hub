@@ -1787,7 +1787,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
       }
     })(path.join(ROOT, 'js'));
     /* 주석은 화면이 아니다 — 블록·줄 주석을 지우고 본다 */
-    const screen = Object.keys(files).map((f) => files[f].replace(/\/\*[\s\S]*?\*\//g, '').split('\n').map((l) => l.replace(/\/\/.*$/, '')).join('\n')).join('\n');
+    const screen = Object.keys(files).map((f) => files[f].replace(/\r/g, '').replace(/\/\*[\s\S]*?\*\//g, '').split('\n').map((l) => l.replace(/\/\/.*$/, '')).join('\n')).join('\n');
     /* 2026-11-24: '글감'은 우리 기능 이름으로는 계속 금지지만, 네이버 블로그의 실제 기능 이름(글감 카드)을
        안내 문구에 써야 해서 목록에서 뺐다 — docs/BLOG_NATIVE_FEATURES_v1.md §2. */
     const gone = ['발행 전 린터', '올릴 준비', '발행 끝', '80점 이상 → READY', '제작 스텝퍼', '수집함에 넣기', '원문·메타'];
