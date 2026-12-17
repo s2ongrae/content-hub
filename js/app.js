@@ -10,7 +10,7 @@ import { api, ApiError, loadConfig, saveConfig, clearToken } from './api.js';
 import { maskToken } from './tokenMask.js?v=20261206a';
 import { copyButton } from './clipboard.js?v=20261126a';
 import { friendlyError, errorPanel, withBusy } from './uiState.js?v=20261126a';
-import { QuickApproveView } from './quickApprove.js?v=20261216a';
+import { QuickApproveView } from './quickApprove.js?v=20261217a';
 import { renderSeriesView } from './seriesView.js?v=20261204a';
 import { renderPerfView, loadMetrics, kstToday } from './perfView.js?v=20261216a';
 import { renderPostView } from './postView.js?v=20261216a';
@@ -25,7 +25,7 @@ import { mountSeasonCard } from './seasonView.js?v=20261207a';
 import { renderProductView } from './productView.js?v=20261130d';
 import { renderBlogView, loadBlogStats } from './blogView.js?v=20261216a';
 import { draftSection, draftPreview } from './draftView.js?v=20261216a';
-import { produceSection } from './produceView.js?v=20261216b';
+import { produceSection } from './produceView.js?v=20261217a';
 import { buildThreadsDraft, THREADS_MAX } from './threadsPost.js?v=20261215a';
 import {
   LINK_CHANNELS, LINK_LABEL, parseLinkText, identifyChannel, matchesChannel,
@@ -490,9 +490,23 @@ function renderBanners() {
 
   const needsHuman = state.contents.filter((c) => c.status === 'NEEDS_HUMAN').length
     + (state.sysHealth && state.sysHealth.needs_human ? state.sysHealth.needs_human.count : 0);
-  if (state.contents.filter((c) => c.status === 'NEEDS_HUMAN').length) {
-    host.appendChild(banner('danger', '🙋', `직접 확인 ${state.contents.filter((c) => c.status === 'NEEDS_HUMAN').length}건`,
-      '캡차·2FA·로그인 만료는 자동으로 처리하지 않습니다. 직접 처리한 뒤 보드에서 상태를 바꾸세요.'));
+  /* 직접 확인 배너 (2026-12-17) — 문장을 줄이고 [보기]를 단다. 예전엔 모든 화면 맨 위에 세 줄짜리 안내만 있고
+     어느 카드인지 찾아갈 길이 없었다. 1건이면 그 카드 상세를, 여러 건이면 현황의 '직접 확인' 열을 연다. */
+  const humanCards = state.contents.filter((c) => c.status === 'NEEDS_HUMAN');
+  if (humanCards.length) {
+    host.appendChild(banner('danger', '🙋', `직접 확인 ${humanCards.length}건`,
+      '로그인·인증은 자동으로 풀지 않아요. 직접 처리하고 상태를 바꿔 주세요.',
+      h('button', {
+        class: 'ghost-btn sm', type: 'button', text: '보기',
+        onclick: () => {
+          if (humanCards.length === 1) { openDetail(humanCards[0].content_id); return; }
+          if ((state.route || 'board') !== 'board') location.hash = '#/board';
+          setTimeout(() => {
+            const col = document.querySelector('#main .col.alert');
+            if (col) col.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }, 300);
+        }
+      })));
   }
 
   const b = state.health && state.health.backup;
@@ -775,7 +789,23 @@ function cardLinkBadge(item) {
   try { audit = auditLinks(item, item.brand || state.brand); } catch (e) { return null; }
   if (audit.complete) return null;
   return h('div', { class: 'cc-miss', title: '시트에 기록이 비어 있는 채널: ' + auditSummary(audit),
-    text: '기록 미완료 · ' + auditSummary(audit) });
+    text: '기록 미완료 ' + audit.incomplete.length + ' · ' + auditShort(audit) });
+}
+
+/**
+ * 보드 카드용 짧은 요약 (2026-12-17) — 같은 사유끼리 묶는다: '인스타 피드·당근·스레드(기록 없음) · 클립(주소 없음)'.
+ * 채널마다 괄호를 달면 발행된 카드마다 주황 글씨가 3줄씩 붙어 보드가 경고문으로 덮였다.
+ * 채널별 전체 목록은 title 과 카드 상세(발행 기록 점검)에 그대로 남는다.
+ */
+function auditShort(audit) {
+  const groups = [];
+  ((audit && audit.incomplete) || []).forEach((it) => {
+    const note = it.note || '확인';
+    let g = groups.filter((x) => x.note === note)[0];
+    if (!g) { g = { note, labels: [] }; groups.push(g); }
+    g.labels.push(it.label);
+  });
+  return groups.map((g) => g.labels.join('·') + '(' + g.note + ')').join(' · ');
 }
 
 /** 블로그 글별 통계(글 번호·조회·공감·댓글) — #/blog 로더가 채운 state.blog 를 그대로 쓴다 */function blogPostsOf() {
@@ -2165,11 +2195,22 @@ function detailActionButtons(contentId, d, m, dlg) {
   return actions;
 }
 
+function paintDetailTitle(name, contentId) {
+  const t = $('#detail-title');
+  if (!t) return;
+  clear(t);
+  if (!name) { t.textContent = contentId; return; }
+  t.appendChild(h('span', { class: 'detail-name', text: name }));
+  t.appendChild(h('span', { class: 'detail-id', text: contentId }));
+}
+
 async function openDetail(contentId, opts = {}) {
   const dlg = $('#detail-dialog');
   const body = $('#detail-body');
   const tabBar = $('#detail-tabs');
-  $('#detail-title').textContent = contentId;
+  /* 제목은 가게·글 이름으로, 카드 번호는 옆에 작게 (2026-12-17) — 'C-DY-004'만 크게 떠서 무슨 카드인지 한 번 더 읽어야 했다 */
+  const known = state.contents.filter((c) => String(c.content_id) === String(contentId))[0] || {};
+  paintDetailTitle(known.place_name || known.blog_title, contentId);
   clear(body);
   if (tabBar) clear(tabBar);
   body.appendChild(h('div', { class: 'loading-skeleton' },
@@ -2183,6 +2224,7 @@ async function openDetail(contentId, opts = {}) {
     const d = res.data || {};
     const m = d.meta || {};
     const payload = d.payload || null;
+    if (m.place_name || m.blog_title) paintDetailTitle(m.place_name || m.blog_title, contentId);
     /* 발행 전 카드는 '작성본'이 먼저 보여야 한다 — 이 카드가 무슨 내용인지가 첫 질문이니까 */
     const wantDraft = DRAFTISH.indexOf(String(d.status || m.status || '')) >= 0;
     let tab = opts === 'src' ? 'src' : opts === 'ana' ? 'ana' : opts === 'produce' ? 'produce' : (wantDraft ? 'draft' : 'ana');

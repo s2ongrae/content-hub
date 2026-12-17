@@ -214,8 +214,10 @@ a { color: var(--accent-2); }
   padding: 10px 12px; border-radius: var(--radius-sm);
   background: var(--surface); border: 1px solid var(--line);
   font-size: 12.5px; color: var(--tx-2);
+  word-break: keep-all; overflow-wrap: anywhere; /* '않/아요'처럼 낱말 중간에서 꺾지 않게 (2026-12-17) */
 }
 .banner strong { color: var(--tx); }
+.banner > .ghost-btn { flex: 0 0 auto; align-self: center; }
 .banner .b-ico { font-size: 14px; line-height: 1.35; }
 .banner.warn { border-color: color-mix(in srgb, var(--warn) 40%, var(--line)); background: color-mix(in srgb, var(--warn) 8%, var(--surface)); }
 .banner.danger { border-color: color-mix(in srgb, var(--danger) 45%, var(--line)); background: color-mix(in srgb, var(--danger) 9%, var(--surface)); }
@@ -418,6 +420,8 @@ main {
 .qa-btn.qa-reject { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 35%, var(--line)); }
 .qa-actions.busy { opacity: .6; pointer-events: none; }
 .qa-kbd { font-size: 12px; color: var(--tx-3); text-align: center; }
+/* 터치 화면에는 키보드가 없다 — 화살표 안내는 PC 에서만 (2026-12-17) */
+@media (hover: none) and (pointer: coarse) { .qa-kbd { display: none; } }
 
 /* 인스타 카드뉴스 초안 카드 (2026-11-26) — 🖼️ N장 · 요약 · 드라이브 링크 · 3:4/4:5 미리보기 */
 .qa-card-ig { gap: 11px; }
@@ -563,6 +567,12 @@ dialog.sheet::backdrop { background: rgba(2, 6, 14, .66); backdrop-filter: blur(
   padding: 14px 14px 10px; border-bottom: 1px solid var(--line-soft);
 }
 .sheet-head h2 { font-size: 16px; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 카드 상세 제목: 가게·글 이름 + 카드 번호 작게 (2026-12-17) */
+.sheet-head h2 .detail-name { margin-right: 8px; }
+.sheet-head h2 .detail-id {
+  font-size: 11.5px; font-weight: 600; color: var(--tx-3);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
 .sheet-body { padding: 14px 14px calc(20px + env(safe-area-inset-bottom)); overflow-y: auto; -webkit-overflow-scrolling: touch; }
 .version { text-align: center; font-size: 11px; color: var(--tx-3); margin-top: 4px; }
 
@@ -651,6 +661,18 @@ dialog.sheet::backdrop { background: rgba(2, 6, 14, .66); backdrop-filter: blur(
   .pill .pill-label { display: none; }
   .appbar-tools { gap: 4px; }
   .banner { padding: 9px 10px; font-size: 12px; }
+}
+
+/* 360px 폰: '삐약 김메리'가 '삐약 김…'으로 잘렸다(이름 67px 필요, 칸 54px — 2026-12-17 실측).
+   연결 점을 새로고침 버튼 오른쪽 위 모서리로 올려 한 칸(13px)을 돌려주고,
+   두 브랜드 칸은 같은 폭 대신 이름 길이만큼 나눠 갖는다. */
+@media (max-width: 380px) {
+  .appbar-tools { position: relative; }
+  .appbar-tools .conn-dot {
+    position: absolute; top: 3px; right: 47px; z-index: 1; pointer-events: none;
+    width: 8px; height: 8px;
+  }
+  .brand-chip { flex: 1 1 auto; padding: 4px 5px; }
 }
 
 /* ───────────── 폰(≤699px): 칸반을 세로 스택으로 ─────────────
@@ -1354,6 +1376,24 @@ a.lrow { text-decoration: none; min-width: 0; }
    360px 실측: #/series 문서 폭 973px(뷰포트 345) → 값 칸을 풀면 345px. 1400px 에서는 차이 없음. */
 .kv-grid > .kv { min-width: 0; }
 .kv-grid > .kv > span { overflow: visible; text-overflow: clip; white-space: normal; }
+/* .kv 는 세 곳에서 다른 모양으로 쓴다 (2026-12-17 정리)
+   ① dl.kv — 이름/값 두 칸 표(검수·관리·카드 상세)  ② .kv-grid > .kv — 연재·스튜디오의 이름/값 줄
+   ③ div.kv — 채널 드릴다운 한 줄 요약(이름 … 숫자, 바로 위 flex 규칙)
+   ③의 flex 가 ①②까지 덮어써 폰에서 이름 칸이 17~30px 로 눌리고 '숨/긴/단/서'처럼 한 글자씩 꺾였다
+   (360px 실측: 검수 5곳·연재 8곳·관리 1곳). ①②는 두 칸 격자로 되돌리고, 이름은 낱말 중간에서 꺾지 않는다.
+   .pr-kv(제작 탭)는 자기 한 칸 규칙이 있어 빼 둔다. */
+dl.kv:not(.pr-kv) {
+  display: grid; grid-template-columns: minmax(64px, max-content) minmax(0, 1fr);
+  gap: 6px 14px; padding: 0; border-bottom: 0; align-items: baseline;
+}
+dl.kv:not(.pr-kv) > dt { word-break: keep-all; }
+dl.kv:not(.pr-kv) > dd { min-width: 0; }
+dl.kv:not(.pr-kv) span { overflow: visible; text-overflow: clip; white-space: normal; }
+.kv-grid > .kv { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 10px; justify-content: stretch; }
+.kv-grid > .kv > .kv-k { word-break: keep-all; }
+@media (max-width: 560px) {
+  .kv-grid > .kv { grid-template-columns: 74px minmax(0, 1fr); }
+}
 
 /* 채널 비교 — PC 는 3열 카드 그리드, 폰은 가로 표 대신 채널별 세로 행(채널·상태·핵심지표 2개) */
 .cmp-grid { display: grid; gap: 8px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -1803,8 +1843,10 @@ a.cmp-card:hover { border-color: var(--accent); }
   border-radius: 999px; padding: 1px 7px;
 }
 .cc-miss {
-  margin-top: 6px; font-size: 11px; font-weight: 700; line-height: 1.4;
-  color: var(--warn); overflow-wrap: anywhere;
+  margin-top: 6px; font-size: 11px; font-weight: 600; line-height: 1.4;
+  color: color-mix(in srgb, var(--warn) 82%, var(--tx-3)); overflow-wrap: anywhere;
+  /* 2줄까지만 — 전체 목록은 title·카드 상세에 (2026-12-17) */
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
 .linkbox {
   margin-top: 10px; border: 1px solid var(--line-soft); border-radius: 12px;

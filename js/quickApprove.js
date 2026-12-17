@@ -642,6 +642,8 @@ function statusKo(s) {
   if (s === 'PENDING') return '대기';
   if (s === 'UPLOADED') return '완료';
   if (s === 'PUBLISHED') return '발행';
+  if (s === 'DONE' || s === 'LINKED') return '완료';
+  if (s === 'FAILED') return '실패';
   if (s === IG_READY) return '초안 완료';
   if (s === IG_APPROVED) return '승인';
   if (s === 'drafting') return '작성 중';
