@@ -108,11 +108,6 @@ export function timeAtPx(x, width, span) {
   return timeOfRatio(Number(x) / w, span);
 }
 
-/** 초 → 픽셀 x. */
-export function pxOfTime(t, width, span) {
-  return ratioOf(t, span) * (Number(width) > 0 ? Number(width) : 0);
-}
-
 /** 손잡이를 잡을 거리(초) — 화면 픽셀 여유를 지금 구간에 맞춰 초로 바꾼다. */
 export function grabSeconds(width, span, px) {
   const a = Number(span && span.from) || 0;

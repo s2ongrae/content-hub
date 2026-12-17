@@ -114,11 +114,6 @@ export function mvDensityLabel(id) {
   const d = MV_DENSITIES.find((x) => x.id === id);
   return d ? d.label : '기본 (1마디)';
 }
-export function mvMoodLabel(id) {
-  const m = MV_MOODS.find((x) => x.id === id);
-  return m ? m.label : '신나는 팝';
-}
-
 /** 저장된 값을 읽어 빠진 칸을 채운다(모르는 값은 기본으로 돌린다 — 오더가 거절되지 않게). */
 export function normalizeMv(raw) {
   const base = defaultMv();

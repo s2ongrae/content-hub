@@ -357,11 +357,6 @@ export function photopeaPlan(cards, opts) {
   return { url: url, count: keep, dropped: dropped, truncated: truncated, note: bits.join(' · '), preset: preset, brand: brand };
 }
 
-/** 카드 한 장 — 화면의 카드 옆 버튼이 쓰는 가장 짧은 입구. */
-export function photopeaCardUrl(card, opts) {
-  return photopeaPlan([card], opts);
-}
-
 /** 화면 안내 문구 — 링크가 무엇을 열고, 저장은 어떻게 하는지. */
 export function photopeaHintText() {
   return '포토피아가 새 탭에서 열립니다 — 초안 글자가 레이어로 들어 있어요. 사진을 얹고 고친 뒤 파일 → 다른 이름으로 저장(PSD/PNG)으로 내려받으세요.';

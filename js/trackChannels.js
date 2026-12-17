@@ -37,10 +37,6 @@ export function trackChannelsOf(brand) {
   return (TRACK_CHANNELS[brand] || TRACK_CHANNELS.daejeon_youth).slice();
 }
 
-export function hasChannel(brand, channel) {
-  return trackChannelsOf(brand).indexOf(channel) >= 0;
-}
-
 /**
  * 완료 판정 — 분모: 트랙 채널셋 중 상태가 SKIPPED 인 칸을 뺀 것, 분자: 올라간 상태인 칸.
  * Metrics 숫자가 아니라 카드(Contents)의 *_status 만 본다.

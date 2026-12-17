@@ -300,10 +300,3 @@ export function lintDesc(text, channel) {
   }
   return issues;
 }
-
-/** 화면·프롬프트에 그대로 쓰는 한 줄 요약. */
-export function descSummary(text, channel) {
-  const issues = lintDesc(text, channel);
-  const groups = toGroups(text).length;
-  return { blocks: groups, issues, ok: issues.length === 0 };
-}

@@ -266,9 +266,6 @@ export function ensureBlogSeo(state, api, opts) {
   return seoPromise;
 }
 
-/** 예전 이름(다른 곳에서 부를 수 있어 남긴다) */
-export function loadBlogSeo(state, api, opts) { return ensureBlogSeo(state, api, opts); }
-
 function seoPanel(h, ctx) {
   const { state, api, toast } = ctx;
   const panel = h('div', { class: 'panel seo-panel' },

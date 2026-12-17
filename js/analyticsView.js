@@ -26,10 +26,6 @@ const STALE_MS = 60 * 1000;
 /* 브랜드별 캐시 — 화면을 다시 그려도 매번 서버를 부르지 않는다(60초). */
 const cache = { brand: '', rows: [], error: null, at: 0, summary: null, loading: false };
 
-export function invalidateAnalytics() {
-  cache.at = 0;
-}
-
 function kstDay(offsetDays) {
   const kst = new Date(Date.now() + 9 * 3600 * 1000 + (offsetDays || 0) * 86400000);
   return kst.toISOString().slice(0, 10);

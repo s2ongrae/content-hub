@@ -152,11 +152,6 @@ export function normalizeKaraoke(v) {
   return KARAOKE_IDS.indexOf(k) >= 0 ? k : KARAOKE_DEFAULT;
 }
 
-export function karaokeLabel(id) {
-  const k = KARAOKE_CHOICES.filter((c) => c.id === normalizeKaraoke(id))[0];
-  return k ? k.label : '단어';
-}
-
 // 워터마크(2026-11-25 사용자 지시 "내 사진이나 영상에 워터마크처럼 @s2ongrae 다 넣게끔") — 기본 ON.
 //   노트북 lib/design.js 와 같은 값. 영상은 오른쪽 위(브랜드 뱃지 왼쪽 위·구간 제목 가운데를 피한다).
 //   2026-11-30 레이 님 지시(피원 Q-20261130-125406-s06d) — 영상 기본 워터마크는 **트랙 계정**이다.
@@ -253,12 +248,6 @@ export const FONT_LICENSES_BLOCKED = FONT_LICENSES.filter((l) => !l.ok).map((l) 
 export const FONT_EXT = ['ttf', 'otf', 'woff2'];
 export const FONT_EXT_RE = /\.(ttf|otf|woff2)$/i;
 export const FONT_NAME_RE = /^[A-Za-z0-9가-힣][A-Za-z0-9가-힣._ -]{0,59}$/;
-
-/** 라이선스 한 줄 — 화면·보고에 쓸 이름. */
-export function fontLicenseLabel(id) {
-  const l = FONT_LICENSES.find((x) => x.id === String(id == null ? '' : id).trim());
-  return l ? l.label : '';
-}
 
 /** 라이선스 검사 — 받을 수 있는 것만 통과(이유를 그대로 돌려준다). */
 export function checkFontLicense(id) {
