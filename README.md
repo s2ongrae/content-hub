@@ -126,7 +126,7 @@ DEPLOY_GUIDE.md         # 시트 + GAS 3분 배포 가이드
 
 ## 고치고 배포할 때 (3분)
 
-1. 프론트(`index.html` · `css/` · `js/`)를 고치면 `index.html` 의 `?v=m1-N` 을 한 단계 올립니다.
+1. 프론트(`index.html` · `css/` · `js/`)를 고치면 `index.html` 의 `js/app.js?v=`(날짜+글자, 예: `20261217a`)와 `#build-label` 을 한 단계 올립니다. 같은 모듈을 부르는 `?v=` 는 어디서나 같은 값이어야 합니다(`test/run.js [31]`).
 2. `git push` → GitHub Pages 가 30~60초 뒤 새로 배포합니다.
 3. **GitHub Pages 캐시는 10분**입니다. 바로 안 바뀌어 보이면 10분 뒤 새로고침하세요(브라우저 강제 새로고침: `Ctrl+Shift+R`).
 4. GAS(`gas/`)를 고쳤으면 Apps Script에 다시 붙여넣고 **배포 → 배포 관리 → 편집 → 새 버전** 으로 올려야 반영됩니다(URL 유지).
