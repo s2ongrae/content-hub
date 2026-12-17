@@ -25,7 +25,6 @@ const HUB_ORDER_TYPES = ['content_render', 'content_upload', 'content_stats', 'b
 
 const MEDIA_MAX_FILES = 100;
 const MEDIA_DEADLINE_MS = 15000;
-const HUB_ORDER_TIMEOUT_MS = 30000;      // 외부 큐 호출 가드(이 화면 버튼 1회의 상한)
 const HUB_ORDER_MAX_PROMPT = 2000;       // Command_Queue QQ_MAX_PROMPT 와 같은 값
 
 /* ------------------------------------------------------------------ *

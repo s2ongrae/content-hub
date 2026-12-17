@@ -375,5 +375,3 @@ function rel(iso) {
   if (min < 2880) return '어제';
   return String(iso).slice(0, 10);
 }
-
-export const DRAFT_STATUSES = DRAFTISH;

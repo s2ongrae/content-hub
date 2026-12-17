@@ -238,11 +238,6 @@ export function blogGate(input) {
   return { ok: blockers.length === 0, blockers: blockers, notice: notice };
 }
 
-/** 블로그 본문에 자동으로 붙는 고지문 — 한 곳에만 둔다(화면·시험이 같은 문장을 본다). */
-export function blogNotice() {
-  return AFFILIATE_NOTICE;
-}
-
 /**
  * 블로그 본문에 링크 줄·고지문을 채워 넣는다(이미 있으면 그대로 둠다).
  * @param {string} text 설명란/본문

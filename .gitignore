@@ -12,6 +12,8 @@ config.local.js
 .DS_Store
 Thumbs.db
 node_modules/
+__pycache__/
+*.pyc
 *.log
 
 # 자동 수집 실행 산출물(보고서)

@@ -94,7 +94,3 @@ export function lintPackage({ title = '', thumb = '' } = {}) {
   const score = Math.max(0, Math.min(100, 100 - 14 * issues.length + 4 * good.length));
   return { title: t, thumb: th, chars: n, width: w, score, issues, good };
 }
-
-export function rankTitles(list, thumb) {
-  return list.map((t) => lintPackage({ title: t, thumb })).sort((a, b) => b.score - a.score);
-}

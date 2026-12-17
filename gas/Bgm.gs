@@ -200,7 +200,6 @@ function bgmMetaOf_(folder, name) {
  *   · 0번 조각은 '새로 올리기 시작' — 같은 이름의 옛 파일·조각을 먼저 치운다(다시 올리면 덮어쓴다).
  *   · 메타(<이름>.credit.json)에 source:'user' 를 남긴다 — 화면이 '내 파일'로 보여 주고, 출처 표기는 필요 없다.
  * ------------------------------------------------------------------ */
-const BGM_MAGIC_OK = { mp3: true, m4a: true, wav: true };
 
 function bgmPutName_(payload) {
   const raw = String((payload && payload.name) || '');

@@ -22,16 +22,8 @@ import {
 import { listUploads } from './uploadVideo.js?v=20261215a';
 import { choicePlatform } from './safezone.js?v=20261129b';
 
-/* 원본 파일 · 이 브라우저 메모리에만 둔다(카드에는 이름만 남는다). 새로고침하면 사라진다. */
-const localFiles = new Map();
-
 /** 이 화면에서 마지막으로 읽은 영상 정보(길이·썸네일) · 이름 기준. */
 const probed = new Map();
-
-function fmtProbe(file) {
-  const key = String((file && file.name) || '');
-  return probed.get(key) || null;
-}
 
 /** video 파일에서 길이와 3초 간격 썸네일을 읽는다. 실패하면 null(화면은 길이 없이 계속 간다). */
 function probeVideo(file) {
@@ -148,7 +140,6 @@ export function videoMediaPanel(host, ctx, opts) {
         notice.textContent = f.name + ' · 올리는 중…';
         try {
           const r = await o.uploadVideo({ api: o.api, contentId: cardId, file: f });
-          localFiles.set(r.name, f);
           const info = await probeVideo(f);
           if (info) probed.set(r.name, info);
           const item = normalizeMediaItem({ name: r.name, kind: 'video', duration_sec: info ? info.duration : 0, bytes: f.size });
@@ -430,9 +421,4 @@ export function videoMediaPanel(host, ctx, opts) {
     }),
     repaint: () => { paintList(); paintPick(); paintPreview(); }
   };
-}
-
-/** 원본 파일 캐시 · 새로고침하면 사라진다(브라우저 메모리). */
-export function cachedFile(name) {
-  return localFiles.get(String(name || '')) || null;
 }

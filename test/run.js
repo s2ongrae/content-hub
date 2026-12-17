@@ -4817,7 +4817,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('화면: 잘렸으면 누를 때 알린다(조용히 잘리지 않게)', /plan\.note/.test(qaSrc2) && /plan\.note/.test(csSrc2));
     ok('app.js 가 새 버전을 부른다(캐시): quickApprove · createStudio',
       /quickApprove\.js\?v=20261217a/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8'))
-      && /createStudio\.js\?v=20261216a/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8')));
+      && /createStudio\.js\?v=20261217a/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8')));
     ok('설계 문서가 저장소에 있다', fs.existsSync(path.join(ROOT, 'docs', 'PHOTOPEA_P1_v1.md')));
   } catch (err) {
     ok('포토피아 열기 링크 시험', false, (err && err.stack) || err);
@@ -5654,6 +5654,31 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('blogStatsGapOf: 옛 서버 null · 새 서버 판정', BV.blogStatsGapOf({}, today) === null && BV.blogStatsGapOf({ stats_last_day: '2026-12-11' }, today).missing === 4);
   } catch (err) {
     ok('[30] 통계 공백 시험', false, (err && err.stack) || err);
+  }
+
+  /* [31] 같은 모듈은 import 주소(?v=)가 한 가지 (2026-12-17)
+     브라우저는 `x.js?v=a` 와 `x.js?v=b` 를 서로 다른 모듈로 읽는다 — 파일을 두 번 받고, 모듈 안 상태(let)도 두 벌이 된다.
+     실제로 produceView 가 옛 seriesView 를 따로 불러 '연재 탭으로 가기' 하위 탭 선택이 안 먹은 적이 있다. */
+  console.log('\n[31] 모듈 import 주소 일관성');
+  try {
+    const jsDir = path.join(ROOT, 'js');
+    const seen = {};
+    (function walk(dir) {
+      for (const f of fs.readdirSync(dir)) {
+        const p = path.join(dir, f);
+        if (fs.statSync(p).isDirectory()) { walk(p); continue; }
+        if (!/\.js$/.test(f)) continue;
+        const src = fs.readFileSync(p, 'utf8').replace(/\r/g, '').replace(/\/\*[\s\S]*?\*\//g, '').split('\n').map((l) => l.replace(/^\s*\/\/.*$/, '')).join('\n');
+        for (const m of src.matchAll(/(?:from\s+|import\s*\(\s*)'(\.{1,2}\/[^'?]+\.js)(\?v=[^']+)?'/g)) {
+          const target = path.posix.normalize(path.posix.join(path.relative(jsDir, path.dirname(p)).split(path.sep).join('/') || '.', m[1]));
+          (seen[target] = seen[target] || new Set()).add(m[2] || '(쿼리 없음)');
+        }
+      }
+    })(jsDir);
+    const split = Object.keys(seen).filter((k) => seen[k].size > 1);
+    ok('같은 모듈을 서로 다른 ?v= 로 부르는 곳이 없다', split.length === 0, split.map((k) => k + ' ← ' + Array.from(seen[k]).join(' / ')).join(' ; '));
+  } catch (err) {
+    ok('[31] 모듈 import 주소 시험', false, (err && err.stack) || err);
   }
 
   console.log('\n' + (failed ? '❌ 실패 ' + failed + '건' : '✅ content-hub 시험 전부 통과'));

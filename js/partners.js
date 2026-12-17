@@ -17,8 +17,8 @@
  * 화면 배선은 다음 단계다(카드 `studio.partner` 블록 · 보드 필터). 이번에는 등록부·판정·시험까지만.
  */
 
-import { SC_NOTICE_CLIP, AFFILIATE_NOTICE } from './productShorts.js';
-import { DISCLOSURE_TEXT } from './blogCompliance.js';
+import { SC_NOTICE_CLIP, AFFILIATE_NOTICE } from './productShorts.js?v=20261129a';
+import { DISCLOSURE_TEXT } from './blogCompliance.js?v=20261124b';
 
 export const SEED_URL = 'seeds/partners_v1.json';
 

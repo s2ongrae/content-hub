@@ -238,29 +238,6 @@ export function stripBanWords(text) {
   return { text: lines.join('\n'), removed, hits };
 }
 
-/** 1줄 블록이 3연속이면 앞 두 개를 붙인다(붙여도 44자 이내일 때만). */
-export function mergeShortRuns(blocks) {
-  const list = Array.isArray(blocks) ? blocks.slice() : [];
-  const out = [];
-  let run = [];
-  const flush = () => {
-    while (run.length >= 3) {
-      const merged = run[0] + ' ' + run[1];
-      if (merged.length <= RHYTHM.blockTargetHi) {
-        run.splice(0, 2, merged);
-      } else break;
-    }
-    out.push.apply(out, run);
-    run = [];
-  };
-  list.forEach((b) => {
-    if (String(b).trim().length <= RHYTHM.oneLineMax) run.push(String(b).trim());
-    else { flush(); out.push(String(b)); }
-  });
-  flush();
-  return out;
-}
-
 /** 본문 통계 — n·평균·1줄 비율·3줄 초과·최장 1줄 연속·이모지 비율. */
 export function rhythmStats(text) {
   const blocks = flattenBlocks(text);

@@ -224,10 +224,6 @@ export function loadDraft(storage, nowMs) {
   } catch (e) { return null; }
 }
 
-export function clearDraft(storage) {
-  try { if (storage) storage.removeItem(DRAFT_KEY); return true; } catch (e) { return false; }
-}
-
 /** '이전에 쓰던 입력을 불러왔어요 — 11월 26일 14:20 저장' (없으면 빈 문장) */
 export function draftNotice(draft) {
   if (!draft || !draft.at) return '';

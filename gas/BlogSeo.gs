@@ -36,8 +36,6 @@ const BLOG_SEO_QUOTA_ = { food: 3, life: 3, store: 2, cat: 2 };
 const BLOG_SEO_EXTRA_ = 2;
 const BLOG_SEO_TREND_BATCH_ = 5;        // 데이터랩 요청 1회에 주제어 5개까지
 const BLOG_SEO_TITLE_MAX_ = 45;         // 모바일 목록에서 잘리지 않는 상한(공백 포함) — 내 상위 글 평균은 53자
-const BLOG_SEO_TITLE_MIN_ = 18;
-const BLOG_SEO_RECENT_DAYS_ = 7;        // 같은 제목을 다시 내지 않으려 보는 기간
 const BLOG_SEO_DUP_DAYS_ = 30;          // 이미 쓴 글과 겹치는지 보는 기간
 
 /**
