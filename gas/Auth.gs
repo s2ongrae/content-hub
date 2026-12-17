@@ -145,11 +145,6 @@ function createAppError_(code, message, details) {
   return err;
 }
 
-/** 하위 호환: 예전 이름으로 부르는 곳이 있어도 동작하게 */
-function createApiError_(code, message, details) {
-  return createAppError_(code, message, details);
-}
-
 function formatKstIso_(dateObj) {
   return Utilities.formatDate(dateObj || new Date(), 'Asia/Seoul', "yyyy-MM-dd'T'HH:mm:ssXXX");
 }

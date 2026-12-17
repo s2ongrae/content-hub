@@ -1052,10 +1052,6 @@ function integrityRememberSeen_(st, issues) {
   }
 }
 
-function payloadMinimal_(file) {
-  try { return JSON.parse(file.getBlob().getDataAsString()); } catch (err) { return {}; }
-}
-
 function writeIntegrityIssues_(issues, actor, quiet) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sheet = ss.getSheetByName('Integrity_Logs');

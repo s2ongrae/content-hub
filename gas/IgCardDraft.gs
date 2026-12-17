@@ -673,8 +673,6 @@ function igCardGeminiCall_(model, prompt, apiKey) {
 
 /* ── 응답 정규화 ─────────────────────────────────────────────────── */
 
-const IG_CARD_SLIDE_TYPES_ = ['cover', 'body', 'quote', 'cta'];
-
 /**
  * 슬라이드 type 자리 보정(2026-11-28) — AI 가 type 을 꽃도 지키고, 빼 먹어도 카드가 산다.
  *  · 첫 장은 반드시 cover, 마지막 장은 반드시 cta(사람이 보는 표지·마무리)
