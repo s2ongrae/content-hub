@@ -19,13 +19,13 @@ import { renderLintView } from './lintView.js?v=20261127c';
 import { loadDaangnSeed } from './daangnView.js?v=20261123k';
 import { getAnalytics } from './analyticsView.js?v=20261216a';
 import { channelRows, cardTotals, compact, daangnWarnings, daangnGoal } from './cardPerf.js?v=20261216a';
-import { renderCreateView } from './create-view.js?v=20261126c';
+import { renderCreateView } from './create-view.js?v=20261217b';
 import { renderCreateStudio } from './createStudio.js?v=20261217a';
 import { mountSeasonCard } from './seasonView.js?v=20261207a';
 import { renderProductView } from './productView.js?v=20261130d';
 import { renderBlogView, loadBlogStats } from './blogView.js?v=20261216a';
 import { draftSection, draftPreview } from './draftView.js?v=20261216a';
-import { produceSection } from './produceView.js?v=20261217a';
+import { produceSection } from './produceView.js?v=20261217b';
 import { buildThreadsDraft, THREADS_MAX } from './threadsPost.js?v=20261215a';
 import {
   LINK_CHANNELS, LINK_LABEL, parseLinkText, identifyChannel, matchesChannel,

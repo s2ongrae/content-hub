@@ -806,6 +806,11 @@ dialog.sheet::backdrop { background: rgba(2, 6, 14, .66); backdrop-filter: blur(
   flex: 1 1 0; min-height: 38px; padding: 0 10px;
   background: transparent; border: 1px solid var(--line); border-radius: 10px;
   color: var(--tx-3); font-size: 13px; font-weight: 700;
+  white-space: nowrap; /* 360px 에서 '영상 제/작'·'원본 자/료'로 꺾였다 (2026-12-17) */
+}
+@media (max-width: 380px) {
+  .sheet-tabs { gap: 4px; padding-left: 10px; padding-right: 10px; }
+  .sheet-tab { padding: 0 4px; font-size: 12.5px; }
 }
 .sheet-tab[aria-selected="true"] {
   background: var(--accent-soft); color: var(--accent-2);
@@ -1392,8 +1397,11 @@ a.cmp-card:hover { border-color: var(--accent); }
 .pf-lg em { font-style: normal; }
 .pf-lg b { color: var(--tx-2); font-variant-numeric: tabular-nums; }
 
-/* 채널 타일 — 상태·링크·성과를 한 칸에 (2열 고정, 당근은 한 줄 전체) */
+/* 채널 타일 — 상태·링크·성과를 한 칸에 (태블릿·PC 2열, 당근은 한 줄 전체) */
 .cht-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+/* 폰(≤520px)은 한 줄에 하나 (2026-12-17) — 2열이면 칸 폭이 150px 남짓이라 16px 입력칸에서 주소가
+   'https://blog.naver.c'에서 잘리고 조회·검색유입 칸이 손가락보다 좁았다(390px 실측 154px). */
+@media (max-width: 520px) { .cht-grid { grid-template-columns: minmax(0, 1fr); } }
 .cht {
   --ch: var(--tx-3);
   display: grid; gap: 3px; align-content: start;
