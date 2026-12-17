@@ -29,7 +29,7 @@
 
 | 경로 | 무엇 |
 |---|---|
-| `index.html` | 앱 셸(CSP meta, 토큰 마스킹, 하단 탭 `data-route`). 스크립트는 `js/app.js?v=m2-1`, 빌드 표시는 `#build-label` |
+| `index.html` | 앱 셸(CSP meta, 토큰 마스킹, 하단 탭 `data-route`). 스크립트는 `js/app.js?v=20261217a` 꼴(날짜+글자), 빌드 표시는 `#build-label` |
 | `js/app.js` | 해시 라우터 · 브랜드 스위처 · 화면 6종(보드·승인·검수·취재·노하우·운영). 렌더링은 `textContent`/`createElement` 전용 |
 | `js/api.js` | GAS 호출(30s AbortController, 429/5xx만 3회 재시도, 멱등키, 미설정 시 `ERR_NO_CONFIG`) |
 | `js/quickApprove.js` | 폰 10초 승인 카드 스택. **인스타 카드뉴스 초안(2026-11-26)** — `ig_feed_status='draft_ready'` 카드는 `🖼️ 인스타 카드뉴스 N장`으로 뜨고, 4:5/3:4 미리보기·드라이브 링크와 함께 [카드뉴스 승인](human_approved)/[다시 쓰기](queued)를 `ig_card_review`로 보낸다. **2026-11-27** 미리보기 아래 [전체 저장]이 5~8장을 간격을 두고 순서대로 PNG 로 받고, 카드마다 [저장]을 남긴다 |
@@ -126,13 +126,15 @@
 
 ## 7. 고치고 배포하는 순서
 
-1. 프론트(`index.html`·`css/`·`js/`) 수정 → **`index.html`의 `js/app.js?v=m2-N`과 `#build-label`을 한 단계 올린다**(캐시 때문에 안 올리면 옛 화면이 보인다).
+1. 프론트(`index.html`·`css/`·`js/`) 수정 → **`index.html`의 `js/app.js?v=`(날짜+글자)와 `#build-label`을 한 단계 올린다**(캐시 때문에 안 올리면 옛 화면이 보인다). 모듈끼리 부르는 `?v=` 는 같은 모듈이면 **어디서나 같은 값**이어야 한다(다르면 브라우저가 두 벌로 읽는다 — `test/run.js [31]` 이 확인).
 2. `main`에 푸시 → Pages가 30~60초 뒤 배포. **Pages 캐시는 최대 10분** — 바로 안 바뀌면 기다리거나 강제 새로고침(`Ctrl+Shift+R`).
 3. `gas/`를 고쳤으면 Apps Script 편집기에 다시 붙여넣고 **배포 → 배포 관리 → 편집 → 새 버전**(URL 유지). 붙여넣기만 하고 새 버전을 안 올리면 반영되지 않는다.
 4. 화면을 바꿨으면 **폰(360·390px)과 PC(1400px) 캡처를 직접 확인**한다. PC 화면은 꼭 필요할 때만 바꾼다.
 5. 사용자에게는 "무엇이 바뀌었고 / 무엇을 확인했고 / 무엇은 확인 못 했는지"를 짧게 알린다.
 
-## 8. 검증 (자동 테스트 없음 — 이 저장소에는 테스트 꾸러미가 없다)
+## 8. 검증
+
+- **자동 시험(2026-12 기준)**: `node test/run.js` · `node gas/test/run.js` · `node tools/analytics/test/run.js` 세 개가 전부 통과해야 한다(CI `.github/workflows/test.yml` 도 같은 세 개). 푸시 전에 직접 돌린다. 윈도우(CRLF 체크아웃)에서도 돌아가야 한다.
 
 - 시드·렌더러: `python3 tools/render_series_pack.py --out /tmp/check.md`가 오류 없이 끝나고, 10편이 모두 나오는지 확인. JSON 문법은 `python3 -m json.tool seeds/series_pack_2026w47.json`.
 - 프론트: 실제 GAS 연결 상태에서 보드·승인·검수·취재·`#/series`를 폰 폭(360·390)과 PC 폭(1400)으로 직접 눌러 본다. 콘솔 오류 0건.
