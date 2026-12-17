@@ -1694,6 +1694,12 @@ a.cmp-card:hover { border-color: var(--accent); }
   .more-item, .side-item, .brand-chip, .qa-btn,
   .mfield .btn, .mrow .btn, .cht-in .btn { min-height: 44px; }
 
+  /* 글자 디자인 편집기(.dg-*, 2026-12-17) — 탭·프리셋 44px. 색 견본은 옆 칸과 히트 영역이 겹치지 않게 ::after 대신 실제 크기를 키운다 */
+  .dg-tab, .dg-preset { min-height: 44px; }
+  .dg-sw { width: 40px; height: 40px; }
+  .dg-color { width: 44px; height: 40px; }
+  .dg-sws { gap: 8px; }
+
   /* 상단 바 아이콘: 보이는 크기는 40px, 히트 영역은 44px (바가 넘치지 않게) */
   .icon-btn { width: 40px; height: 40px; }
   .icon-btn::after { content: ''; position: absolute; inset: -2px; }
