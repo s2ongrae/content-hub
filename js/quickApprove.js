@@ -94,6 +94,26 @@ function igStateOf(item) {
   return '';
 }
 
+/**
+ * 방향키 단축키를 꺼야 하는 자리인가 (2026-12-18 P1)
+ *  - input·textarea·select 에 포커스가 있거나, contentEditable 안(그 자식 포함)에서 입력 중이면
+ *    ←/→/↓ 가 승인·보류·다시 쓰기로 먹히지 않게 한다.
+ */
+export function isEditableTarget(target) {
+  let node = target;
+  for (let depth = 0; node && depth < 20; depth += 1) {
+    const tag = String(node.tagName || '').toUpperCase();
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+    if (node.isContentEditable === true) return true;
+    if (typeof node.getAttribute === 'function') {
+      const ce = node.getAttribute('contenteditable');
+      if (ce !== null && String(ce).toLowerCase() !== 'false') return true;
+    }
+    node = node.parentElement || node.parentNode || null;
+  }
+  return false;
+}
+
 export class QuickApproveView {
   constructor(rootEl, opts = {}) {
     this.root = rootEl;
@@ -144,7 +164,8 @@ export class QuickApproveView {
     this.root.appendChild(kbd);
 
     this._keyHandler = (ev) => {
-      if (ev.target && /INPUT|TEXTAREA|SELECT/.test(ev.target.tagName)) return;
+      if (isEditableTarget(ev.target)) return;
+      if (ev.isComposing) return;
       if (!this.root.isConnected) return;
       // 카드 내부나 액션바에 포커스가 있어도 동작하도록
       if (ev.key === 'ArrowLeft') { ev.preventDefault(); this.approve(); }

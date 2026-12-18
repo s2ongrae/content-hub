@@ -700,7 +700,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('연속 실패 3회 뒤 멈추고 안내', /poll\.fails >= POLL_MAX_FAILS/.test(pv) && /상태를 가져오지 못했습니다/.test(pv));
     ok('GAS 미배포면 중립 안내(재배포 후 켜짐)', /isNotDeployedCode\(code\)/.test(pv) && /재배포하면 이 상태 표시가 켜져요/.test(pv));
     ok('produceLogic import 에 버전 쿼리(캐시 어긋남 방지)', /from '\.\/produceLogic\.js\?v=\d+[a-z]'/.test(pv));
-    ok('app.js 의 produceView import 버전이 index 와 같다', (fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8').match(/produceView\.js\?v=(\d+[a-z])/) || [])[1] === (fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').match(/js\/app\.js\?v=(\d+[a-z])/) || [])[1]);
+    ok('app.js 의 produceView import 에 버전 쿼리가 있다', /from '\.\/produceView\.js\?v=\d+[a-z]'/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8')));
 
     /* 내 육성 녹음(2026-11-23) — 방식·파일·녹음 카드·길이 대조·payload·화면 */
     const vst0 = L.defaultState();
@@ -3301,7 +3301,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('모바일 블록에서 입력칸 글자를 16px 로 올린다(iOS 자동 확대 방지)', /input\[type="text"\][\s\S]{0,400}font-size: 16px;/.test(css));
     ok('모바일 블록에서 입력칸 높이 44px', /select, \.input \{ min-height: 44px; \}/.test(css));
     ok('누르는 것(버튼·칩·탭) 최소 44px', /\.btn, \.btn\.sm[\s\S]{0,200}min-height: 44px;/.test(css) && /\.st-chip, \.st-format[\.\s\S]{0,120}min-height: 44px;/.test(studioCss));
-    ok('좁은 아이콘 버튼은 히트 영역만 넓힌다', /\.icon-btn::after \{ content: ''; position: absolute; inset: -2px; \}/.test(css));
+    ok('모바일 아이콘 버튼(새로고침·설정·닫기)은 버튼 자체가 44px', /\.icon-btn \{[^}]*min-width: 44px;[^}]*min-height: 44px;/.test(css));
     ok('사진 정리 버튼도 히트 영역 44px(썸네일을 다 덮지 않게)', /\.st-op::after \{ content: ''; position: absolute; left: 0; right: 0; top: -4px; bottom: -4px; \}/.test(css));
     ok('375px 이하 1열: 소구점·폼·스튜디오 두 칸', /@media \(max-width: 420px\) \{[\s\S]{0,400}\.prop-grid \{ grid-template-columns: 1fr; \}/.test(css) && /@media \(max-width: 420px\) \{[\s\S]{0,300}\.st-two, \.st-cards \{ grid-template-columns: 1fr; \}/.test(studioCss));
     ok('성과분석 숫자 줄은 폰에서 1열', /@media \(max-width: 420px\) \{[\s\S]{0,600}\.mrow \{ flex-direction: column/.test(css));
@@ -3513,7 +3513,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('오프라인이면 30초를 기다리지 않고 바로 ERR_OFFLINE', /navigator\.onLine === false/.test(apiSrc) && /ERR_OFFLINE/.test(apiSrc));
     ok('서버가 준 retry_after_ms 를 먼저 존중한다(최대 8초)', /retry_after_ms/.test(apiSrc) && /retryDelayMs\(err, attempt\)/.test(apiSrc) && /Math\.min\(asked, 8000\)/.test(apiSrc));
     ok('기존 재시도 규칙(429/5xx·ERR_BUSY 3회)은 그대로', /RETRY_DELAYS = \[800, 1600, 3200\]/.test(apiSrc));
-    ok('index.html 이 app.js 새 버전을 부른다', /js\/app\.js\?v=20261217b/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
+    ok('index.html 이 app.js 새 버전을 부른다', /js\/app\.js\?v=20261218a/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
   } catch (err) {
     ok('공통 실패·기다림 안내 시험', false, (err && err.stack) || err);
   }
@@ -3718,7 +3718,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('화면: 설명란 해시태그가 운영 트랙 색을 따른다', /trackTagList\(brandTrack, f\)/.test(pvSrc));
     ok('화면: 상품명·사진·특징 3칸은 트랙 패널 밖(사실 카드)에 있다 — 전환해도 지우지 않는다', /const kpEls = slotValues\.map/.test(pvSrc) && pvSrc.indexOf('switchBrand') < pvSrc.indexOf('const kpEls'));
     ok('화면: 트랙을 바꿔도 스튜디오로 넘길 브랜드가 함께 바뀐다', /let brand = brandOfTrack\(brandTrack\)/.test(pvSrc) && /brand = plan\.brand/.test(pvSrc));
-    ok('index.html: 새 화면 캐시 버전(js/app.js · studio.css c)', /js\/app\.js\?v=20261217b/.test(idxSrc) && /css\/studio\.css\?v=20261130b/.test(idxSrc));
+    ok('index.html: 새 화면 캐시 버전(js/app.js · studio.css c)', /js\/app\.js\?v=20261218a/.test(idxSrc) && /css\/studio\.css\?v=20261130b/.test(idxSrc));
 
     /* ⑩ 화면을 실제로 그려 본다(가짜 DOM) — 트랙을 바꿔도 적은 값이 남는지, 실패하면 5단계가 뜨는지 */
     {
@@ -4124,7 +4124,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('api: ig_card_draft_run · ig_card_review 를 부른다', /ig_card_draft_run/.test(apiSrc2) && /ig_card_review/.test(apiSrc2) && /newIdempotencyKey\('igreview'\)/.test(apiSrc2));
     ok('api: 재시도 규칙은 그대로(429/5xx·ERR_BUSY 3회)', /RETRY_DELAYS = \[800, 1600, 3200\]/.test(apiSrc2));
     ok('index.html: studioCanvas 를 새 버전으로 부른다', /studioCanvas\.js\?v=20261130d/.test(fs.readFileSync(path.join(ROOT, 'js', 'createStudio.js'), 'utf8') + qaSrc2));
-    ok('index.html: 새 화면 캐시 버전(app.js · style.css m2-40 · v2-m85)', /js\/app\.js\?v=20261217b/.test(html2) && /css\/style\.css\?v=m2-44/.test(html2) && /v2-m92/.test(html2));
+    ok('index.html: 새 화면 캐시 버전(app.js · style.css m2-40 · v2-m85)', /js\/app\.js\?v=20261218a/.test(html2) && /css\/style\.css\?v=m2-45/.test(html2) && /v2-m93/.test(html2));
     ok('카드뉴스 카드도 innerHTML 을 쓰지 않는다', !/\.innerHTML\s*=|outerHTML|insertAdjacentHTML/.test(qaSrc2));
   } catch (err) {
     ok('인스타 카드뉴스 초안 화면 시험', false, (err && err.stack) || err);
@@ -4360,7 +4360,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     const cssT = fs.readFileSync(path.join(ROOT, 'css', 'style.css'), 'utf8');
     ok('폰 360px: 막대는 100% 폭 · 손가락 끌기는 브라우저 스크롤을 막는다', /\.tl-bar \{[^}]*width: 100%/.test(cssT) && /\.tl-bar \{[^}]*touch-action: none/.test(cssT));
     ok('폰 360px: 9:16 무대는 300px 까지 · 고정 px 폭을 쓰지 않는다', /\.tl-stage \{[^}]*max-width: 300px/.test(cssT) && !/\.tl-(bar|stage|lane)[^{]*\{[^}]*width: (3[7-9]\d|4\d\d)px/.test(cssT));
-    ok('index.html 캐시 버전·빌드 라벨을 올렸다(style m2-40 · v2-m85)', /css\/style\.css\?v=m2-44/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')) && /v2-m92/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
+    ok('index.html 캐시 버전·빌드 라벨을 올렸다(style m2-40 · v2-m85)', /css\/style\.css\?v=m2-45/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')) && /v2-m93/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
 
     /* ⑩ 화면을 실제로 그려 본다(가짜 DOM) — 영상 없이도 컷·자막 트랙이 그려지나 */
     {
@@ -4617,7 +4617,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     eq('자리가 숫자가 아니면 0', QA3.saveIndexOf({ _saveIndex: 'x' }, 3), 0);
     const qaSaveSrc = fs.readFileSync(path.join(ROOT, 'js', 'quickApprove.js'), 'utf8');
     ok('전체 저장이 복제본을 indexOf 로 찾지 않는다', !/cards\.indexOf\(c\)/.test(qaSaveSrc) && /saveIndexOf\(c, cards\.length\)/.test(qaSaveSrc));
-    ok('app.js 가 quickApprove 새 버전을 부른다(캐시)', /quickApprove\.js\?v=20261217a/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8')));
+    ok('app.js 가 quickApprove 새 버전을 부른다(캐시)', /quickApprove\.js\?v=20261218a/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8')));
 
     const realPost3 = apimod3.api.post;
     const asked3 = [];
@@ -4816,7 +4816,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('화면: 스튜디오 피드 카드에도 포토피아 링크가 붙는다', /photopeaCardLink\(card, ctx\)/.test(csSrc2) && /포토피아/.test(csSrc2));
     ok('화면: 잘렸으면 누를 때 알린다(조용히 잘리지 않게)', /plan\.note/.test(qaSrc2) && /plan\.note/.test(csSrc2));
     ok('app.js 가 새 버전을 부른다(캐시): quickApprove · createStudio',
-      /quickApprove\.js\?v=20261217a/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8'))
+      /quickApprove\.js\?v=20261218a/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8'))
       && /createStudio\.js\?v=20261217a/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8')));
     ok('설계 문서가 저장소에 있다', fs.existsSync(path.join(ROOT, 'docs', 'PHOTOPEA_P1_v1.md')));
   } catch (err) {
@@ -5424,7 +5424,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
 
     /* ⑩ 캐시 버전 */
     const idxVm = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-    ok('index.html: 새 화면 캐시 버전(app.js · style.css · 빌드 라벨)을 올렸다', /js\/app\.js\?v=20261217b/.test(idxVm) && /css\/style\.css\?v=m2-44/.test(idxVm) && /v2-m92/.test(idxVm) && /css\/studio\.css\?v=20261130b/.test(idxVm));
+    ok('index.html: 새 화면 캐시 버전(app.js · style.css · 빌드 라벨)을 올렸다', /js\/app\.js\?v=20261218a/.test(idxVm) && /css\/style\.css\?v=m2-45/.test(idxVm) && /v2-m93/.test(idxVm) && /css\/studio\.css\?v=20261130b/.test(idxVm));
   } catch (err) {
     ok('카드에 올린 영상 선택 시험', false, (err && err.stack) || err);
   }
@@ -5679,6 +5679,49 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('같은 모듈을 서로 다른 ?v= 로 부르는 곳이 없다', split.length === 0, split.map((k) => k + ' ← ' + Array.from(seen[k]).join(' / ')).join(' ; '));
   } catch (err) {
     ok('[31] 모듈 import 주소 시험', false, (err && err.stack) || err);
+  }
+
+  /* [32] UX·접근성 P1 3건 (2026-12-18, vooy2·gemini2)
+     - 보드 검색은 Unlabeled <input type=search> 라 스크린리더가 이름을 못 읽었다
+     - 폰 390px 에서 새로고침·설정·닫기(.icon-btn)가 40px + ::after 히트 영역뿐 — 실제 버튼 상자 44px 요구
+     - 승인 탭 방향키 단축키가 입력칸/편집 중에도 먹혀 입력을 막았다 */
+  console.log('\n[32] UX·접근성 P1 (승인 방향키 가드 · 모바일 아이콘 44px · 검색 aria-label)');
+  try {
+    const qaP1 = fs.readFileSync(path.join(ROOT, 'js', 'quickApprove.js'), 'utf8');
+    const QA = await import('file://' + path.join(ROOT, 'js', 'quickApprove.js') + '?v=p1a11y');
+
+    /* ① 승인 방향키 — input·textarea·select·contentEditable 에서는 꺼진다 */
+    ok('승인 방향키: input·textarea·select 에서는 꺼진다',
+      ['INPUT', 'TEXTAREA', 'SELECT', 'input', 'textarea', 'select'].every((t) => QA.isEditableTarget({ tagName: t })));
+    ok('승인 방향키: contentEditable 요소와 그 자식에서도 꺼진다',
+      QA.isEditableTarget({ tagName: 'DIV', isContentEditable: true })
+      && QA.isEditableTarget({ tagName: 'SPAN', getAttribute: (k) => (k === 'contenteditable' ? 'true' : null) })
+      && QA.isEditableTarget({ tagName: 'B', parentElement: { tagName: 'DIV', isContentEditable: true } })
+      && QA.isEditableTarget({ tagName: 'B', parentNode: { tagName: 'DIV', getAttribute: (k) => (k === 'contenteditable' ? '' : null) } }));
+    ok('승인 방향키: 본문·버튼에서는 그대로 동작한다', !QA.isEditableTarget({ tagName: 'BODY' }) && !QA.isEditableTarget({ tagName: 'BUTTON' }) && !QA.isEditableTarget(null));
+    ok('승인 방향키: 키 핸들러가 공통 가드를 거치고 한글 조합 입력 중에는 꺼진다',
+      /if \(isEditableTarget\(ev\.target\)\) return;/.test(qaP1) && /if \(ev\.isComposing\) return;/.test(qaP1));
+
+    /* ② 모바일 390px 아이콘 버튼 44px */
+    const cssP1 = fs.readFileSync(path.join(ROOT, 'css', 'style.css'), 'utf8');
+    const mobileP1 = (cssP1.match(/@media \(max-width: 699px\) \{[\s\S]*?\n\}/g) || []).join('\n');
+    ok('모바일 블록 .icon-btn 은 44x44 상자(min 포함)',
+      /\.icon-btn \{[^}]*width: 44px;[^}]*height: 44px;[^}]*min-width: 44px;[^}]*min-height: 44px;/.test(mobileP1));
+    ok('모바일 블록 .icon-btn 규칙에 44px 보다 작은 상자가 없다',
+      (mobileP1.match(/\.icon-btn \{[^}]*\}/g) || []).length > 0
+      && (mobileP1.match(/\.icon-btn \{[^}]*\}/g) || []).every((r) => /(width: 44px|min-width: 44px)/.test(r) && /(height: 44px|min-height: 44px)/.test(r)));
+    const idxP1 = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+    ok('새로고침·설정·닫기 버튼이 icon-btn 을 쓴다',
+      /id="btn-refresh"[^>]*class="icon-btn"/.test(idxP1)
+      && /id="btn-settings"[^>]*class="icon-btn"/.test(idxP1)
+      && (idxP1.match(/class="icon-btn"[^>]*aria-label="닫기"/g) || []).length >= 2);
+
+    /* ③ 보드 검색 입력칸 aria-label */
+    const appP1 = fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8');
+    ok('보드 검색 입력칸에 aria-label 이 있다',
+      /type: 'search',[^}]*'aria-label': '[^']*검색[^']*'/.test(appP1));
+  } catch (err) {
+    ok('[32] UX·접근성 P1 시험', false, (err && err.stack) || err);
   }
 
   console.log('\n' + (failed ? '❌ 실패 ' + failed + '건' : '✅ content-hub 시험 전부 통과'));

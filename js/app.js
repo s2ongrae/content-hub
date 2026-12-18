@@ -10,7 +10,7 @@ import { api, ApiError, loadConfig, saveConfig, clearToken } from './api.js';
 import { maskToken } from './tokenMask.js?v=20261206a';
 import { copyButton } from './clipboard.js?v=20261126a';
 import { friendlyError, errorPanel, withBusy } from './uiState.js?v=20261126a';
-import { QuickApproveView } from './quickApprove.js?v=20261217a';
+import { QuickApproveView } from './quickApprove.js?v=20261218a';
 import { renderSeriesView } from './seriesView.js?v=20261217a';
 import { renderPerfView, loadMetrics, kstToday } from './perfView.js?v=20261216a';
 import { renderPostView } from './postView.js?v=20261216a';
@@ -630,7 +630,7 @@ function renderBoard(main) {
   ));
 
   const search = h('input', {
-    type: 'search', placeholder: '가게·제목·키워드로 찾기', value: state.search,
+    type: 'search', 'aria-label': '가게·제목·키워드 검색', placeholder: '가게·제목·키워드로 찾기', value: state.search,
     oninput: (e) => { state.search = e.target.value; paintBoard(); }
   });
   main.appendChild(h('div', { class: 'panel', style: 'padding:10px' }, search));

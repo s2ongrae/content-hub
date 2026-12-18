@@ -1748,10 +1748,8 @@ a.cmp-card:hover { border-color: var(--accent); }
   .dg-color { width: 44px; height: 40px; }
   .dg-sws { gap: 8px; }
 
-  /* 상단 바 아이콘: 보이는 크기는 40px, 히트 영역은 44px (바가 넘치지 않게) */
-  .icon-btn { width: 40px; height: 40px; }
-  .icon-btn::after { content: ''; position: absolute; inset: -2px; }
-  .icon-btn { position: relative; }
+  /* 상단 바·닫기 아이콘(새로고침·설정·✕): 버튼 자체를 손가락 크기 44px 로 (2026-12-18 P1) */
+  .icon-btn { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
 
   /* ③ 375px 이하 — 두 칸을 한 줄로 */
   .form-grid.two, .form-grid.three, .st-two, .dg-grid2, .dg-seg-body { grid-template-columns: 1fr; }
