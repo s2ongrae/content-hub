@@ -5724,6 +5724,22 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('[32] UX·접근성 P1 시험', false, (err && err.stack) || err);
   }
 
+  /* [33] 검색 비노출 메타 (2026-12-22)
+     콘텐츠 허브는 검색에 노출하지 않는다 — index.html <head> 의 viewport 바로 아래에
+     <meta name="robots" content="noindex, nofollow"> 한 줄. 중복으로 넣지 않는다. */
+  console.log('\n[33] 검색 비노출 메타 (index.html)');
+  try {
+    const idxSeo = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+    const headSeo = (idxSeo.match(/<head>([\s\S]*?)<\/head>/i) || [, ''])[1];
+    const robotsMetas = headSeo.match(/<meta\s+name=["']robots["'][^>]*>/gi) || [];
+    ok('index.html <head> 의 robots 메타는 한 줄만 있다', robotsMetas.length === 1, robotsMetas.length + '줄');
+    ok('robots 메타는 noindex, nofollow', /<meta\s+name=["']robots["']\s+content=["']noindex,\s*nofollow["']\s*\/?>/i.test(headSeo));
+    ok('viewport 메타 바로 아래에 robots 메타가 있다',
+      /<meta\s+name=["']viewport["'][^>]*>\s*<meta\s+name=["']robots["']\s+content=["']noindex,\s*nofollow["']\s*\/?>/i.test(headSeo));
+  } catch (err) {
+    ok('[33] 검색 비노출 메타 시험', false, (err && err.stack) || err);
+  }
+
   console.log('\n' + (failed ? '❌ 실패 ' + failed + '건' : '✅ content-hub 시험 전부 통과'));
   process.exit(failed ? 1 : 0);
 })();
