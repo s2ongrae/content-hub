@@ -14,8 +14,8 @@
  * 렌더링은 createElement/textContent 만(h()). 폰 360px 에서 가로 스크롤이 없어야 한다(css/studio.css).
  */
 
-import { produceSection } from './produceView.js?v=20261217b';
-import { uploadPhoto, deleteUpload, isPhotoFile, PHOTO_MAX_COUNT, bytesToBase64, uploadVideo, listUploads } from './uploadVideo.js?v=20261215a';
+import { produceSection } from './produceView.js?v=20261223a';
+import { uploadPhoto, deleteUpload, isPhotoFile, PHOTO_MAX_COUNT, bytesToBase64, uploadVideo, listUploads } from './uploadVideo.js?v=20261223a';
 import {
   FORMATS, TRACK_B_NOTE, formatsFor, formatLabel, CONCEPT_KINDS, TONES, VIDEO_LENGTHS,
   normalizeMaterials, materialSummary, hasMaterial, autoOrderPhotos, photoRole,
@@ -42,7 +42,7 @@ import { peekSeoSeed, clearSeoSeed } from './blogSeo.js?v=20261123c';
 import { paintAiClip } from './aiClip.js?v=20261214a';
 import { copyText } from './clipboard.js?v=20261126a';
 /* 카드에 올린 영상 선택 · 혼합 순서 · 자막 크기 (2026-11-30, P2) */
-import { videoMediaPanel } from './videoMediaPanel.js?v=20261130b';
+import { videoMediaPanel } from './videoMediaPanel.js?v=20261223a';
 import { videoMediaOrder, mediaSummary, mediaNotes } from './videoMediaPlan.js?v=20261130b';
 
 const LS_MAT = 'contenthub.studio.v1.';
