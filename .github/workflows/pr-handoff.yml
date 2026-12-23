@@ -1,0 +1,32 @@
+name: pr-handoff
+
+# PR 본문에 "작업자 · 한 일 · 남은 일 · 다음 할 일"이 있는지 본다 (AGENTS.md "이어받기 규칙").
+# 어떤 AI 가 만든 PR 이든 똑같이 걸린다. 본문만 고쳐도 다시 돈다(edited).
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, ready_for_review, converted_to_draft]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-handoff-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  handoff:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: 도구 시험
+        run: node --test tools/ai-status.test.js
+      - name: PR 인계 내용 검사
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_DRAFT: ${{ github.event.pull_request.draft }}
+        run: node tools/ai-status.js --check-pr

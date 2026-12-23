@@ -1,0 +1,10 @@
+{
+  "hooks": {
+    "SessionStart": [
+      { "matcher": "startup|resume|clear", "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/tools/ai-status.js\" --start claude", "timeout": 40 }] }
+    ],
+    "Stop": [
+      { "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/tools/ai-status.js\" --stop claude", "timeout": 30 }] }
+    ]
+  }
+}
