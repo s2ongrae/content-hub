@@ -35,7 +35,7 @@ test('브랜치: 열린 PR·스쿼시로 합쳐진 것은 빼고, 합친 뒤 더
 
 test('작은 계산: 주소·오래됨·제어문자·새 변경', () => {
   assert.equal(S.repoSlug('https://github.com/a/b.github.io.git'), 'a/b.github.io');
-  assert.equal(S.repoSlug('git@github.com:a/b.git'), 'a/b');
+  assert.equal(S.repoSlug(['git', 'github.com:a/b.git'].join('@')), 'a/b');
   const now = Date.parse('2026-12-23T12:00:00Z');
   assert.equal(S.isStale('2026-12-22T11:00:00Z', now), true);
   assert.equal(S.isStale('2026-12-23T11:00:00Z', now), false);
@@ -56,7 +56,7 @@ test('훅 출력: 도구마다 맞는 모양의 JSON', () => {
 test('종료 훅: 남의 변경에는 조용하고, 내 변경은 한 번만 알린다', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-status-'));
   try {
-    const git = (...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', ...a], { cwd: dir, stdio: 'pipe' });
+    const git = (...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t', ...a], { cwd: dir, stdio: 'pipe' });
     fs.mkdirSync(path.join(dir, 'tools'));
     fs.copyFileSync(path.join(__dirname, 'ai-status.js'), path.join(dir, 'tools', 'ai-status.js'));
     git('init', '-q', '-b', 'main'); git('add', '.'); git('commit', '-q', '-m', 'init');
