@@ -1,0 +1,6 @@
+{
+  "ai-status": {
+    "SessionStart": [{ "type": "command", "command": "node ../tools/ai-status.js --start agy", "timeout": 40 }],
+    "Stop": [{ "type": "command", "command": "node ../tools/ai-status.js --stop agy", "timeout": 30 }]
+  }
+}

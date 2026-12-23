@@ -6,6 +6,7 @@ config.local.js
 
 # 스킬이 만드는 브랜드 컨텍스트(포지셔닝·가격·고객 언어) — 공개 저장소에 올리지 않는다
 .agents/*
+!.agents/hooks.json
 !.agents/skills/
 
 # OS / 에디터

@@ -1,0 +1,11 @@
+{
+  "context": { "fileName": ["AGENTS.md", "GEMINI.md"] },
+  "hooks": {
+    "SessionStart": [
+      { "hooks": [{ "name": "ai-status-start", "type": "command", "command": "node tools/ai-status.js --start gemini", "timeout": 40000 }] }
+    ],
+    "AfterAgent": [
+      { "hooks": [{ "name": "ai-status-stop", "type": "command", "command": "node tools/ai-status.js --stop gemini", "timeout": 30000 }] }
+    ]
+  }
+}
