@@ -1961,6 +1961,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
 
     /* v3(2026-11-24) — 클립 공식 대가성 문구 분리 · 트랙 · 12시간 중복 억제 */
     ok('클립 공식 문구는 네이버 지정 문장 그대로', P.SC_NOTICE_CLIP === '이 포스팅은 네이버 쇼핑 커넥트 활동의 일환으로, 판매 발생 시 수수료를 제공받습니다.', P.SC_NOTICE_CLIP);
+    ok('일반 제휴 문구는 노트북(hub-agent product_shots.js)과 같은 문장이다', P.AFFILIATE_NOTICE === '이 콘텐츠에는 제휴 링크가 있으며, 링크로 구매가 발생하면 수수료를 받습니다.');
     ok('일반 제휴 문구와 분리돼 있다', P.AFFILIATE_NOTICE !== P.SC_NOTICE_CLIP && P.AFFILIATE_NOTICE.indexOf('제휴 링크') >= 0);
 
     const tCommerce = P.trackRules('commerce');
@@ -4997,8 +4998,10 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
       const url = 'https://naver.me/abc';
       const N = PS.SC_NOTICE_CLIP;
       ok('고지문: 글 끝에만 있으면 막는다', /뒤쪽/.test(SC.blogGate({ url, text: '가'.repeat(300) + url + '\n' + N }).blockers.join()));
-      ok('고지문: "받을 수 있습니다"는 고지로 보지 않는다', SC.blogGate({ url, text: PS.AFFILIATE_NOTICE + '\n' + url }).ok === false && /인정되지 않는/.test(SC.blogGate({ url, text: N + '\n' + PS.AFFILIATE_NOTICE + '\n' + url }).blockers.join()));
-      ok('고지문: 쿠팡 링크는 쿠팡 문장, 그 밖의 몰은 확정형 일반 문장', SC.blogNotice('https://www.coupang.com/vp/products/1') === PT.NOTICES.coupang.text && /제공받습니다/.test(SC.blogNotice('https://ohou.se/productions/1')) && SC.blogNotice('https://brand.naver.com/a/products/1') === N);
+      ok('고지문: "받을 수 있습니다"는 고지로 보지 않는다', /인정되지 않는/.test(SC.blogGate({ url, text: N + '\n구매 시 일정 수수료를 받을 수 있습니다.\n' + url }).blockers.join()));
+      ok('고지문: 모든 제휴 문장이 확정형이다(받을 수 있다 ✕)', ['naver_sc', 'coupang', 'affiliate_generic'].every((k) => /받습니다\.$/.test(PT.NOTICES[k].text) && !/수 있/.test(PT.NOTICES[k].text)));
+      ok('자리: 릴스는 캡션 첫 줄, 쇼츠는 제목·영상 안에도 표시하라고 알린다', /캡션 첫 줄/.test(SC.pinnedPlan({ channel: 'reels', url }).note) && /제목이나 영상 안/.test(SC.pinnedPlan({ channel: 'shorts', url }).note));
+      ok('고지문: 쿠팡 링크는 쿠팡 문장, 그 밖의 몰은 확정형 일반 문장', SC.blogNotice('https://www.coupang.com/vp/products/1') === PT.NOTICES.coupang.text && SC.blogNotice('https://ohou.se/productions/1') === PS.AFFILIATE_NOTICE && SC.blogNotice('https://brand.naver.com/a/products/1') === N);
 
       const F = { name: '접이식 물빠짐 선반', price: 19900, original_price: 25000, key_points: ['폭 28cm'] };
       const P = { used: 'no', worry: '좁은 싱크대에 들어갈까?', solve: '- 폭 먼저 재기\n- 물받이 확인', pros: '분리 세척', cons: '색이 하나뿐', fit: '자취방', unfit: '4인 가족', reviews: '써 보니 물이 잘 빠진다는 구매자 후기가 많음' };

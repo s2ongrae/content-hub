@@ -34,7 +34,7 @@ import {
   productExtractRequest, imageFilesOf, PRODUCT_HOSTS,
   SC_NOTICE_CLIP, CLIP_CHALLENGE_TAG, PRODUCT_TRACKS, normalizeTrack, trackRules, trackWarnings,
   dedupState, dedupKey, urlHash, readSourceLabel, verifyChips, renderGate
-} from './productShorts.js?v=20261129a';
+} from './productShorts.js?v=20261223a';
 import { stepProgressText, isOrderDone } from './orderProgress.js?v=20261128a';
 import { copyButton } from './clipboard.js?v=20261126a';
 import { uploadPhoto, isPhotoFile, PHOTO_MAX_COUNT } from './uploadVideo.js?v=20261223a';
@@ -1143,7 +1143,7 @@ export function renderProductView(main, ctx) {
       scBoxOut.appendChild(h('p', { class: 'hint', text: linkPlace(scv.channel) }));
       if (pin.text && pin.mode !== 'notice_only') {
         scBoxOut.appendChild(h('pre', { class: 'st-pre' }, pin.text));
-        scBoxOut.appendChild(copyButton(h, pin.text, toast, '고정댓글 복사'));
+        scBoxOut.appendChild(copyButton(h, pin.text, toast, pin.mode === 'profile_link' ? '캡션 첫 줄 고지문 복사' : '고정댓글 복사'));
       }
       if (pin.note) scBoxOut.appendChild(h('p', { class: 'hint', text: pin.note }));
       if (qr.note) scBoxOut.appendChild(h('p', { class: 'hint', text: (qr.needed ? '▪ QR 오버레이: ' : '▪ QR(선택): ') + qr.note }));

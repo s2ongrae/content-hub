@@ -9,7 +9,7 @@
  * 순수 계산만 한다(DOM·저장·네트워크 없음). 화면(productView)과 시험이 같이 부른다.
  */
 
-import { normalizeFacts } from './productShorts.js?v=20261129a';
+import { normalizeFacts } from './productShorts.js?v=20261223a';
 import { blogGate, blogNotice } from './shoppingConnect.js?v=20261223a';
 import { rhythmPromptLines } from './blogTone.js?v=20261127c';
 

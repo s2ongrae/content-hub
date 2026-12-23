@@ -77,9 +77,11 @@ export const PRODUCT_BEATS = ['hook', 'info', 'build', 'climax', 'payoff'];
 /* 대가성 문구는 채널·용도별로 나눈다 (v3, 2026-11-24 · docs/NAVER_CLIP_SHOPPING_CONNECT_v3.md §2)
  *  · SC_NOTICE_CLIP — 네이버 클립 공식 지정 문장. **한 글자도 바꾸지 않는다.**
  *    쇼핑커넥트 태그를 붙인 클립은 이 문장을 첫 번째 고정댓글에 그대로 넣어야 한다(다른 문구·중간 배치·해시태그 사이는 위반).
- *  · AFFILIATE_NOTICE — 블로그·자체 표기용 일반 문장. 클립 수익화 트랙에는 쓰지 않는다. */
+ *  · AFFILIATE_NOTICE — 영상·글 어디에나 쓰는 일반 문장. 클립 수익화 트랙에는 쓰지 않는다.
+ *    2026-12-23: "받을 수 있습니다"는 공정위 심사지침(2024-12-01)이 명확한 표시로 보지 않아 "받습니다"로 바꿨다.
+ *    노트북 hub-agent `notebook-agent/lib/product_shots.js` 와 같은 문장이어야 한다. */
 export const SC_NOTICE_CLIP = '이 포스팅은 네이버 쇼핑 커넥트 활동의 일환으로, 판매 발생 시 수수료를 제공받습니다.';
-export const AFFILIATE_NOTICE = '본 영상에는 제휴 링크가 포함될 수 있으며, 구매 시 일정 수수료를 받을 수 있습니다.';
+export const AFFILIATE_NOTICE = '이 콘텐츠에는 제휴 링크가 있으며, 링크로 구매가 발생하면 수수료를 받습니다.';
 export const OWN_PURCHASE_NOTICE = '직접 구매해 써 본 기준으로 작성했습니다.';
 
 /* ────────────────────────── 트랙 A/B (v3 P1) ──────────────────────────
