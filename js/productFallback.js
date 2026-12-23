@@ -19,6 +19,7 @@
  */
 
 import { errorInfo } from './uiState.js?v=20261126a';
+import { normalizePost } from './shoppingPost.js?v=20261223a';
 
 /* ────────────────────────── ① 실패 사유 한 줄 ────────────────────────── */
 
@@ -171,7 +172,8 @@ export function draftOf(facts, opts) {
       product_name: String((o.shopping && o.shopping.product_name) || '').slice(0, 120),
       campaign_tag: String((o.shopping && o.shopping.campaign_tag) || '').slice(0, 40),
       channel: String((o.shopping && o.shopping.channel) || '').slice(0, 10)
-    }
+    },
+    post: normalizePost(o.post)
   };
 }
 
@@ -201,7 +203,8 @@ export function normalizeDraft(raw, nowMs) {
       product_name: String((raw.shopping && raw.shopping.product_name) || '').slice(0, 120),
       campaign_tag: String((raw.shopping && raw.shopping.campaign_tag) || '').slice(0, 40),
       channel: String((raw.shopping && raw.shopping.channel) || '').slice(0, 10)
-    }
+    },
+    post: normalizePost(raw.post)
   };
 }
 

@@ -13,7 +13,7 @@
  */
 
 import { api } from './api.js';
-import { renderStudio } from './studioView.js?v=20261217a';
+import { renderStudio } from './studioView.js?v=20261223a';
 import { loadFormulas, scoreHook } from './yt/hookscore.js';
 import { loadingPanel, errorPanel } from './uiState.js?v=20261126a';
 import { copyText } from './clipboard.js?v=20261126a';

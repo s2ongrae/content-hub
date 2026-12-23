@@ -19,7 +19,7 @@ import {
   tc, formatBytes, checkPickFile, captionsOf, karaokeToggle, mediaToSequence, mediaNotes, previewBox,
   CAPTION_SIZE_DEFAULT
 } from './videoMediaPlan.js?v=20261130b';
-import { listUploads } from './uploadVideo.js?v=20261215a';
+import { listUploads } from './uploadVideo.js?v=20261223a';
 import { choicePlatform } from './safezone.js?v=20261129b';
 
 /** 이 화면에서 마지막으로 읽은 영상 정보(길이·썸네일) · 이름 기준. */

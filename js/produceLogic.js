@@ -13,11 +13,11 @@
  * 영상 바이트를 읽거나 보내는 일은 js/uploadVideo.js 가 한다(여기는 계산만).
  */
 
-import { tcToSec } from './yt/edl.js?v=20261215a';
+import { tcToSec } from './yt/edl.js?v=20261223a';
 import { buildTemplateFields, TEMPLATE_IDS } from './videoTemplate.js?v=20261126c';
 import { hasDesign, normalizeDesign, defaultDesign, KARAOKE_DEFAULT, KARAOKE_IDS, normalizeKaraoke, KARAOKE_SCALE_DEFAULT } from './designModel.js?v=20261130d';
 import { MODES as PLATFORM_MODES, choicePlatform } from './safezone.js?v=20261129b';
-import { normalizeQrOverlay } from './shoppingConnect.js?v=20261130a';
+import { normalizeQrOverlay } from './shoppingConnect.js?v=20261223a';
 import { isDeployGap } from './uiState.js?v=20261126a';
 
 export const CONTENT_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/;   // 첫 글자는 영문·숫자(포털 큐·노트북과 같은 규칙)

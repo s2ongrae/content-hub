@@ -1961,6 +1961,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
 
     /* v3(2026-11-24) — 클립 공식 대가성 문구 분리 · 트랙 · 12시간 중복 억제 */
     ok('클립 공식 문구는 네이버 지정 문장 그대로', P.SC_NOTICE_CLIP === '이 포스팅은 네이버 쇼핑 커넥트 활동의 일환으로, 판매 발생 시 수수료를 제공받습니다.', P.SC_NOTICE_CLIP);
+    ok('일반 제휴 문구는 노트북(hub-agent product_shots.js)과 같은 문장이다', P.AFFILIATE_NOTICE === '이 콘텐츠에는 제휴 링크가 있으며, 링크로 구매가 발생하면 수수료를 받습니다.');
     ok('일반 제휴 문구와 분리돼 있다', P.AFFILIATE_NOTICE !== P.SC_NOTICE_CLIP && P.AFFILIATE_NOTICE.indexOf('제휴 링크') >= 0);
 
     const tCommerce = P.trackRules('commerce');
@@ -3513,7 +3514,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('오프라인이면 30초를 기다리지 않고 바로 ERR_OFFLINE', /navigator\.onLine === false/.test(apiSrc) && /ERR_OFFLINE/.test(apiSrc));
     ok('서버가 준 retry_after_ms 를 먼저 존중한다(최대 8초)', /retry_after_ms/.test(apiSrc) && /retryDelayMs\(err, attempt\)/.test(apiSrc) && /Math\.min\(asked, 8000\)/.test(apiSrc));
     ok('기존 재시도 규칙(429/5xx·ERR_BUSY 3회)은 그대로', /RETRY_DELAYS = \[800, 1600, 3200\]/.test(apiSrc));
-    ok('index.html 이 app.js 새 버전을 부른다', /js\/app\.js\?v=20261218a/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
+    ok('index.html 이 app.js 새 버전을 부른다', /js\/app\.js\?v=20261223a/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
   } catch (err) {
     ok('공통 실패·기다림 안내 시험', false, (err && err.stack) || err);
   }
@@ -3718,7 +3719,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('화면: 설명란 해시태그가 운영 트랙 색을 따른다', /trackTagList\(brandTrack, f\)/.test(pvSrc));
     ok('화면: 상품명·사진·특징 3칸은 트랙 패널 밖(사실 카드)에 있다 — 전환해도 지우지 않는다', /const kpEls = slotValues\.map/.test(pvSrc) && pvSrc.indexOf('switchBrand') < pvSrc.indexOf('const kpEls'));
     ok('화면: 트랙을 바꿔도 스튜디오로 넘길 브랜드가 함께 바뀐다', /let brand = brandOfTrack\(brandTrack\)/.test(pvSrc) && /brand = plan\.brand/.test(pvSrc));
-    ok('index.html: 새 화면 캐시 버전(js/app.js · studio.css c)', /js\/app\.js\?v=20261218a/.test(idxSrc) && /css\/studio\.css\?v=20261130b/.test(idxSrc));
+    ok('index.html: 새 화면 캐시 버전(js/app.js · studio.css c)', /js\/app\.js\?v=20261223a/.test(idxSrc) && /css\/studio\.css\?v=20261130b/.test(idxSrc));
 
     /* ⑩ 화면을 실제로 그려 본다(가짜 DOM) — 트랙을 바꿔도 적은 값이 남는지, 실패하면 5단계가 뜨는지 */
     {
@@ -4124,7 +4125,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('api: ig_card_draft_run · ig_card_review 를 부른다', /ig_card_draft_run/.test(apiSrc2) && /ig_card_review/.test(apiSrc2) && /newIdempotencyKey\('igreview'\)/.test(apiSrc2));
     ok('api: 재시도 규칙은 그대로(429/5xx·ERR_BUSY 3회)', /RETRY_DELAYS = \[800, 1600, 3200\]/.test(apiSrc2));
     ok('index.html: studioCanvas 를 새 버전으로 부른다', /studioCanvas\.js\?v=20261130d/.test(fs.readFileSync(path.join(ROOT, 'js', 'createStudio.js'), 'utf8') + qaSrc2));
-    ok('index.html: 새 화면 캐시 버전(app.js · style.css m2-40 · v2-m85)', /js\/app\.js\?v=20261218a/.test(html2) && /css\/style\.css\?v=m2-45/.test(html2) && /v2-m93/.test(html2));
+    ok('index.html: 새 화면 캐시 버전(app.js · style.css m2-40 · v2-m85)', /js\/app\.js\?v=20261223a/.test(html2) && /css\/style\.css\?v=m2-45/.test(html2) && /v2-m94/.test(html2));
     ok('카드뉴스 카드도 innerHTML 을 쓰지 않는다', !/\.innerHTML\s*=|outerHTML|insertAdjacentHTML/.test(qaSrc2));
   } catch (err) {
     ok('인스타 카드뉴스 초안 화면 시험', false, (err && err.stack) || err);
@@ -4360,7 +4361,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     const cssT = fs.readFileSync(path.join(ROOT, 'css', 'style.css'), 'utf8');
     ok('폰 360px: 막대는 100% 폭 · 손가락 끌기는 브라우저 스크롤을 막는다', /\.tl-bar \{[^}]*width: 100%/.test(cssT) && /\.tl-bar \{[^}]*touch-action: none/.test(cssT));
     ok('폰 360px: 9:16 무대는 300px 까지 · 고정 px 폭을 쓰지 않는다', /\.tl-stage \{[^}]*max-width: 300px/.test(cssT) && !/\.tl-(bar|stage|lane)[^{]*\{[^}]*width: (3[7-9]\d|4\d\d)px/.test(cssT));
-    ok('index.html 캐시 버전·빌드 라벨을 올렸다(style m2-40 · v2-m85)', /css\/style\.css\?v=m2-45/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')) && /v2-m93/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
+    ok('index.html 캐시 버전·빌드 라벨을 올렸다(style m2-40 · v2-m85)', /css\/style\.css\?v=m2-45/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')) && /v2-m94/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
 
     /* ⑩ 화면을 실제로 그려 본다(가짜 DOM) — 영상 없이도 컷·자막 트랙이 그려지나 */
     {
@@ -4817,7 +4818,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('화면: 잘렸으면 누를 때 알린다(조용히 잘리지 않게)', /plan\.note/.test(qaSrc2) && /plan\.note/.test(csSrc2));
     ok('app.js 가 새 버전을 부른다(캐시): quickApprove · createStudio',
       /quickApprove\.js\?v=20261218a/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8'))
-      && /createStudio\.js\?v=20261217a/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8')));
+      && /createStudio\.js\?v=20261223a/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8')));
     ok('설계 문서가 저장소에 있다', fs.existsSync(path.join(ROOT, 'docs', 'PHOTOPEA_P1_v1.md')));
   } catch (err) {
     ok('포토피아 열기 링크 시험', false, (err && err.stack) || err);
@@ -4882,7 +4883,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     const gateNoNotice = SC.blogGate({ url: 'https://naver.me/abc', text: '본문 https://naver.me/abc' });
     ok('블로그: 고지문이 없으면 막는다', gateNoNotice.ok === false && /고지문/.test(gateNoNotice.blockers.join(' ')), gateNoNotice);
     const body = SC.blogBody('겨울 방석 후기', { url: 'https://naver.me/abc' });
-    ok('블로그: 링크 줄·고지문을 자동으로 채운다', body.indexOf('https://naver.me/abc') >= 0 && body.indexOf(PS.AFFILIATE_NOTICE) >= 0, body);
+    ok('블로그: 링크 줄·고지문을 자동으로 채운다', body.indexOf('https://naver.me/abc') >= 0 && body.indexOf(PS.SC_NOTICE_CLIP) === 0, body);
     ok('블로그: 채운 본문은 발행 전 확인을 통과한다', SC.blogGate({ url: 'https://naver.me/abc', text: body }).ok === true);
 
     /* ⑥ QR 자리 — 세이프존 안에만 */
@@ -4977,6 +4978,47 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
       scUrl.value = '';
       find(main, (n) => n.tag === 'button' && n.textContent === '🎬 5비트 대본 만들기').click();
       ok('화면: 링크를 비우면 링크 없는 CTA 를 만들지 않고 경고한다', /링크 없이 CTA/.test(String(main.textContent)));
+      /* 블로그를 고르면 글 재료 칸이 열리고, 블로그가 없는 브랜드(B)에서는 열리지 않는다 */
+      const hasWorry = () => !!find(main, (n) => n.tag === 'textarea' && n.attrs['aria-label'] === '사기 전 고민');
+      ok('화면: 쇼츠면 블로그 글 재료 칸이 없다', !hasWorry());
+      find(main, (n) => n.tag === 'button' && n.textContent === '네이버 블로그').click();
+      scUrl.value = 'https://naver.me/abc';
+      find(main, (n) => n.tag === 'button' && n.textContent === '🎬 5비트 대본 만들기').click();
+      const postEl = find(main, (n) => n.tag === 'textarea' && n.attrs['aria-label'] === '블로그 본문');
+      ok('화면: 블로그면 재료 칸과 본문이 나오고 고지문이 첫 줄이다', hasWorry() && !!postEl && postEl.value.indexOf(PS.SC_NOTICE_CLIP) === 0);
+      find(main, (n) => n.tag === 'button' && n.textContent === '트랙 B · 삐약 김메리').click();
+      ok('화면: 삐약 김메리는 블로그가 없어 재료 칸이 닫힌다', !hasWorry());
+    }
+
+    /* ⑨ 블로그 글 틀 (js/shoppingPost.js, 2026-12-23) — 고지문 맨 위 · 구매 고민 순서 · 지어내지 않기 */
+    {
+      const SP = await import('file://' + path.join(ROOT, 'js', 'shoppingPost.js'));
+      const PT = await import('file://' + path.join(ROOT, 'js', 'partners.js'));
+      const PF = await import('file://' + path.join(ROOT, 'js', 'productFallback.js'));
+      const url = 'https://naver.me/abc';
+      const N = PS.SC_NOTICE_CLIP;
+      ok('고지문: 글 끝에만 있으면 막는다', /뒤쪽/.test(SC.blogGate({ url, text: '가'.repeat(300) + url + '\n' + N }).blockers.join()));
+      ok('고지문: "받을 수 있습니다"는 고지로 보지 않는다', /인정되지 않는/.test(SC.blogGate({ url, text: N + '\n구매 시 일정 수수료를 받을 수 있습니다.\n' + url }).blockers.join()));
+      ok('고지문: 모든 제휴 문장이 확정형이다(받을 수 있다 ✕)', ['naver_sc', 'coupang', 'affiliate_generic'].every((k) => /받습니다\.$/.test(PT.NOTICES[k].text) && !/수 있/.test(PT.NOTICES[k].text)));
+      ok('자리: 릴스는 캡션 첫 줄, 쇼츠는 제목·영상 안에도 표시하라고 알린다', /캡션 첫 줄/.test(SC.pinnedPlan({ channel: 'reels', url }).note) && /제목이나 영상 안/.test(SC.pinnedPlan({ channel: 'shorts', url }).note));
+      ok('고지문: 쿠팡 링크는 쿠팡 문장, 그 밖의 몰은 확정형 일반 문장', SC.blogNotice('https://www.coupang.com/vp/products/1') === PT.NOTICES.coupang.text && SC.blogNotice('https://ohou.se/productions/1') === PS.AFFILIATE_NOTICE && SC.blogNotice('https://brand.naver.com/a/products/1') === N);
+
+      const F = { name: '접이식 물빠짐 선반', price: 19900, original_price: 25000, key_points: ['폭 28cm'] };
+      const P = { used: 'no', worry: '좁은 싱크대에 들어갈까?', solve: '- 폭 먼저 재기\n- 물받이 확인', pros: '분리 세척', cons: '색이 하나뿐', fit: '자취방', unfit: '4인 가족', reviews: '써 보니 물이 잘 빠진다는 구매자 후기가 많음' };
+      const full = SP.buildShoppingPost(F, P, { url, tags: ['#선반'] });
+      const order = [N, P.worry, '고르기 전에 볼 것', '제품 소개', '좋은 점', '아쉬운 점', '이런 분께 맞아요', url].map((x) => full.text.indexOf(x));
+      ok('글 틀: 고지문 → 고민 → 해결 → 제품 → 장단점 → 추천 대상 → 링크 순서', order[0] === 0 && order.every((v, i) => v >= 0 && (i === 0 || v > order[i - 1])), order);
+      const chk = (text, post) => SP.checkShoppingPost(text, { url, facts: F, post: post || P });
+      ok('글 틀: 재료를 다 채우면 확인을 통과한다', full.missing.length === 0 && chk(full.text).ok && chk(full.text).warnings.length === 0, chk(full.text));
+      const empty = SP.buildShoppingPost(F, {}, { url });
+      ok('글 틀: 빈 재료는 칸으로 남기고 발행 전 확인에서 막는다', empty.missing.length === 7 && /채우지 않은 칸이 7개/.test(chk(empty.text, {}).blockers.join()), empty.missing);
+      ok('글 틀: 후기를 적지 않았으면 후기를 확인했다고 쓰지 않는다', /구매자 후기를 확인해/.test(full.text) && !/후기/.test(SP.buildShoppingPost(F, Object.assign({}, P, { reviews: '' }), { url }).text));
+      ok('점검: 안 써 본 제품을 써 본 것처럼 쓰면 막는다', /써 본 것처럼/.test(chk(full.text + '\n제가 써 보니 정말 편했어요.').blockers.join()) && chk(full.text + '\n제가 써 보니 정말 편했어요.', Object.assign({}, P, { used: 'yes' })).ok);
+      ok('점검: 상품 사실에 없는 금액·비율을 알린다', chk(full.text + '\n지금 9,900원, 60% 할인').warnings.length === 2);
+      ok('제목: 개수는 적은 줄 수 그대로 · 안 써 본 제품에 후기 제목 없음', full.titles.some((t) => /기준 2가지/.test(t)) && !full.titles.some((t) => /직접 써/.test(t)), full.titles);
+      const pr = SP.shoppingPostPrompt(F, P, { url });
+      ok('AI 지시문: 규칙과 글 틀을 함께 담는다', /직접 써 본 제품이 아니다/.test(pr) && pr.indexOf(N) > 0 && pr.indexOf(url) > 0);
+      ok('초안 저장: 글 재료도 새로고침 뒤 남는다', PF.normalizeDraft(JSON.parse(JSON.stringify(PF.draftOf(F, { post: P })))).post.worry === P.worry);
     }
 
     const shSrc = fs.readFileSync(path.join(ROOT, 'js', 'shoppingConnect.js'), 'utf8');
@@ -5424,7 +5466,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
 
     /* ⑩ 캐시 버전 */
     const idxVm = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-    ok('index.html: 새 화면 캐시 버전(app.js · style.css · 빌드 라벨)을 올렸다', /js\/app\.js\?v=20261218a/.test(idxVm) && /css\/style\.css\?v=m2-45/.test(idxVm) && /v2-m93/.test(idxVm) && /css\/studio\.css\?v=20261130b/.test(idxVm));
+    ok('index.html: 새 화면 캐시 버전(app.js · style.css · 빌드 라벨)을 올렸다', /js\/app\.js\?v=20261223a/.test(idxVm) && /css\/style\.css\?v=m2-45/.test(idxVm) && /v2-m94/.test(idxVm) && /css\/studio\.css\?v=20261130b/.test(idxVm));
   } catch (err) {
     ok('카드에 올린 영상 선택 시험', false, (err && err.stack) || err);
   }

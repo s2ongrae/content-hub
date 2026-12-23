@@ -34,23 +34,24 @@ import {
   productExtractRequest, imageFilesOf, PRODUCT_HOSTS,
   SC_NOTICE_CLIP, CLIP_CHALLENGE_TAG, PRODUCT_TRACKS, normalizeTrack, trackRules, trackWarnings,
   dedupState, dedupKey, urlHash, readSourceLabel, verifyChips, renderGate
-} from './productShorts.js?v=20261129a';
+} from './productShorts.js?v=20261223a';
 import { stepProgressText, isOrderDone } from './orderProgress.js?v=20261128a';
 import { copyButton } from './clipboard.js?v=20261126a';
-import { uploadPhoto, isPhotoFile, PHOTO_MAX_COUNT } from './uploadVideo.js?v=20261215a';
+import { uploadPhoto, isPhotoFile, PHOTO_MAX_COUNT } from './uploadVideo.js?v=20261223a';
 import {
   BRAND_TRACKS, trackById, normalizeBrandTrack, brandOfTrack, channelsOfTrack, channelLabelOf,
   channelPlan, trackSwitchPlan, trackTagList, readBrandTrack, writeBrandTrack
 } from './productTracks.js?v=20261126a';
 import {
-  SC_FIELDS, SC_CHANNELS, channelLabel, shoppingConnectOf, ctaLine, linkPlace, pinnedPlan, blogGate, qrPlan,
-  cardRecord, cardRecordLine, blogBody, qrOverlayOf
-} from './shoppingConnect.js?v=20261130a';
+  SC_FIELDS, SC_CHANNELS, channelLabel, shoppingConnectOf, ctaLine, linkPlace, pinnedPlan, qrPlan,
+  cardRecord, cardRecordLine, qrOverlayOf
+} from './shoppingConnect.js?v=20261223a';
+import { POST_FIELDS, normalizePost, buildShoppingPost, shoppingPostPrompt, checkShoppingPost } from './shoppingPost.js?v=20261223a';
 import {
   failureReason, fallbackPanel, retryQueuePanel, enqueueRetry, dequeueRetry, markRetry,
   loadRetryQueue, saveRetryQueue, draftOf, saveDraft, loadDraft, draftNotice,
   keyPointSlots, mergeKeyPoints, basicTemplateGate, KEY_POINT_SLOTS
-} from './productFallback.js?v=20261129a';
+} from './productFallback.js?v=20261223a';
 
 const LS_MAT = 'contenthub.studio.v1.';
 const LS_FACTS = 'contenthub.product.facts.v1';
@@ -136,6 +137,7 @@ export function renderProductView(main, ctx) {
     campaign_tag: String(scDraft.campaign_tag || ''),
     channel: String(scDraft.channel || '')
   };
+  let post = normalizePost(draft && draft.post);   // 블로그 글 재료(2026-12-23) — 올릴 곳이 블로그일 때만 보인다
   let scRecord = null;          // 카드에 저장된 쇼핑커넥트 기록(studio.product.shopping_connect)
 
   main.appendChild(pageHead('🛍️ 상품 링크 → 숏폼',
@@ -182,6 +184,7 @@ export function renderProductView(main, ctx) {
     paintBrandTabs();
     paintChannels();
     paintClipTrack();
+    paintPost();
     paintUploads();
     if (outHost.firstChild) {
       while (outHost.firstChild) outHost.removeChild(outHost.firstChild);
@@ -312,6 +315,7 @@ export function renderProductView(main, ctx) {
       b.addEventListener('click', () => {
         sc.channel = sc.channel === id ? '' : id;
         paintScChannel();
+        paintPost();
         paintSc();
         saveDraftNow();
       });
@@ -375,6 +379,34 @@ export function renderProductView(main, ctx) {
     scBox,
     scNote,
     scPreview));
+
+  /* ── ①-3 블로그 글 재료 (2026-12-23) — 일반 후기와 다른 순서로 쓰는 쇼핑커넥트 글. docs/SHOPPING_POST_v1.md ── */
+  const usedBox = h('div', { class: 'st-chips' });
+  function paintUsed() {
+    usedBox.replaceChildren(...[['yes', '써 봤어요'], ['no', '안 써 봤어요']].map(([id, label]) => {
+      const b = h('button', { class: 'st-chip' + (post.used === id ? ' on' : ''), type: 'button', 'aria-pressed': String(post.used === id), text: label });
+      b.addEventListener('click', () => { post.used = post.used === id ? '' : id; paintUsed(); saveDraftNow(); });
+      return b;
+    }));
+  }
+  const postFields = POST_FIELDS.map((f) => {
+    const el = h('textarea', { rows: '2', placeholder: f.placeholder, 'aria-label': f.label });
+    el.value = post[f.key];
+    el.addEventListener('input', () => { post[f.key] = el.value; saveDraftNow(); });
+    return h('label', { class: 'field' }, h('span', { class: 'field-label', text: f.label }), el);
+  });
+  const postPanel = h('div', { class: 'panel' },
+    h('h3', null, '①-3 블로그 글 재료'),
+    h('p', { class: 'hint', text: '한 줄에 하나씩, 확인한 것만 적으세요. 비워 둔 칸은 지어내지 않고 [채울 것]으로 남깁니다.' }),
+    h('div', { class: 'st-track-row' }, h('span', { class: 'st-dim', text: '써 봤나요' }), usedBox),
+    h('div', { class: 'form-grid two' }, ...postFields));
+  const postHost = h('div');
+  main.appendChild(postHost);
+  const blogOn = () => sc.channel === 'blog' && channelsOfTrack(brandTrack).indexOf('blog') >= 0;
+  function paintPost() {
+    paintUsed();
+    postHost.replaceChildren(...(blogOn() ? [postPanel] : []));
+  }
 
   /* 실패 안내(5단계)와 다시 시도 목록이 들어갈 자리 — 링크 칸 바로 아래 */
   const failureHost = h('div');
@@ -474,7 +506,8 @@ export function renderProductView(main, ctx) {
       channels: selectedChannels,
       uploaded: uploadedNames,
       card_id: cardId,
-      shopping: scValue()
+      shopping: scValue(),
+      post: post
     });
     const r = saveDraft(safeStorage(), d);
     if (!r.ok) draftLine.textContent = '이 브라우저에서는 자동 저장이 막혀 있어요 — 새로고침하면 적은 값이 사라집니다.';
@@ -1110,23 +1143,16 @@ export function renderProductView(main, ctx) {
       scBoxOut.appendChild(h('p', { class: 'hint', text: linkPlace(scv.channel) }));
       if (pin.text && pin.mode !== 'notice_only') {
         scBoxOut.appendChild(h('pre', { class: 'st-pre' }, pin.text));
-        scBoxOut.appendChild(copyButton(h, pin.text, toast, '고정댓글 복사'));
+        scBoxOut.appendChild(copyButton(h, pin.text, toast, pin.mode === 'profile_link' ? '캡션 첫 줄 고지문 복사' : '고정댓글 복사'));
       }
       if (pin.note) scBoxOut.appendChild(h('p', { class: 'hint', text: pin.note }));
       if (qr.note) scBoxOut.appendChild(h('p', { class: 'hint', text: (qr.needed ? '▪ QR 오버레이: ' : '▪ QR(선택): ') + qr.note }));
-      if (scv.channel === 'blog') {
-        /* 블로그는 고지문이 본문에 있어야 한다 — 링크 줄·고지문을 자동으로 채운 본문을 만든다. */
-        const body = blogBody(desc.text, { url: scv.shopping_url });
-        const gateBlog = blogGate({ url: scv.shopping_url, text: body });
-        scBoxOut.appendChild(h('p', { class: 'hint', text: '블로그 본문 (링크·고지문 자동 첨부)' }));
-        scBoxOut.appendChild(h('pre', { class: 'st-pre' }, body));
-        scBoxOut.appendChild(copyButton(h, body, toast, '블로그 본문 복사'));
-        scBoxOut.appendChild(h('p', { class: gateBlog.ok ? 'st-hint' : 'st-hint err', text: gateBlog.ok
-          ? '✅ 발행 전 확인 통과 — 본문에 링크와 대가성 고지문이 있습니다.'
-          : '⚠️ 발행 전 확인: ' + gateBlog.blockers.join(' / ') }));
+      if (scv.channel === 'blog' && !blogOn()) {
+        scBoxOut.appendChild(h('p', { class: 'st-hint err', text: '이 브랜드는 블로그를 운영하지 않아 블로그 글을 만들지 않았습니다 — 올릴 곳을 바꿔 주세요.' }));
       }
     }
     outHost.appendChild(scBoxOut);
+    if (scSt.link_ready && blogOn()) outHost.appendChild(blogPostPanel(f, scv.shopping_url));
 
     const issues = trackWarnings({ track: track, text: desc.text, pinned: rules.pinned_comment });
     if (issues.length) {
@@ -1141,6 +1167,37 @@ export function renderProductView(main, ctx) {
     }
     sendBtn.disabled = false;
     saveDraftNow();
+  }
+
+  /** 쇼핑커넥트 블로그 글 — 제목 후보 · 본문 틀(고쳐 쓰는 칸) · AI 지시문 · 발행 전 확인. */
+  function blogPostPanel(f, url) {
+    const opts = { url: url, tags: trackTagList(brandTrack, f) };
+    const made = buildShoppingPost(f, post, opts);
+    const prompt = shoppingPostPrompt(f, post, opts);
+    const box = h('div', { class: 'panel' }, h('h3', null, '📝 쇼핑커넥트 블로그 글'));
+    made.titles.forEach((t) => {
+      const copy = copyButton(h, t, toast, '제목 복사');
+      copy.style.flexShrink = '0';   // 폰에서 버튼 글자가 두 줄로 꺾이지 않게
+      box.appendChild(h('div', { class: 'st-title-row' }, h('strong', { text: t }), copy));
+    });
+    const bodyEl = h('textarea', { class: 'textarea', rows: '16', 'aria-label': '블로그 본문' });
+    bodyEl.value = made.text;
+    const result = h('div', { role: 'status', 'aria-live': 'polite' });
+    const copyHost = h('div', { class: 'row' });
+    const paintCheck = () => {
+      const r = checkShoppingPost(bodyEl.value, { url: url, facts: f, post: post });
+      result.replaceChildren(
+        ...(r.ok ? [h('p', { class: 'st-hint', text: '✅ 발행 전 확인 통과 — 고지문이 맨 위에 있고 링크와 빈칸도 확인했습니다.' })]
+          : r.blockers.map((m) => h('p', { class: 'st-hint err', text: '⚠️ ' + m }))),
+        ...r.warnings.map((m) => h('p', { class: 'st-hint', text: '· ' + m })));
+      copyHost.replaceChildren(copyButton(h, bodyEl.value, toast, '블로그 본문 복사'), copyButton(h, prompt, toast, 'AI 지시문 복사'));
+    };
+    bodyEl.addEventListener('input', paintCheck);
+    box.appendChild(h('label', { class: 'field' }, h('span', { class: 'field-label', text: '본문 — 여기서 고치거나, AI가 다듬은 글을 붙여넣어 확인하세요' }), bodyEl));
+    box.appendChild(copyHost);
+    box.appendChild(result);
+    paintCheck();
+    return box;
   }
 
   makeBtn.addEventListener('click', () => makeScript({}));
@@ -1168,6 +1225,7 @@ export function renderProductView(main, ctx) {
   paintUploads();
   paintVerify();
   paintScChannel();
+  paintPost();
   paintSc();
   paintRetry();
   if (draft && !status.textContent) status.textContent = draftNotice(draft);

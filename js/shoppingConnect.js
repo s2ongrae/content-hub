@@ -15,7 +15,8 @@
  * Contents 시트 40칸은 건드리지 않는다 — 값은 카드(studio.product.shopping_connect)에만 남긴다.
  */
 
-import { PRODUCT_HOSTS, AFFILIATE_NOTICE, SC_NOTICE_CLIP } from './productShorts.js?v=20261129a';
+import { PRODUCT_HOSTS, AFFILIATE_NOTICE, SC_NOTICE_CLIP } from './productShorts.js?v=20261223a';
+import { NOTICES } from './partners.js?v=20261223a';
 import { profile as safezoneProfile, clampBox } from './safezone.js?v=20261129b';
 
 /** 올릴 곳 — 키링2 회신의 `channel(blog·clip·shorts·reels)` 그대로. */
@@ -168,8 +169,8 @@ export function ctaLine(channel) {
 export function linkPlace(channel) {
   const id = normalizeScChannel(channel);
   if (id === 'clip') return '네이버 클립: 업로드 화면에서 쇼핑커넥트 정보태그를 이 상품에 연결하세요 — 태그를 붙이면 광고·협찬 표시가 자동으로 켜집니다(끄고 싶으면 태그를 뺀 뒤 직접 끄기).';
-  if (id === 'shorts') return '유튜브 쇼츠: 영상 안에서는 링크가 안 눌립니다 — 첫 고정댓글에 링크를 두고, Studio 에서 [유료 프로모션 포함]을 켜세요.';
-  if (id === 'reels') return '인스타 릴스: 댓글 링크는 눌리지 않습니다 — 프로필 링크에 상품 링크를 두고 [Paid partnership] 라벨을 켜세요.';
+  if (id === 'shorts') return '유튜브 쇼츠: 영상 안에서는 링크가 안 눌립니다 — 첫 고정댓글에 링크를 두고, Studio 에서 [유료 프로모션 포함]을 켜고 제목이나 영상 안에도 [광고]를 넣으세요.';
+  if (id === 'reels') return '인스타 릴스: 댓글 링크는 눌리지 않습니다 — 프로필 링크에 상품 링크를 두고, 고지문을 캡션 첫 줄에 넣고 [Paid partnership] 라벨을 켜세요.';
   if (id === 'blog') return '네이버 블로그: 본문 맥락에 맞는 자리에 링크 버튼/카드를 넣고, 대가성 고지문을 본문에 함께 넣으세요(필수).';
   return '올릴 곳을 고르면 링크를 어디에 두는지 알려 드립니다.';
 }
@@ -196,14 +197,14 @@ export function pinnedPlan(input) {
     return {
       mode: 'link_notice',
       text: '상품 정보: ' + url + '\n' + AFFILIATE_NOTICE,
-      note: '쇼츠는 첫 고정댓글에 링크를 둡니다. 고지문은 링크 바로 아래 줄에 함께 두세요.'
+      note: '쇼츠는 첫 고정댓글에 링크와 고지문을 함께 둡니다. 댓글만으로는 표시가 부족하니 제목이나 영상 안에도 [광고]를 넣으세요.'
     };
   }
   if (id === 'reels') {
     return {
       mode: 'profile_link',
       text: AFFILIATE_NOTICE + '\n프로필 링크에서 상품을 확인할 수 있어요',
-      note: '릴스 댓글의 링크는 눌리지 않습니다 — 링크는 프로필에 두고, 댓글에는 고지문만 남기세요.'
+      note: '이 문장을 캡션 첫 줄에 넣으세요 — 댓글에만 두면 표시가 부족합니다. 릴스 댓글의 링크는 눌리지 않으니 링크는 프로필에 둡니다.'
     };
   }
   if (id === 'blog') {
@@ -216,8 +217,21 @@ export function pinnedPlan(input) {
   };
 }
 
+/** 고지문이 있어야 하는 앞부분 글자 수 — 공정위 심사지침(2024-12-01)의 '제목 또는 첫 부분'을 기계로 재는 우리 기준. */
+export const BLOG_NOTICE_HEAD = 200;
+const VAGUE_NOTICE_RE = /(수수료|대가)[^\n]{0,15}(받을 수 있|지급될 수 있|제공될 수 있)/;
+
+/** 블로그 고지문 — 링크를 준 곳에 맞는 문장. 링크가 없으면 쇼핑커넥트 공식 문장. */
+export function blogNotice(url) {
+  const host = normalizeShoppingUrl(url).host;
+  if (!host || /(^|\.)naver\.(com|me)$/.test(host)) return NOTICES.naver_sc.text;
+  if (/(^|\.)coupang\.com$/.test(host)) return NOTICES.coupang.text;
+  return AFFILIATE_NOTICE;
+}
+
 /**
- * 블로그 발행 전 필수 게이트 — 링크와 고지문이 본문에 있는가.
+ * 블로그 발행 전 필수 게이트 — 링크가 본문에 있고, 고지문이 **첫 부분**에 있는가.
+ * 2026-12-23: 고지문이 글 끝에만 있거나 "받을 수 있습니다"처럼 불확정한 문장이면 막는다(공정위 심사지침 2024-12-01).
  * @param {{url?:string, text?:string, notice?:string}} input
  * @returns {{ok:boolean, blockers:string[], notice:string}}
  */
@@ -225,33 +239,33 @@ export function blogGate(input) {
   const i = input && typeof input === 'object' ? input : {};
   const url = String(i.url || '').trim();
   const text = String(i.text || '');
-  const notice = String(i.notice || AFFILIATE_NOTICE);
+  const notice = String(i.notice || blogNotice(url));
   const blockers = [];
   if (!url) blockers.push('쇼핑커넥트 링크가 없습니다 — [링크 발급]으로 받은 naver.me 링크를 넣어 주세요');
-  if (!text) blockers.push('본문이 비어 있습니다 — 본문을 만든 뒤 확인하세요');
+  if (!text.trim()) blockers.push('본문이 비어 있습니다 — 본문을 만든 뒤 확인하세요');
   else {
-    const hasUrl = !!url && text.indexOf(url) >= 0;
-    const hasNotice = text.indexOf(notice) >= 0 || text.indexOf(SC_NOTICE_CLIP) >= 0;
-    if (url && !hasUrl) blockers.push('본문에 링크가 없습니다 — 링크 버튼이나 카드로 넣어 주세요');
-    if (!hasNotice) blockers.push('대가성 고지문이 본문에 없습니다 — "' + notice + '" 를 본문에 넣어 주세요');
+    if (url && text.indexOf(url) < 0) blockers.push('본문에 링크가 없습니다 — 링크 버튼이나 카드로 넣어 주세요');
+    const at = text.replace(/^\s+/, '').indexOf(notice);
+    if (at < 0) blockers.push('대가성 고지문이 본문에 없습니다 — "' + notice + '" 를 맨 위에 넣어 주세요');
+    else if (at > BLOG_NOTICE_HEAD) blockers.push('대가성 고지문이 글 뒤쪽에 있습니다 — 맨 위로 옮겨 주세요');
+    if (VAGUE_NOTICE_RE.test(text)) blockers.push('"수수료를 받을 수 있습니다"는 고지로 인정되지 않는 표현입니다 — "받습니다"로 끝나는 고지문만 남겨 주세요');
   }
   return { ok: blockers.length === 0, blockers: blockers, notice: notice };
 }
 
 /**
- * 블로그 본문에 링크 줄·고지문을 채워 넣는다(이미 있으면 그대로 둠다).
- * @param {string} text 설명란/본문
+ * 블로그 본문 맨 위에 고지문을, 끝에 링크 줄을 채워 넣는다(이미 있으면 그대로 둔다).
+ * @param {string} text 본문
  * @param {{url?:string, notice?:string}} [opts]
  */
 export function blogBody(text, opts) {
   const o = opts || {};
   const url = String(o.url || '').trim();
-  const notice = String(o.notice || AFFILIATE_NOTICE).trim();
-  const parts = [String(text == null ? '' : text).replace(/\s+$/, '')].filter(Boolean);
-  let joined = parts.join('\n\n');
-  if (url && joined.indexOf(url) < 0) { parts.push('- 상품 링크: ' + url); joined = parts.join('\n\n'); }
-  if (notice && joined.indexOf(notice) < 0 && joined.indexOf(SC_NOTICE_CLIP) < 0) parts.push(notice);
-  return parts.join('\n\n');
+  const notice = String(o.notice || blogNotice(url)).trim();
+  let body = String(text == null ? '' : text).trim();
+  if (body.indexOf(notice) < 0) body = notice + (body ? '\n\n' + body : '');
+  if (url && body.indexOf(url) < 0) body += '\n\n- 상품 링크: ' + url;
+  return body;
 }
 
 /**
