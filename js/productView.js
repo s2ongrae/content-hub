@@ -1175,7 +1175,11 @@ export function renderProductView(main, ctx) {
     const made = buildShoppingPost(f, post, opts);
     const prompt = shoppingPostPrompt(f, post, opts);
     const box = h('div', { class: 'panel' }, h('h3', null, '📝 쇼핑커넥트 블로그 글'));
-    made.titles.forEach((t) => box.appendChild(h('div', { class: 'st-title-row' }, h('strong', { text: t }), copyButton(h, t, toast, '복사'))));
+    made.titles.forEach((t) => {
+      const copy = copyButton(h, t, toast, '제목 복사');
+      copy.style.flexShrink = '0';   // 폰에서 버튼 글자가 두 줄로 꺾이지 않게
+      box.appendChild(h('div', { class: 'st-title-row' }, h('strong', { text: t }), copy));
+    });
     const bodyEl = h('textarea', { class: 'textarea', rows: '16', 'aria-label': '블로그 본문' });
     bodyEl.value = made.text;
     const result = h('div', { role: 'status', 'aria-live': 'polite' });
