@@ -15,6 +15,7 @@
 | `gas/IgCardDraft.gs` | **인스타 피드 카드뉴스 초안(2026-11-26, 1차 MVP)** — 밤 02:30 한 번, `ig_feed_status='queued'` 카드를 `drafting`으로 선점하고 무료 Gemini로 슬라이드·캡션·해시태그 초안 JSON을 만들어 드라이브(`payload.ig_feed` + `ContentHubOS_Uploads/<content_id>/ig_card_draft.json`)에 저장한 뒤 `draft_ready`·`REVIEW`. 실패하면 `queued` 복구·`Channel_Logs`. **새 파일이라 Apps Script 에 파일 추가 후 새 버전 배포** · `docs/IG_CARD_NEWS_v1.md` |
 | `js/trackChannels.js` · `js/channelView.js` · `js/postView.js` | 채널 드릴다운 — 트랙별 운영 채널 상수(`seeds/track_channels.json` 사본, 시험이 3곳 대조) · `#/perf` 유튜브·인스타 서브탭 · `#/post` 상세. `docs/CHANNEL_DRILLDOWN_v1.md` |
 | `js/igAudit.js` · `seeds/ig_audit_rules.json` | **인스타 계정 100점 진단(2026-11-23)** — `#/perf` 인스타 탭 맨 아래 카드. 프로필을 긁지 않고 사람이 넣은 값만 채점하고, 게시일(`published_at`)이 있으면 최근 게시일·30일 편수를 미리 채운다. 값은 브라우저 `localStorage`에만. `docs/IG_AUDIT_v1.md` |
+| `js/shoppingPost.js` | **쇼핑커넥트 블로그 글 틀(2026-12-23)** — `#/create/product` 에서 올릴 곳이 블로그일 때 글 틀·제목 후보·AI 지시문·발행 전 확인. `docs/SHOPPING_POST_v1.md` |
 | `gas/PostDetail.gs` | `get_post_detail` · `upsert_media_meta` · `list_media_meta` + `Media_Meta` 시트(첫 올리기 때 자동 생성). 배포는 새 파일 추가 후 새 버전 |
 | `js/seriesView.js` | `#/series` — 시리즈(대본 복사·보드에 DRAFT 생성)·키워드팩·훅 A/B 체크리스트(편별 `localStorage`) |
 | `js/seriesLedger.js` | 발행 대장 계산 — `seeds/series_ledger_kkultem.json` 원본 + 이 기기 `localStorage` 덮어쓰기. 번호 계산·병합·다음 편 번호 (`docs/SERIES_LEDGER_v1.md`) |

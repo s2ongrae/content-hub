@@ -20,9 +20,9 @@
  */
 
 import { api } from './api.js';
-import { openSeriesTab } from './seriesView.js?v=20261217a';
-import { buildEDL } from './yt/edl.js?v=20261215a';
-import { uploadVideo, listUploads, deleteUpload, uploadVoice } from './uploadVideo.js?v=20261215a';
+import { openSeriesTab } from './seriesView.js?v=20261223a';
+import { buildEDL } from './yt/edl.js?v=20261223a';
+import { uploadVideo, listUploads, deleteUpload, uploadVoice } from './uploadVideo.js?v=20261223a';
 import {
   STEPS, PROFILES, MAX_INPUTS, MAX_CUTS, finishOf, reviewSteps, normalizeState, parseInputs, buildRenderPayload,
   parseReport, reportIsFresh, compareStandard, stepStatus, orderStatusLabel, normalizeCues, SUB_STYLES, MAX_CUES_INLINE,
@@ -32,11 +32,11 @@ import {
   MOTION_IDS, MOTION_LABELS, buildRecordingCard, checkVoiceFile, voiceLengthGap, VOICE_LONG_WARN_S,
   PACE_IDS, PACE_LABELS, PACE_NOTES, PLATFORM_CHIPS, platformOfChoice,
   KARAOKE_SCALE_CHOICES, VOICE_CLEAR_CHOICES
-} from './produceLogic.js?v=20261215a';
+} from './produceLogic.js?v=20261223a';
 import { analyzeSrt, textHash } from './srtRules.js?v=20261127c';
 import { readStudio, mergeFormat } from './studioLogic.js?v=20261130d';
 import { TEMPLATE_IDS, TEMPLATE_LABELS, templateHint, HOOK_POSITIONS, HOOK_HOLDS, DEFAULT_HOOK_POS, DEFAULT_HOOK_HOLD, checkHookForm, HOOK_QUESTION } from './videoTemplate.js?v=20261126c';
-import { designPanel } from './designView.js?v=20261130d';
+import { designPanel } from './designView.js?v=20261223a';
 import { timelinePanel } from './timelineView.js?v=20261130d';
 import { PLATFORM_CHOICES, profile as safeProfile, caption as safeCaption } from './safezone.js?v=20261129b';
 import { KARAOKE_CHOICES } from './designModel.js?v=20261130d';
@@ -45,7 +45,7 @@ import { hasCaptionDesign, normalizeDesign, seriesLabel } from './designModel.js
 import { aiLabelState, publishChecklist, uploadCopyText } from './publishMeta.js?v=20261130e';
 import { copyText } from './clipboard.js?v=20261126a';
 import { errorInfo } from './uiState.js?v=20261126a';
-import { qrOverlayOf } from './shoppingConnect.js?v=20261130a';
+import { qrOverlayOf } from './shoppingConnect.js?v=20261223a';
 import { stepProgressText, stepLabel } from './orderProgress.js?v=20261128a';
 
 const LS_PREFIX = 'contenthub.produce.v1.';
