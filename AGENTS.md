@@ -28,7 +28,7 @@
 ## 이 저장소는
 
 대전 청년(🍺)과 삐약 김메리(🐱) **두 브랜드의 콘텐츠를 한 화면에서 기획·검수·발행**하는 서버리스 웹앱입니다.
-프론트 = GitHub Pages(`main` 푸시 → 30~60초 배포), 백엔드 = Google Sheets + Apps Script(`gas/`).
+프론트 = GitHub Pages(PR 을 `main` 에 병합 → 30~60초 배포), 백엔드 = Google Sheets + Apps Script(`gas/`).
 라이브: <https://s2ongrae.github.io/content-hub/> · **저장소는 공개(public)**.
 
 ## 지켜야 하는 것 (요약)
@@ -41,7 +41,7 @@
    `python3 tools/render_series_pack.py`가 생성. 생성 문서를 직접 고치지 않는다.
 4. **비밀·개인정보 금지(공개 저장소)** — GAS `/exec` URL·토큰은 `localStorage`에만, 시드·문서에 실명·전화번호·영수증 URL 금지.
 5. **렌더링은 `textContent` 전용** — `innerHTML` 금지, CSP 유지, 토큰 마스킹.
-6. **배포 절차** — 프론트를 고치면 `index.html`의 `js/app.js?v=`(날짜+글자)와 `#build-label`을 올리고 푸시(Pages 캐시 최대 10분). 같은 모듈을 부르는 `?v=` 는 어디서나 같은 값(`test/run.js [31]`).
+6. **배포 절차** — 프론트를 고치면 `index.html`의 `js/app.js?v=`(날짜+글자)와 `#build-label`을 올려 PR 로 올린다. 병합되면 배포된다(Pages 캐시 최대 10분). 같은 모듈을 부르는 `?v=` 는 어디서나 같은 값(`test/run.js [31]`).
    `gas/`는 붙여넣기 후 **새 버전 배포**까지 해야 반영.
 7. **화면을 바꿨으면 폰(360·390px)·PC(1400px)에서 직접 확인**한 뒤 "됐다"고 말한다.
 8. **폰에서 가로 스크롤을 만들지 않는다** — 보드는 ≤699px에서 상태별 세로 스택, 시리즈 제목은 여러 줄 허용. 표는 좁은 화면에서 글자를 줄이거나 줄바꿈한다.
@@ -80,7 +80,7 @@
 
 ## 공통 에이전트 규칙 및 스킬 참고 (Antigravity)
 
-- **시작·종료**: 작업 전 `git pull --ff-only`, `CLAUDE.md`·`AGENTS.md` 먼저 읽기 → 완료 후 테스트(`node test/run.js` 등) 통과 확인 뒤 `git push`까지 진행한다. 회사 PC와 집 노트북 둘 다 개발·push하며 충돌 시 임의로 덮지 않고 보고한다.
+- **시작·종료**: 작업 전 `git pull --ff-only`, `CLAUDE.md`·`AGENTS.md` 먼저 읽기 → 완료 후 테스트(`node test/run.js` 등) 통과 확인 뒤 작업 브랜치를 `git push` 하고 PR 을 올리는 데까지 진행한다. 회사 PC와 집 노트북 둘 다 개발·push하며 충돌 시 임의로 덮지 않고 보고한다.
 - **보안**: API 키, 토큰, 비밀번호, 개인정보(고객/보험 데이터)는 코드나 커밋에 절대 넣지 않는다.
 - **보고**: 한국어 반말/구어체, 간결하게 결과 중심으로 보고한다.
 - **스킬 참고 문서**: 프로젝트 스킬은 `.agents/skills/`에 있으며, 스킬 안내 문서는 `.claude/skills/ECC.md`, `.claude/skills/MKT.md`, `.claude/skills/README.md`, `.claude/skills/yt-cheatsheet.md`를 참조한다.
