@@ -708,6 +708,15 @@ eq('응답 queue_type', o.ok && o.data.queue_type, 'content_draft');
 ok('블록은 USER·해시 둘 다 보낸다', rdr.payload.blocks[0].origin === 'USER' && rdr.payload.blocks[0].sha256 === sha(blocksIn[0]), rdr.payload.blocks[0]);
 eq('개념·장르·요청은 그대로', rdr.payload.concept.kind + '/' + rdr.payload.concept.tone + '/' + rdr.payload.ask.titles, 'review/plain/3');
 eq('사진 이름·역할만 보낸다(내용·바이트 없음)', JSON.stringify(rdr.payload.media), JSON.stringify([{ name: '사진01_외관.jpg', role: '외관' }]));
+ok('사진 한 줄 메모를 버리지 않는다(60자까지, 빈 메모는 키 없음)', (function () {
+  const m = A.ctx.hubDraftPayload_(Object.assign({}, goodDraft, { media: [{ name: 'a.jpg', role: '음식', memo: ' 껍데기 통이\n가득 참 ' }, { name: 'b.jpg', role: '외관', memo: '' }, { name: 'c.jpg', memo: '가'.repeat(90) }] })).media;
+  return m[0].memo === '껍데기 통이 가득 참' && !('memo' in m[1]) && m[2].memo.length === 60;
+})());
+ok('ask.style 끔·설명란 요청은 싣고, 기본값이면 예전 payload 그대로', (function () {
+  const f = (ask) => A.ctx.hubDraftPayload_(Object.assign({}, goodDraft, { ask: ask })).ask;
+  const on = f({ style: false, description: true }), def = f({ style: true });
+  return on.style === false && on.description === true && !('style' in def) && !('description' in def);
+})());
 ok('팩트는 400자로 자르고 허용 키만', (function () {
   const r = A.ctx.hubDraftPayload_(Object.assign({}, goodDraft, { facts: { place_name: '가'.repeat(500), evil: 'x' } }));
   return r.facts.place_name.length === 400 && !('evil' in r.facts);

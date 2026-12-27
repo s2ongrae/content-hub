@@ -930,6 +930,7 @@ const DRAFT_MAX_BLOCKS = 60;
 const DRAFT_MAX_BLOCK_TEXT = 4000;
 const DRAFT_MAX_HINT = 200;
 const DRAFT_MAX_FACT = 400;
+const DRAFT_MAX_PHOTO_MEMO = 60;   // js/blogStyle.js caption.memo_max · 노트북 lib/draft.js PHOTO_MEMO_MAX 와 같은 값
 const DRAFT_LENGTHS = [15, 30, 60];
 const DRAFT_FACT_KEYS = ['place_name', 'region_dong', 'category', 'hours', 'closed_days', 'parking',
   'wait_time', 'price_menu', 'tel', 'address', 'naver_place_url'];
@@ -1009,7 +1010,11 @@ function hubDraftPayload_(payload) {
       const mm = payload.media[i] && typeof payload.media[i] === 'object' ? payload.media[i] : {};
       const n = String(mm.name || '');
       if (!RENDER_FILE_RE.test(n) || n.indexOf('..') !== -1 || n.charAt(0) === '.') throw bad('media[' + i + '] 이름이 올바르지 않습니다.');
-      media.push({ name: n, role: String(mm.role || '').slice(0, 20) });
+      const row = { name: n, role: String(mm.role || '').slice(0, 20) };
+      // 사진 한 줄 메모(2026-12-27) — 화면은 보내는데 여기서 버려져 AI 가 사진 내용을 모르고 캡션을 썼다
+      const photoMemo = String(mm.memo == null ? '' : mm.memo).replace(/\s+/g, ' ').trim().slice(0, DRAFT_MAX_PHOTO_MEMO);
+      if (photoMemo) row.memo = photoMemo;
+      media.push(row);
     }
   }
 
@@ -1059,6 +1064,9 @@ function hubDraftPayload_(payload) {
     captions: askIn.captions !== false,
     outro: askIn.outro !== false
   };
+  // 기본값(style 켬 · description 끔)과 다를 때만 싣는다 — 예전 payload 와 같게
+  if (askIn.style === false) ask.style = false;
+  if (askIn.description === true) ask.description = true;
   const out = { content_id: contentId, brand: brand, format: format, concept: { kind: kind, tone: tone, hint: hint }, memo_sha256: memoSha, ask: ask };
   if (media.length) out.media = media;
   if (draftMode === 'rewrite') out.mode = 'rewrite';
