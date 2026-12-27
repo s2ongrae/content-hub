@@ -80,7 +80,7 @@
 
 ## 공통 에이전트 규칙 및 스킬 참고 (Antigravity)
 
-- **시작·종료**: 작업 전 `git pull --ff-only`, `CLAUDE.md`·`AGENTS.md` 먼저 읽기 → 완료 후 테스트(`node test/run.js` 등) 통과 확인 뒤 작업 브랜치를 `git push` 하고 PR 을 올리는 데까지 진행한다. 회사 PC와 집 노트북 둘 다 개발·push하며 충돌 시 임의로 덮지 않고 보고한다.
+- **시작·종료**: 작업 전 `git pull --ff-only`, `CLAUDE.md`·`AGENTS.md` 먼저 읽기 → 완료 후 테스트(`node test/run.js` 등) 통과 확인 뒤 작업 브랜치에 push 하고 드래프트를 푼다. 병합·배포는 하지 않는다(main 직접 push 금지, 합치는 것은 사용자가 정한다). 회사 PC와 집 노트북 둘 다 작업 브랜치에서 개발·push하며 충돌 시 임의로 덮지 않고 보고한다.
 - **보안**: API 키, 토큰, 비밀번호, 개인정보(고객/보험 데이터)는 코드나 커밋에 절대 넣지 않는다.
 - **보고**: 한국어 반말/구어체, 간결하게 결과 중심으로 보고한다.
 - **스킬 참고 문서**: 프로젝트 스킬은 `.agents/skills/`에 있으며, 스킬 안내 문서는 `.claude/skills/ECC.md`, `.claude/skills/MKT.md`, `.claude/skills/README.md`, `.claude/skills/yt-cheatsheet.md`를 참조한다.
