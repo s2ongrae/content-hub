@@ -3555,7 +3555,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('오프라인이면 30초를 기다리지 않고 바로 ERR_OFFLINE', /navigator\.onLine === false/.test(apiSrc) && /ERR_OFFLINE/.test(apiSrc));
     ok('서버가 준 retry_after_ms 를 먼저 존중한다(최대 8초)', /retry_after_ms/.test(apiSrc) && /retryDelayMs\(err, attempt\)/.test(apiSrc) && /Math\.min\(asked, 8000\)/.test(apiSrc));
     ok('기존 재시도 규칙(429/5xx·ERR_BUSY 3회)은 그대로', /RETRY_DELAYS = \[800, 1600, 3200\]/.test(apiSrc));
-    ok('index.html 이 app.js 새 버전을 부른다', /js\/app\.js\?v=20261228a/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
+    ok('index.html 이 app.js 새 버전을 부른다', /js\/app\.js\?v=20261228b/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
   } catch (err) {
     ok('공통 실패·기다림 안내 시험', false, (err && err.stack) || err);
   }
@@ -3760,7 +3760,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('화면: 설명란 해시태그가 운영 트랙 색을 따른다', /trackTagList\(brandTrack, f\)/.test(pvSrc));
     ok('화면: 상품명·사진·특징 3칸은 트랙 패널 밖(사실 카드)에 있다 — 전환해도 지우지 않는다', /const kpEls = slotValues\.map/.test(pvSrc) && pvSrc.indexOf('switchBrand') < pvSrc.indexOf('const kpEls'));
     ok('화면: 트랙을 바꿔도 스튜디오로 넘길 브랜드가 함께 바뀐다', /let brand = brandOfTrack\(brandTrack\)/.test(pvSrc) && /brand = plan\.brand/.test(pvSrc));
-    ok('index.html: 새 화면 캐시 버전(js/app.js · studio.css c)', /js\/app\.js\?v=20261228a/.test(idxSrc) && /css\/studio\.css\?v=20261130b/.test(idxSrc));
+    ok('index.html: 새 화면 캐시 버전(js/app.js · studio.css c)', /js\/app\.js\?v=20261228b/.test(idxSrc) && /css\/studio\.css\?v=20261130b/.test(idxSrc));
 
     /* ⑩ 화면을 실제로 그려 본다(가짜 DOM) — 트랙을 바꿔도 적은 값이 남는지, 실패하면 5단계가 뜨는지 */
     {
@@ -4166,7 +4166,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('api: ig_card_draft_run · ig_card_review 를 부른다', /ig_card_draft_run/.test(apiSrc2) && /ig_card_review/.test(apiSrc2) && /newIdempotencyKey\('igreview'\)/.test(apiSrc2));
     ok('api: 재시도 규칙은 그대로(429/5xx·ERR_BUSY 3회)', /RETRY_DELAYS = \[800, 1600, 3200\]/.test(apiSrc2));
     ok('index.html: studioCanvas 를 새 버전으로 부른다', /studioCanvas\.js\?v=20261130d/.test(fs.readFileSync(path.join(ROOT, 'js', 'createStudio.js'), 'utf8') + qaSrc2));
-    ok('index.html: 새 화면 캐시 버전(app.js · style.css m2-40 · v2-m85)', /js\/app\.js\?v=20261228a/.test(html2) && /css\/style\.css\?v=m2-45/.test(html2) && /v2-m95/.test(html2));
+    ok('index.html: 새 화면 캐시 버전(app.js · style.css m2-40 · v2-m85)', /js\/app\.js\?v=20261228b/.test(html2) && /css\/style\.css\?v=m2-45/.test(html2) && /v2-m96/.test(html2));
     ok('카드뉴스 카드도 innerHTML 을 쓰지 않는다', !/\.innerHTML\s*=|outerHTML|insertAdjacentHTML/.test(qaSrc2));
   } catch (err) {
     ok('인스타 카드뉴스 초안 화면 시험', false, (err && err.stack) || err);
@@ -4402,7 +4402,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     const cssT = fs.readFileSync(path.join(ROOT, 'css', 'style.css'), 'utf8');
     ok('폰 360px: 막대는 100% 폭 · 손가락 끌기는 브라우저 스크롤을 막는다', /\.tl-bar \{[^}]*width: 100%/.test(cssT) && /\.tl-bar \{[^}]*touch-action: none/.test(cssT));
     ok('폰 360px: 9:16 무대는 300px 까지 · 고정 px 폭을 쓰지 않는다', /\.tl-stage \{[^}]*max-width: 300px/.test(cssT) && !/\.tl-(bar|stage|lane)[^{]*\{[^}]*width: (3[7-9]\d|4\d\d)px/.test(cssT));
-    ok('index.html 캐시 버전·빌드 라벨을 올렸다(style m2-40 · v2-m85)', /css\/style\.css\?v=m2-45/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')) && /v2-m95/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
+    ok('index.html 캐시 버전·빌드 라벨을 올렸다(style m2-40 · v2-m85)', /css\/style\.css\?v=m2-45/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')) && /v2-m96/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
 
     /* ⑩ 화면을 실제로 그려 본다(가짜 DOM) — 영상 없이도 컷·자막 트랙이 그려지나 */
     {
@@ -5507,7 +5507,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
 
     /* ⑩ 캐시 버전 */
     const idxVm = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-    ok('index.html: 새 화면 캐시 버전(app.js · style.css · 빌드 라벨)을 올렸다', /js\/app\.js\?v=20261228a/.test(idxVm) && /css\/style\.css\?v=m2-45/.test(idxVm) && /v2-m95/.test(idxVm) && /css\/studio\.css\?v=20261130b/.test(idxVm));
+    ok('index.html: 새 화면 캐시 버전(app.js · style.css · 빌드 라벨)을 올렸다', /js\/app\.js\?v=20261228b/.test(idxVm) && /css\/style\.css\?v=m2-45/.test(idxVm) && /v2-m96/.test(idxVm) && /css\/studio\.css\?v=20261130b/.test(idxVm));
   } catch (err) {
     ok('카드에 올린 영상 선택 시험', false, (err && err.stack) || err);
   }
@@ -5821,6 +5821,44 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
       /<meta\s+name=["']viewport["'][^>]*>\s*<meta\s+name=["']robots["']\s+content=["']noindex,\s*nofollow["']\s*\/?>/i.test(headSeo));
   } catch (err) {
     ok('[33] 검색 비노출 메타 시험', false, (err && err.stack) || err);
+  }
+
+  /* [34] 보드 미리보기·상품 분류 (2026-12-28)
+     초안이 25장인데 앞 8장만 읽어 나머지가 '작성본 확인 중…' 에 멈췄고,
+     상품 카드 종류 칸에 [object Object] 가 보였다(JSON-LD category 가 객체). */
+  console.log('\n[34] 보드 미리보기 전부 읽기 · 상품 분류 값');
+  try {
+    const DV = await import('file://' + path.join(ROOT, 'js', 'draftView.js'));
+    const ids = Array.from({ length: 25 }, (_, i) => i);
+    const done = [];
+    let live = 0; let peak = 0; let paints = 0;
+    await DV.inBatches(ids, 5, async (i) => {
+      live++; peak = Math.max(peak, live);
+      await Promise.resolve();
+      live--;
+      if (i === 3) throw new Error('한 장 실패');
+      done.push(i);
+    }, () => { paints++; });
+    ok('25장 모두 시도한다(한 장이 실패해도 계속)', done.length === 24, done.length + '장');
+    ok('한 번에 5장까지만 부르고 묶음마다 다시 그린다', peak === 5 && paints === 5, peak + '/' + paints);
+    const appB = fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8');
+    ok('보드가 8장에서 자르지 않는다', !/\.slice\(0, 8\);\s*\r?\n\s*if \(!targets\.length\)/.test(appB) && /inBatches\(targets/.test(appB));
+
+    ok('metaLabel: 깨진 값은 감추고 정상 값은 그대로', DV.metaLabel('[object Object]') === '' && DV.metaLabel(' 가구 ') === '가구' && DV.metaLabel(undefined) === '');
+    ok('카드 아랫줄이 metaLabel 을 거친다', /metaLabel\(item\.category\)/.test(appB));
+
+    const vmP = require('vm');
+    const ctxP = {};
+    vmP.createContext(ctxP);
+    vmP.runInContext(fs.readFileSync(path.join(ROOT, 'gas', 'Product.gs'), 'utf8'), ctxP);
+    const catOf = (c) => ctxP.productParseHtml_('<script type="application/ld+json">'
+      + JSON.stringify({ '@type': 'Product', name: '서랍장', category: c }) + '</script>', 'https://ohou.se/productions/1').facts.category;
+    ok('분류가 글자면 그대로', catOf('가구') === '가구');
+    ok('분류가 객체면 이름', catOf({ '@type': 'Thing', name: '서랍장/수납장' }) === '서랍장/수납장');
+    ok('분류가 목록이면 > 로 잇는다', catOf([{ name: '가구' }, '서랍장']) === '가구 > 서랍장');
+    ok('이름 없는 객체면 빈칸', catOf({ id: 3 }) === '');
+  } catch (err) {
+    ok('[34] 보드 미리보기·상품 분류 시험', false, (err && err.stack) || err);
   }
 
   console.log('\n' + (failed ? '❌ 실패 ' + failed + '건' : '✅ content-hub 시험 전부 통과'));

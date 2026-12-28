@@ -24,7 +24,7 @@ import { renderCreateStudio } from './createStudio.js?v=20261228a';
 import { mountSeasonCard } from './seasonView.js?v=20261207a';
 import { renderProductView } from './productView.js?v=20261223a';
 import { renderBlogView, loadBlogStats } from './blogView.js?v=20261216a';
-import { draftSection, draftPreview } from './draftView.js?v=20261216a';
+import { draftSection, draftPreview, inBatches, metaLabel } from './draftView.js?v=20261228b';
 import { produceSection } from './produceView.js?v=20261228a';
 import { buildThreadsDraft, THREADS_MAX } from './threadsPost.js?v=20261215a';
 import {
@@ -669,7 +669,8 @@ function renderBoard(main) {
   main.appendChild(boardHost);
   paintBoard();
   /* 초안류 카드의 본문 첫 줄은 상세(payload)에만 있다 — 읽어 오면 그 카드만 다시 그린다 */
-  loadDrafts(state.contents).then((n) => { if (n) paintBoard(); });
+  repaintDrafts = paintBoard;   // 읽는 도중 보드가 다시 그려지면 새 보드를 갱신한다
+  loadDrafts(state.contents);
 
   function paintBoard() {
     const q = state.search.trim().toLowerCase();
@@ -725,37 +726,38 @@ function renderBoard(main) {
 /* ── 작성본 미리보기 캐시 ────────────────────────────────────────
    list_contents 는 제목·상태만 준다. 초안·확인 중 카드의 '무슨 내용인지'는
    get_content_detail 의 payload 에만 있어서, 그 카드들만 따로 읽어 카드에 첫 줄을 붙인다.
-   (초안 칸이 3~4장이라 호출도 3~4번 — 목록 전체를 읽지는 않는다.) */
+   (서버가 몰리지 않게 몇 장씩 나눠 읽고, 읽는 대로 화면에 채운다.) */
 const DRAFTISH = ['DRAFT', 'DRAFTING', 'GENERATING', 'REVIEW', 'EDITING'];
-const draftCache = new Map();   // content_id → {text, empty, chars} | 'loading'
+const draftCache = new Map();   // content_id → {text, empty, chars} | {failed:true} | 'loading'
+let repaintDrafts = null;
 
 function draftLine(item) {
   if (DRAFTISH.indexOf(item.status) < 0) return null;
   const c = draftCache.get(item.content_id);
   if (c === 'loading' || c == null) return h('p', { class: 'cc-excerpt waiting', text: '작성본 확인 중…' });
+  if (c.failed) return h('p', { class: 'cc-excerpt none', text: '작성본을 못 읽었어요 — 눌러서 확인' });
   if (c.empty) return h('p', { class: 'cc-excerpt none', text: c.titleOnly ? '제목만 있고 본문은 비어 있어요 — 눌러서 붙여넣기' : '본문 아직 없어요 — 눌러서 붙여넣기' });
   return h('p', { class: 'cc-excerpt', text: c.text });
 }
 
-/** 초안류 카드의 본문을 읽어 캐시에 넣는다. 새로 읽은 장수를 돌려준다. */
+/** 초안류 카드의 본문을 전부 읽어 캐시에 넣는다. 못 읽은 카드는 다음에 다시 시도한다. */
 async function loadDrafts(items) {
-  const targets = items
-    .filter((it) => DRAFTISH.indexOf(it.status) >= 0 && !draftCache.has(it.content_id))
-    .slice(0, 8);
-  if (!targets.length) return 0;
+  const targets = items.filter((it) => {
+    if (DRAFTISH.indexOf(it.status) < 0) return false;
+    const c = draftCache.get(it.content_id);
+    return !c || c.failed === true;
+  });
+  if (!targets.length) return;
   targets.forEach((it) => draftCache.set(it.content_id, 'loading'));
-  let got = 0;
-  await Promise.all(targets.map(async (it) => {
+  await inBatches(targets, 5, async (it) => {
     try {
       const res = await api.getContentDetail(it.content_id);
       const d = res.data || {};
       draftCache.set(it.content_id, draftPreview(d.payload));
-      got++;
     } catch (e) {
-      draftCache.delete(it.content_id);   // 실패한 카드는 다음 새로고침에 다시 시도
+      draftCache.set(it.content_id, { failed: true });
     }
-  }));
-  return got;
+  }, () => { if (repaintDrafts) repaintDrafts(); });
 }
 
 function contentCard(item) {
@@ -772,8 +774,8 @@ function contentCard(item) {
     cardLinkBadge(item),
     perfBadge(item),
     h('div', { class: 'cc-meta3' },
-      item.region_dong ? h('span', { text: item.region_dong }) : null,
-      item.category ? h('span', { text: item.category }) : null,
+      metaLabel(item.region_dong) ? h('span', { text: metaLabel(item.region_dong) }) : null,
+      metaLabel(item.category) ? h('span', { text: metaLabel(item.category) }) : null,
       h('span', { text: 'v' + (item.version || 1) }),
       h('span', { text: '수정 ' + relTime(item.updated_at) })));
 }
