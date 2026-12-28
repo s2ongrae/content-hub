@@ -21,7 +21,7 @@
  *   · sequence 로 옮길 때: 노트북 lib/edit_seq.js MIN/MAX_VIDEO_S(0.3~12초)·MAX_ITEMS(60) 안으로 쪼갠다.
  */
 
-import { photoRenderOrder, MV_MAX_CLIPS, MV_VIDEO_EXT_RE } from './studioLogic.js?v=20261130d';
+import { photoRenderOrder, MV_MAX_CLIPS, MV_VIDEO_EXT_RE } from './studioLogic.js?v=20261228a';
 import { choicePlatform, caption as safeCaption, profile as safeProfile } from './safezone.js?v=20261129b';
 
 export const KINDS = ['video', 'photo'];

@@ -14,7 +14,7 @@
 import { splitUserBlocks, sha256Hex, userBodyText } from './slot-engine.js?v=20261123c';
 import { rhythmStats, lintRhythm, splitLongBlock } from './blogTone.js?v=20261127c';
 import { analyzeCompliance, withDisclosureNote, stripProfitLinks, nativeSteps, mergePasteSteps, DISCLOSURE_TEXT } from './blogCompliance.js?v=20261124b';
-import { buildStyleSkeleton, lintVoice as lintVoiceOf, lintQuality as lintQualityOf, kindOf as styleKindOf, titleOptions as styleTitleOptions, clipChars, clipLine, STYLE_DNA } from './blogStyle.js?v=20261127c';
+import { buildStyleSkeleton, lintVoice as lintVoiceOf, lintQuality as lintQualityOf, kindOf as styleKindOf, titleOptions as styleTitleOptions, fillStyleSlots, clipChars, clipLine, STYLE_DNA } from './blogStyle.js?v=20261127c';
 import { shortErrorText } from './uiState.js?v=20261126a';
 import {
   KARAOKE_DEFAULT, normalizeKaraoke,
@@ -791,6 +791,8 @@ export function buildBlogKit(input) {
         text: bp.text,
         slots: bp.slots,
         facts_missing: bp.slots.length,
+        food: isFoodPost(materials),
+        photo_count: ps.length,
         lint: lintVoiceOf(bp.text, { kind: kind, photoCount: ps.length }),
         quality: lintQualityOf(bp.text, { kind: kind, food: isFoodPost(materials) }),
         version: '2026w48'
@@ -1065,6 +1067,25 @@ export function composeBlogWithDraft(kit, draft) {
 }
 
 /**
+ * '내 스타일 본문'의 빈 자리(⟦⟧)를 AI 초안의 첫인사·판정 한 줄·총평·펀치라인으로 채운다(2026-12-28).
+ *  · 내가 쓴 문단은 건드리지 않는다. AI 가 안 준 자리는 빈 자리로 남긴다.
+ *  · 원문이 바뀐 초안(verified.ok=false)은 채우지 않는다 — 조립본과 같은 규칙.
+ */
+export function fillStyleWithDraft(style, draft, verified) {
+  if (!style || !style.text || !draft || (verified && verified.ok === false)) return style;
+  // 노트북은 별점을 ★ 로 보낸다 — 레이 님 글과 점수표는 ⭐ 를 쓴다.
+  const rating = (Array.isArray(draft.rating) ? draft.rating : []).map((r) => Object.assign({}, r, { stars: String((r && r.stars) || '').replace(/★/g, '⭐') }));
+  const text = fillStyleSlots(style.text, Object.assign({}, draft, { rating: rating }));
+  if (text === style.text) return style;
+  return Object.assign({}, style, {
+    text: text,
+    filled: true,
+    lint: lintVoiceOf(text, { kind: style.kind, photoCount: style.photo_count || 0 }),
+    quality: lintQualityOf(text, { kind: style.kind, food: !!style.food })
+  });
+}
+
+/**
  * 화면에 보일 제목 3안 — AI 제목이 있으면 그것, 없으면 키트 제목.
  * 추천 제목으로 시작한 작업은 AI 초안이 와도 그 제목을 1안에 남긴다(두 모드 같은 규칙).
  */
@@ -1090,7 +1111,16 @@ function composeRewriteBlog(kit, draft, body) {
   lines.push('');
   lines.push('■ 본문');
   if (k.compliance && k.compliance.paid) lines.push(DISCLOSURE_TEXT, '');
+  // 첫인사(opener)는 본문과 따로 온다 — 빠뜨리면 글이 인사 없이 시작한다(2026-12-28). 본문이 이미 그 말로 시작하면 넣지 않는다.
+  const flat = (s) => String(s == null ? '' : s).replace(/\s+/g, '');
+  const opener = String(d.opener == null ? '' : d.opener).trim();
+  if (opener && flat(body[0].text).indexOf(flat(opener)) !== 0) lines.push('', opener);
   body.forEach((p) => { lines.push(''); lines.push(p.text); });
+  const rating = (Array.isArray(d.rating) ? d.rating : []).filter((r) => r && r.row && (r.stars || r.note));
+  if (rating.length) {
+    lines.push('', '⭐ 총평');
+    rating.forEach((r) => lines.push(r.row + (r.stars ? ' ' + r.stars : '') + (r.note ? ' (' + r.note + ')' : '')));
+  }
   lines.push('');
   lines.push('■ 마무리 한 문단');
   lines.push(d.outro ? splitLongBlock(d.outro).join('\n\n') : (k.outro || FILL));
