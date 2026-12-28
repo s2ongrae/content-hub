@@ -105,6 +105,20 @@ export function draftPreview(payload, max = 90) {
   };
 }
 
+/** ids 를 size 개씩 나눠 전부 처리한다. 하나가 실패해도 멈추지 않고, 묶음이 끝날 때마다 onBatch 를 부른다. */
+export async function inBatches(ids, size, work, onBatch) {
+  for (let i = 0; i < ids.length; i += size) {
+    await Promise.allSettled(ids.slice(i, i + size).map((id) => work(id)));
+    if (onBatch) onBatch();
+  }
+}
+
+/** 카드에 보여 줄 짧은 값 — 객체가 글자로 바뀌어 저장된 깨진 값은 감춘다. */
+export function metaLabel(v) {
+  const s = String(v == null ? '' : v).trim();
+  return s.indexOf('[object Object]') >= 0 ? '' : s;
+}
+
 /* ─────────────────────────── 본체 ─────────────────────────── */
 
 export function draftSection(ctx) {
