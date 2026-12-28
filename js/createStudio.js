@@ -14,19 +14,19 @@
  * 렌더링은 createElement/textContent 만(h()). 폰 360px 에서 가로 스크롤이 없어야 한다(css/studio.css).
  */
 
-import { produceSection } from './produceView.js?v=20261223a';
+import { produceSection } from './produceView.js?v=20261228a';
 import { uploadPhoto, deleteUpload, isPhotoFile, PHOTO_MAX_COUNT, bytesToBase64, uploadVideo, listUploads } from './uploadVideo.js?v=20261223a';
 import {
   FORMATS, TRACK_B_NOTE, formatsFor, formatLabel, CONCEPT_KINDS, TONES, VIDEO_LENGTHS,
   normalizeMaterials, materialSummary, hasMaterial, autoOrderPhotos, photoRole,
   photoPlanFor, buildBlogKit, signKit, buildFeedCards, feedCaption, hashtagsOf, buildDraftRequest,
-  composeBlogWithDraft, readStudio, mergeFormat, mergeMaterialsIntoStudio,
+  composeBlogWithDraft, fillStyleWithDraft, materialsFromStudio, readStudio, mergeFormat, mergeMaterialsIntoStudio,
   DRAFT_MODES, normalizeDraftMode,
   errorText, orderLine, FEED_CARDS,
   photoRenderOrder, photoRenderNotes, pickBgmName, toneLabel,
   MV_DENSITIES, MV_MOODS, MV_LYRIC_MODES, MV_LENGTHS, MV_AUDIO_MAX_BYTES, MV_CHUNK_BYTES, mvLyricLines, mvOrderPayload, mvAudioFileName,
   MV_MAX_CLIPS, MV_VIDEO_EXT_RE, mvClipNames, mvMediaPlan
-} from './studioLogic.js?v=20261130d';
+} from './studioLogic.js?v=20261228a';
 import { drawCard, canvasToPng, downloadBlob, cardFileName, FILTER_PRESETS, CARD_THEME, warmCardFonts } from './studioCanvas.js?v=20261130d';
 import { saveCardsInOrder, exportHintText, exportProgressText, exportResultText, exportGapMs, isIosLike, CARD_EXPORT_GAP_MS } from './cardExport.js?v=20261127a';
 import { photopeaPlan, photopeaHintText } from './photopeaLink.js?v=20261130d';
@@ -42,8 +42,8 @@ import { peekSeoSeed, clearSeoSeed } from './blogSeo.js?v=20261123c';
 import { paintAiClip } from './aiClip.js?v=20261214a';
 import { copyText } from './clipboard.js?v=20261126a';
 /* 카드에 올린 영상 선택 · 혼합 순서 · 자막 크기 (2026-11-30, P2) */
-import { videoMediaPanel } from './videoMediaPanel.js?v=20261223a';
-import { videoMediaOrder, mediaSummary, mediaNotes } from './videoMediaPlan.js?v=20261130b';
+import { videoMediaPanel } from './videoMediaPanel.js?v=20261228a';
+import { videoMediaOrder, mediaSummary, mediaNotes } from './videoMediaPlan.js?v=20261228a';
 
 const LS_MAT = 'contenthub.studio.v1.';
 const LS_CARD = 'contenthub.studio.card.';
@@ -60,6 +60,9 @@ const mem = {
   poll: {},
   kit: null,
   draft: null,
+  blogDraft: null,     // 블로그 AI 초안 — 영상 draft 와 섞이지 않게 따로 둔다
+  blogCardId: '',      // kit·blogDraft 가 어느 카드의 것인지
+  blogPaint: 0,        // 결과를 새로 그릴 때마다 +1 — 늦게 온 불러오기가 방금 만든 결과를 덮지 않게
   draftCardId: '',     // 이 draft 가 어느 카드의 것인지 — 카드를 바꾸면 버린다
   track: '',           // 상품 카드의 클립 트랙(product.track) — 수익화면 고정댓글 문구를 보여 준다
   // 공개 표시·네이버 기능(2026-11-24) — 블로그 스튜디오에서 한 번만 고르면 키트에 자동 반영된다.
@@ -655,10 +658,10 @@ async function sendOrder(ctx, key, payload, btn, onDone) {
     btn.textContent = '오더 접수 — 결과 기다리는 중';
     const line = h('p', { class: 'st-order', text: orderLine(d.status || 'PENDING').text });
     (mem.outHost || document.body).appendChild(line);
-    pollOrder(ctx, orderId, line, () => {
+    pollOrder(ctx, orderId, line, (d) => {
       btn.disabled = false;
       btn.textContent = label;
-      onDone && onDone();
+      onDone && onDone(d);
     });
   } catch (err) {
     btn.disabled = false;
@@ -784,6 +787,9 @@ function paintBlog(actions, out, ctx, ui) {
     try {
       const kit = await signKit(buildBlogKit({ materials: m, links: m.links || [], title: seoTitleOf(), compliance: mem.compliance, blogseTopic: mem.compliance.blogseTopic }));
       mem.kit = kit;
+      mem.blogDraft = null;
+      mem.blogCardId = mem.cardId;
+      mem.blogPaint++;
       ui.out.replaceChildren();
       paintKit(out, ctx, kit, ui);
       if (mem.cardId) {
@@ -803,17 +809,12 @@ function paintBlog(actions, out, ctx, ui) {
       const id = await ensureCard(ctx, 'blog', ui);
       const req = await buildDraftRequest({ contentId: id, brand: ctx.state.brand, format: 'blog', materials: m, mode: mem.draftMode });
       mem.outHost = out;
-      await sendOrder(ctx, 'draft-blog', req, ai, async () => {
+      await sendOrder(ctx, 'draft-blog', req, ai, async (d) => {
+        // 실패한 오더 뒤에 예전 초안을 '새로 가져왔다'고 보여 주지 않는다(실패 안내는 pollOrder 가 이미 했다).
+        if (!d || String(d.status || '').toUpperCase() !== 'DONE') return;
         try {
-          const res = await api.getContentDetail(id);
-          const doc = (res && res.data && res.data.payload) || {};
-          const st = readStudio(doc);
-          const draft = (st.formats.blog && (st.formats.blog.draft || st.formats.blog.ai)) || null;
-          if (!draft) { toast('카드에 초안이 아직 없습니다 — 잠시 뒤 [결과 새로고침]을 눌러 주세요', 'err'); return; }
-          mem.draft = draft;
-          const kit = await signKit(buildBlogKit({ materials: m, links: m.links || [], title: seoTitleOf(), compliance: mem.compliance, blogseTopic: mem.compliance.blogseTopic }));
-          mem.kit = kit;
-          paintKit(out, ctx, kit, ui, draft);
+          const draft = await loadBlogDraft(ctx, ui, out, id);
+          if (!draft) { toast('카드에 초안이 아직 없습니다 — 잠시 뒤 [저장된 초안 불러오기]를 눌러 주세요', 'err'); return; }
           toast(draft.mode === 'rewrite' ? 'AI 재작성본을 카드에서 가져왔습니다' : 'AI 초안을 카드에서 가져왔습니다', 'ok');
         } catch (err) {
           toast('결과를 가져오지 못했습니다 — ' + ((err && err.message) || err), 'err');
@@ -827,12 +828,55 @@ function paintBlog(actions, out, ctx, ui) {
     }
   });
 
-  if (mem.kit) paintKit(out, ctx, mem.kit, ui, mem.draft);
+  /* 저장된 초안 불러오기(2026-12-28) — 화면을 나갔다 와도 카드에 있는 AI 초안을 다시 보여 준다. */
+  const reload = h('button', { class: 'ghost-btn sm', type: 'button', text: '🔄 저장된 초안 불러오기' });
+  reload.addEventListener('click', async () => {
+    if (!mem.cardId) { toast('아직 카드가 없습니다 — 먼저 초안을 만들어 주세요', 'err'); return; }
+    if (mem.busy['draft-blog']) { toast('초안을 만드는 중입니다 — 끝나면 여기에 바로 나옵니다', ''); return; }
+    reload.disabled = true;
+    try {
+      const draft = await loadBlogDraft(ctx, ui, out, mem.cardId);
+      toast(draft ? '저장된 초안을 불러왔습니다' : '이 카드에는 저장된 AI 초안이 없습니다', draft ? 'ok' : 'err');
+    } catch (err) {
+      toast('초안을 불러오지 못했습니다 — ' + ((err && err.message) || err), 'err');
+    } finally { reload.disabled = false; }
+  });
+  actions.appendChild(h('div', { class: 'row' }, reload));
+
+  if (mem.blogCardId && mem.blogCardId !== mem.cardId) { mem.kit = null; mem.blogDraft = null; mem.blogCardId = ''; }
+  if (mem.kit) paintKit(out, ctx, mem.kit, ui, mem.blogDraft);
   else {
     out.replaceChildren(h('div', { class: 'panel' },
       h('h3', null, '결과'),
       h('p', { class: 'st-hint', text: '위에서 [바로 만들기]를 누르면 제목 3안 · 사진 위치 · 붙여넣기 키트가 여기에 나옵니다.' })));
   }
+  // 떠나 있는 동안 끝난 초안도 보이게 들어올 때마다 카드를 한 번 읽는다. 실패해도 화면은 막지 않는다(버튼으로 다시 부를 수 있다).
+  if (mem.cardId) loadBlogDraft(ctx, ui, out, mem.cardId, true).catch(() => {});
+}
+
+/**
+ * 카드에 저장된 블로그 AI 초안을 읽어 결과 칸에 그린다. 없으면 null(화면은 그대로 둔다).
+ *  · 재료는 카드에 저장된 것을 쓴다 — 초안이 그 재료로 쓰였으니 원문 대조가 맞는다.
+ *  · quiet = 화면에 들어올 때 뒤에서 읽는 길. 그사이 다른 결과를 그렸거나 같은 초안이면 건드리지 않는다.
+ */
+async function loadBlogDraft(ctx, ui, out, id, quiet) {
+  const at = mem.blogPaint;
+  const res = await ctx.api.getContentDetail(id);
+  const st = readStudio((res && res.data && res.data.payload) || {});
+  const draft = (st.formats.blog && (st.formats.blog.draft || st.formats.blog.ai)) || null;
+  if (!draft) return null;
+  if (mem.cardId !== id) return draft;
+  if (quiet && (mem.busy['draft-blog'] || mem.blogPaint !== at || JSON.stringify(mem.blogDraft) === JSON.stringify(draft))) return draft;
+  const saved = materialsFromStudio(st.studio);
+  const m = saved.content.memo.trim() ? saved : mem.materials;
+  const kit = await signKit(buildBlogKit({ materials: m, links: mem.materials.links || [], title: seoTitleOf(), compliance: mem.compliance, blogseTopic: mem.compliance.blogseTopic }));
+  if (quiet && (mem.busy['draft-blog'] || mem.blogPaint !== at)) return draft;
+  mem.kit = kit;
+  mem.blogDraft = draft;
+  mem.blogCardId = id;
+  mem.blogPaint++;
+  paintKit(out, ctx, kit, ui, draft);
+  return draft;
 }
 
 /** 복사·저장되는 본문에 공개 표시 규칙을 적용한다 — 평문 키트 말고 따로 조립하는 본문(내 스타일·2줄 호흡)용. */
@@ -848,15 +892,17 @@ function paintKit(out, ctx, kit, ui, draft) {
   const rewrite = !!(composed && composed.mode === 'rewrite');
 
   /* ── 🖋️ 내 스타일 본문 (2026-11-25, #50347) — 레이 님 발행글 문법으로 0토큰 조립한 본문을 맨 위에 ──
-     인용구 섹션·▲ 캡션·📌 정보카드·⭐ 총평·펀치라인 순서. 비는 자리는 ⟦⟧ 로 보이게 둔다. */
-  const style = kit.style;
+     인용구 섹션·▲ 캡션·📌 정보카드·⭐ 총평·펀치라인 순서. 비는 자리는 ⟦⟧ 로 보이게 둔다.
+     (2026-12-28) AI 초안이 있으면 빈 자리를 그 값으로 채운다. 새로 쓰기는 새 글이 결과물이라 이 판을 맨 아래에 접어 둔다. */
+  const style = composed && !rewrite ? fillStyleWithDraft(kit.style, draft, composed.verified) : kit.style;
+  const foot = [];     // 새로 쓰기일 때 맨 아래에 접어 두는 판
   const panels = [];   // 🖋️ 내 스타일 본문 등 — 마지막에 box 와 함께 한 번에 그린다
   if (style && style.text) {
     const styleText = withKitCompliance(style.text, kit.compliance);
     const kindLabel = style.kind === 'place' ? '맛집·장소' : style.kind === 'story' ? '자기서사·정산' : '정보·리뷰';
     const sBox = h('div', { class: 'panel' },
       h('h3', null, '🖋️ 내 스타일 본문 ', h('span', { class: 'tag', text: kindLabel })),
-      h('p', { class: 'st-hint', text: '레이 님 발행글 문법(인용구 섹션 → ▲ 캡션 → 📌 정보카드 → ⭐ 총평 → 펀치라인 → 해시태그)으로 조립했습니다. 내가 쓴 문단은 그대로 옮겼습니다.' }),
+      h('p', { class: 'st-hint', text: '레이 님 발행글 문법(인용구 섹션 → ▲ 캡션 → 📌 정보카드 → ⭐ 총평 → 펀치라인 → 해시태그)으로 조립했습니다. 내가 쓴 문단은 그대로 옮겼습니다.' + (style.filled ? ' 빈 자리는 AI 초안의 첫인사·판정 한 줄·총평·마무리로 채웠습니다 — 별점은 직접 확인하세요.' : '') }),
       h('p', { class: 'st-hint' + (style.lint.warns.length ? ' err' : ''), text: '목소리 점수 ' + style.lint.score + ' · ' + style.lint.summary }),
       style.quality ? h('p', { class: 'st-hint' + (style.quality.warns.length ? ' err' : ''), text: '품질 점수 ' + style.quality.score + ' · ' + style.quality.summary + ' (' + style.quality.chars + '자, 공백 제외)' }) : null,
       h('pre', { class: 'st-pre' }, styleText),
@@ -876,11 +922,14 @@ function paintKit(out, ctx, kit, ui, draft) {
         h('span', { text: it.label + ' — ' + (it.value || '') }),
         h('span', { class: 'gv ' + (it.state === 'pass' ? 'ok' : it.state === 'near' ? 'na' : 'no'), text: it.state === 'pass' ? '✓' : it.state === 'near' ? '△' : '✗' })))));
     }
-    panels.push(sBox);
+    if (rewrite) {
+      foot.push(h('details', { class: 'st-fold' },
+        h('summary', { text: '🖋️ AI 없이 내 메모로만 조립한 본문 보기 (접기/펼치기)' }), sBox));
+    } else panels.push(sBox);
   }
 
   const box = h('div', { class: 'panel' },
-    h('h3', null, '제목 후보 3안'));
+    h('h3', null, rewrite ? '✍️ AI가 새로 쓴 글' : '제목 후보 3안'));
   /* rewrite 승인 요약 (2026-11-28) — 사실 대조·경고를 한 줄로. ok=false 면 폐기 대상이라 빨갛게. */
   if (rewrite) {
     box.appendChild(h('p', { class: 'st-hint' + (composed.fact_ok ? '' : ' err'),
@@ -1020,7 +1069,7 @@ function paintKit(out, ctx, kit, ui, draft) {
   box.appendChild(h('h3', { text: '네이버에 붙이는 순서' }));
   box.appendChild(h('ol', { class: 'st-steps' }, kit.paste_steps.map((s) => h('li', { text: s }))));
   /* (2026-11-25 결함 수정) 예전에는 여기서 out.replaceChildren(box) 만 해서 위의 🖋️ 내 스타일 본문 판이 지워졌다. */
-  out.replaceChildren(...panels.concat([box]));
+  out.replaceChildren(...panels.concat([box], foot));
 }
 
 function copyTextBtn(h, text, toast, label) {

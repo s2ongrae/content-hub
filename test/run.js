@@ -1179,7 +1179,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
           });
           let sentReq = null;
           const rwDraft = {
-            mode: 'rewrite', titles: ['ㄱ', 'ㄴ', 'ㄷ'],
+            mode: 'rewrite', titles: ['ㄱ', 'ㄴ', 'ㄷ'], opener: '안녕하세요, 줄 서는 사람입니다.', rating: [{ row: '맛', stars: '★★★★☆', note: '고기가 좋다' }],
             body: [{ id: 'P01', text: '웨이팅 20분, 냉상 15,000원.\n기다린 값은 했다.' }, { id: 'P02', text: '반찬이 1티어.' }],
             blocks: [], outro: '끝.', captions: [],
             fact_check: { ok: true, checked: 2, missing: [], invented: [] }, body_chars: 40, warnings: []
@@ -1212,6 +1212,47 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
           ok('화면 흐름(rewrite): 오더 접수 뒤 터지지 않는다(h is not defined 결함 없음)', !toastsRw.some((t) => /is not defined/.test(t)), toastsRw.join(' | '));
           ok('화면 흐름(rewrite): 승인 화면에 본문·사실 대조·원문 비교가 나온다',
             rwText.indexOf('기다린 값은 했다') >= 0 && rwText.indexOf('사실 2개 대조 통과') >= 0 && rwText.indexOf('원문 / 재작성 나란히') >= 0);
+          /* 결과 화면 순서·다시 불러오기(2026-12-28) — 새 글이 맨 위, 메모 조립본은 맨 아래 접힌 칸 */
+          const topOf = (t) => t.indexOf('AI가 새로 쓴 글'), memoOf = (t) => t.indexOf('AI 없이 내 메모로만 조립한 본문');
+          ok('결과 화면(rewrite): 새로 쓴 글이 메모 조립본보다 위에 있다', topOf(rwText) >= 0 && memoOf(rwText) > topOf(rwText) && rwText.indexOf('내 스타일 본문 복사') > memoOf(rwText), [topOf(rwText), memoOf(rwText)]);
+          ok('결과 화면(rewrite): AI 첫인사와 총평도 붙여넣는 글에 들어간다', rwText.indexOf('안녕하세요, 줄 서는 사람입니다.') >= 0 && rwText.indexOf('맛 ★★★★☆ (고기가 좋다)') >= 0);
+          const openAgain = async (tag, over, card) => {
+            const CSa = await import('file://' + path.join(ROOT, 'js', 'createStudio.js') + '?v=reload-' + tag);
+            const mainA = new N('main'), said = [];
+            store['contenthub.studio.card.daejeon_youth'] = 'C-RW';
+            global.location.hash = '#/create/blog' + (card || '');
+            CSa.renderCreateStudio(mainA, Object.assign(mkCtx('daejeon_youth'), { api: Object.assign({}, apiRw, over || {}), toast: (m) => said.push(m) }), { format: 'blog' });
+            const btn = (re) => { let hit = null; walk(mainA, (n) => { if (!hit && n.tag === 'button' && re.test(n.textContent)) hit = n; }); return hit; };
+            const until = async (f) => { for (let n = 0; n < 1000 && !f(); n++) await new Promise((r) => realST(r, 10)); };
+            return { mainA, said, btn, until };
+          };
+          const again = await openAgain('ok');
+          await again.until(() => /기다린 값은 했다/.test(again.mainA.textContent));
+          ok('다시 들어오면 카드에 저장된 블로그 초안을 불러온다', /기다린 값은 했다/.test(again.mainA.textContent));
+          const none = await openAgain('none', { getContentDetail: async () => ({ data: { version: 1, payload: {} } }) });
+          none.btn(/저장된 초안 불러오기/).click();
+          await none.until(() => none.said.length);
+          ok('저장된 초안이 없으면 없다고 알린다', none.said.some((m) => /저장된 AI 초안이 없습니다/.test(m)), none.said);
+          let release; const slow = await openAgain('slow', { getContentDetail: () => new Promise((r) => { release = r; }) });
+          slow.btn(/바로 만들기/).click();
+          await slow.until(() => slow.said.some((m) => /키트를 만들었습니다|못했습니다/.test(m)) || /붙여넣기 키트/.test(slow.mainA.textContent) && /제목 후보 3안/.test(slow.mainA.textContent));
+          release({ data: { version: 1, payload: { studio: { formats: { blog: { draft: rwDraft } } } } } });
+          await new Promise((r) => realST(r, 60));
+          ok('늦게 온 불러오기가 방금 만든 결과를 덮지 않는다', !/기다린 값은 했다/.test(slow.mainA.textContent));
+          const failed = await openAgain('failed', { getContentDetail: async () => ({ data: { version: 1, payload: { studio: { formats: { blog: { draft: rwDraft } } } } } }), hubOrderStatus: async () => ({ status: 'FAILED', result: '한도' }) });
+          await failed.until(() => /기다린 값은 했다/.test(failed.mainA.textContent));
+          global.setTimeout = (fn) => realST(fn, 0);
+          failed.btn(/AI 재작성|AI 초안 생성/).click();
+          await failed.until(() => failed.said.some((m) => /실패/.test(m)));
+          await new Promise((r) => realST(r, 60));
+          global.setTimeout = realST;
+          ok('실패한 오더 뒤에 예전 초안을 새로 가져왔다고 하지 않는다', failed.said.some((m) => /실패/.test(m)) && !failed.said.some((m) => /카드에서 가져왔습니다/.test(m)), failed.said);
+          const keepDraft = { titles: ['ㄱ', 'ㄴ', 'ㄷ'], blocks: [], bridges: [], captions: [], opener: '고기 앞에 약한 사람입니다', section_punch: [{ after: 'U01', text: '기다릴 만하다' }], rating: [{ row: '맛', stars: '★★★★☆', note: '두툼하다' }], outro: '집게는 놓았다.' };
+          const keep = await openAgain('keep', { getContentDetail: async () => ({ data: { version: 1, payload: { studio: { formats: { blog: { draft: keepDraft } } } } } }) });
+          await keep.until(() => /고기 앞에 약한/.test(keep.mainA.textContent));
+          const firstPre = []; walk(keep.mainA, (n) => { if (n.tag === 'pre') firstPre.push(n.textContent); });
+          ok('내 문단 그대로: 맨 위 본문의 빈 자리를 AI 초안으로 채운다', !!firstPre[0] && firstPre[0].indexOf('고기 앞에 약한 사람입니다') >= 0 && firstPre[0].indexOf('기다릴 만하다') >= 0
+            && firstPre[0].indexOf('맛 ⭐⭐⭐⭐☆ (두툼하다)') >= 0 && firstPre[0].indexOf('⟦자기소개') < 0 && firstPre[0].indexOf('웨이팅 20분 있었어요') >= 0, firstPre[0]);
         } finally {
           delete store['contenthub.studio.v1.daejeon_youth'];
           delete store['contenthub.studio.card.daejeon_youth'];
@@ -2960,7 +3001,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('스튜디오 사진 칸에 한 줄 메모 입력이 있다', csSrc.indexOf('st-memo-input') >= 0 && csSrc.indexOf('예) 사장님이 직접 구워주심 / 반찬 8가지') >= 0 && csSrc.indexOf('paintMemoList') >= 0);
     /* 2026-11-25 화면 결함: 맨 끝 out.replaceChildren(box) 이 🖋️ 내 스타일 본문 판을 지우고 있었다 */
     ok('🖋️ 내 스타일 본문 판을 지우지 않고 같이 그린다(브라우저 확인 중 발견)', csSrc.indexOf('내 스타일 본문') >= 0
-      && /panels\.push\(sBox\)/.test(csSrc) && /out\.replaceChildren\(\.\.\.panels\.concat\(\[box\]\)\)/.test(csSrc));
+      && /panels\.push\(sBox\)/.test(csSrc) && /out\.replaceChildren\(\.\.\.panels\.concat\(\[box\], foot\)\)/.test(csSrc));
     ok('사진 메모 칸 스타일(360px 한 줄 배치)', /\.st-memo-row/.test(fs.readFileSync(path.join(ROOT, 'css', 'studio.css'), 'utf8')));
 
     /* ④ 노트북(hub-agent)과 같은 값 — 제목 규칙·프롬프트 문구·사진 메모 */
@@ -3514,7 +3555,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('오프라인이면 30초를 기다리지 않고 바로 ERR_OFFLINE', /navigator\.onLine === false/.test(apiSrc) && /ERR_OFFLINE/.test(apiSrc));
     ok('서버가 준 retry_after_ms 를 먼저 존중한다(최대 8초)', /retry_after_ms/.test(apiSrc) && /retryDelayMs\(err, attempt\)/.test(apiSrc) && /Math\.min\(asked, 8000\)/.test(apiSrc));
     ok('기존 재시도 규칙(429/5xx·ERR_BUSY 3회)은 그대로', /RETRY_DELAYS = \[800, 1600, 3200\]/.test(apiSrc));
-    ok('index.html 이 app.js 새 버전을 부른다', /js\/app\.js\?v=20261223a/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
+    ok('index.html 이 app.js 새 버전을 부른다', /js\/app\.js\?v=20261228a/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
   } catch (err) {
     ok('공통 실패·기다림 안내 시험', false, (err && err.stack) || err);
   }
@@ -3719,7 +3760,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('화면: 설명란 해시태그가 운영 트랙 색을 따른다', /trackTagList\(brandTrack, f\)/.test(pvSrc));
     ok('화면: 상품명·사진·특징 3칸은 트랙 패널 밖(사실 카드)에 있다 — 전환해도 지우지 않는다', /const kpEls = slotValues\.map/.test(pvSrc) && pvSrc.indexOf('switchBrand') < pvSrc.indexOf('const kpEls'));
     ok('화면: 트랙을 바꿔도 스튜디오로 넘길 브랜드가 함께 바뀐다', /let brand = brandOfTrack\(brandTrack\)/.test(pvSrc) && /brand = plan\.brand/.test(pvSrc));
-    ok('index.html: 새 화면 캐시 버전(js/app.js · studio.css c)', /js\/app\.js\?v=20261223a/.test(idxSrc) && /css\/studio\.css\?v=20261130b/.test(idxSrc));
+    ok('index.html: 새 화면 캐시 버전(js/app.js · studio.css c)', /js\/app\.js\?v=20261228a/.test(idxSrc) && /css\/studio\.css\?v=20261130b/.test(idxSrc));
 
     /* ⑩ 화면을 실제로 그려 본다(가짜 DOM) — 트랙을 바꿔도 적은 값이 남는지, 실패하면 5단계가 뜨는지 */
     {
@@ -4125,7 +4166,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('api: ig_card_draft_run · ig_card_review 를 부른다', /ig_card_draft_run/.test(apiSrc2) && /ig_card_review/.test(apiSrc2) && /newIdempotencyKey\('igreview'\)/.test(apiSrc2));
     ok('api: 재시도 규칙은 그대로(429/5xx·ERR_BUSY 3회)', /RETRY_DELAYS = \[800, 1600, 3200\]/.test(apiSrc2));
     ok('index.html: studioCanvas 를 새 버전으로 부른다', /studioCanvas\.js\?v=20261130d/.test(fs.readFileSync(path.join(ROOT, 'js', 'createStudio.js'), 'utf8') + qaSrc2));
-    ok('index.html: 새 화면 캐시 버전(app.js · style.css m2-40 · v2-m85)', /js\/app\.js\?v=20261223a/.test(html2) && /css\/style\.css\?v=m2-45/.test(html2) && /v2-m94/.test(html2));
+    ok('index.html: 새 화면 캐시 버전(app.js · style.css m2-40 · v2-m85)', /js\/app\.js\?v=20261228a/.test(html2) && /css\/style\.css\?v=m2-45/.test(html2) && /v2-m95/.test(html2));
     ok('카드뉴스 카드도 innerHTML 을 쓰지 않는다', !/\.innerHTML\s*=|outerHTML|insertAdjacentHTML/.test(qaSrc2));
   } catch (err) {
     ok('인스타 카드뉴스 초안 화면 시험', false, (err && err.stack) || err);
@@ -4361,7 +4402,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     const cssT = fs.readFileSync(path.join(ROOT, 'css', 'style.css'), 'utf8');
     ok('폰 360px: 막대는 100% 폭 · 손가락 끌기는 브라우저 스크롤을 막는다', /\.tl-bar \{[^}]*width: 100%/.test(cssT) && /\.tl-bar \{[^}]*touch-action: none/.test(cssT));
     ok('폰 360px: 9:16 무대는 300px 까지 · 고정 px 폭을 쓰지 않는다', /\.tl-stage \{[^}]*max-width: 300px/.test(cssT) && !/\.tl-(bar|stage|lane)[^{]*\{[^}]*width: (3[7-9]\d|4\d\d)px/.test(cssT));
-    ok('index.html 캐시 버전·빌드 라벨을 올렸다(style m2-40 · v2-m85)', /css\/style\.css\?v=m2-45/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')) && /v2-m94/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
+    ok('index.html 캐시 버전·빌드 라벨을 올렸다(style m2-40 · v2-m85)', /css\/style\.css\?v=m2-45/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')) && /v2-m95/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
 
     /* ⑩ 화면을 실제로 그려 본다(가짜 DOM) — 영상 없이도 컷·자막 트랙이 그려지나 */
     {
@@ -4818,7 +4859,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('화면: 잘렸으면 누를 때 알린다(조용히 잘리지 않게)', /plan\.note/.test(qaSrc2) && /plan\.note/.test(csSrc2));
     ok('app.js 가 새 버전을 부른다(캐시): quickApprove · createStudio',
       /quickApprove\.js\?v=20261218a/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8'))
-      && /createStudio\.js\?v=20261223a/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8')));
+      && /createStudio\.js\?v=20261228a/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8')));
     ok('설계 문서가 저장소에 있다', fs.existsSync(path.join(ROOT, 'docs', 'PHOTOPEA_P1_v1.md')));
   } catch (err) {
     ok('포토피아 열기 링크 시험', false, (err && err.stack) || err);
@@ -5466,7 +5507,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
 
     /* ⑩ 캐시 버전 */
     const idxVm = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-    ok('index.html: 새 화면 캐시 버전(app.js · style.css · 빌드 라벨)을 올렸다', /js\/app\.js\?v=20261223a/.test(idxVm) && /css\/style\.css\?v=m2-45/.test(idxVm) && /v2-m94/.test(idxVm) && /css\/studio\.css\?v=20261130b/.test(idxVm));
+    ok('index.html: 새 화면 캐시 버전(app.js · style.css · 빌드 라벨)을 올렸다', /js\/app\.js\?v=20261228a/.test(idxVm) && /css\/style\.css\?v=m2-45/.test(idxVm) && /v2-m95/.test(idxVm) && /css\/studio\.css\?v=20261130b/.test(idxVm));
   } catch (err) {
     ok('카드에 올린 영상 선택 시험', false, (err && err.stack) || err);
   }
