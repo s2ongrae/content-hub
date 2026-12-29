@@ -327,7 +327,7 @@ function igCardRun_(req, ss) {
       }
 
       igCardConsumeBudget_(dayCompact);
-      const callRes = igCardGeminiCall_(model, igCardPrompt_(row, scrubbed.text), apiKey);
+      const callRes = igCardGeminiCall_(model, igCardPrompt_(row, scrubbed.text, knowhowFor_(ss, row.brand, 'feed', 5)), apiKey);
       if (!callRes.ok) {
         if (callRes.status === 'SKIPPED_429') {
           // 2026-11-29 — 분당 한도(RATE)면 당일 잠금을 세우지 않는다. 카드는 queued 로 돌아가 다음 실행이 다시 만든다.
@@ -590,7 +590,13 @@ function igCardPayloadBody_(doc) {
   return '';
 }
 
-function igCardPrompt_(row, sourceText) {
+function igCardPrompt_(row, sourceText, notes) {
+  // 노하우(2026-12-29) — 사람이 적은 비결은 '쓰는 방법'이다. 그 안의 숫자·가게 이름이 카드에 사실로 들어가면 안 된다.
+  const safe = (notes || []).map(igCardScrub_).filter(function (x) { return !x.blocked; });
+  const know = safe.length
+    ? '[내 노하우 — 쓰는 방법만 따라 한다. 근거가 아니므로 여기 적힌 숫자·이름은 이 가게의 사실이 아니다]\n' +
+      safe.map(function (x) { return '- ' + x.text; }).join('\n') + '\n\n'
+    : '';
   return IG_CARD_SYSTEM_PROMPT_ +
     '\n\n[출력 JSON]\n' +
     '{"summary":"한 줄 요약(60자 이내)","hook":"1장 훅 한 줄",' +
@@ -599,7 +605,7 @@ function igCardPrompt_(row, sourceText) {
     '[카드]\n' +
     'content_id: ' + cleanText_(row.content_id, 40) + '\n' +
     'brand: ' + cleanText_(row.brand, 20) + '\n\n' +
-    '[근거 — 여기 없는 사실은 쓰지 않는다]\n' + sourceText;
+    know + '[근거 — 여기 없는 사실은 쓰지 않는다]\n' + sourceText;
 }
 
 /* ── Gemini 호출 ─────────────────────────────────────────────────── */

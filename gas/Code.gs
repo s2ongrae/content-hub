@@ -295,7 +295,10 @@ const M1_HANDLERS = {
   blog_seo_titles: handleBlogSeoTitles_,
   // 인스타 피드 카드뉴스 초안 (2026-11-26) — gas/IgCardDraft.gs
   ig_card_draft_run: handleIgCardDraftRun_,
-  ig_card_review: handleIgCardReview_
+  ig_card_review: handleIgCardReview_,
+  // 노하우 (2026-12-29) — gas/Knowhow.gs
+  list_knowhow: handleListKnowhow_,
+  save_knowhow: handleSaveKnowhow_
 };
 
 function handleHealth_(ss, payload) {

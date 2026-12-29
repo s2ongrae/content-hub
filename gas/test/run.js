@@ -182,7 +182,7 @@ function loadGas() {
   const env = makeEnv();
   // Apps Script 는 모든 파일을 한 스코프로 올리지만, vm 은 파일 단위로 평가한다 →
   // Code.gs 의 M1_HANDLERS 가 핸들러를 참조하므로 Orders.gs 를 먼저 올린다.
-  const files = ['Setup.gs', 'Auth.gs', 'Backup.gs', 'Notify.gs', 'Onboarding.gs', 'Orders.gs', 'Upload.gs', 'Bgm.gs', 'Result.gs', 'Blog.gs', 'BlogSeo.gs', 'Insight.gs', 'Season.gs', 'GeminiGuard.gs', 'AiBrief.gs', 'AiReview.gs', 'IgCardDraft.gs', 'Analytics.gs', 'PostDetail.gs', 'Product.gs', 'Code.gs'];
+  const files = ['Setup.gs', 'Auth.gs', 'Backup.gs', 'Notify.gs', 'Onboarding.gs', 'Orders.gs', 'Upload.gs', 'Bgm.gs', 'Result.gs', 'Blog.gs', 'BlogSeo.gs', 'Insight.gs', 'Season.gs', 'GeminiGuard.gs', 'AiBrief.gs', 'AiReview.gs', 'Knowhow.gs', 'IgCardDraft.gs', 'Analytics.gs', 'PostDetail.gs', 'Product.gs', 'Code.gs'];
   const sandbox = Object.assign({ console, Date: env.Date }, env.gas);
   vm.createContext(sandbox);
   for (const f of files) {
@@ -4539,6 +4539,83 @@ console.log('\n[B6-gap] 블로그 통계 공백 감지 · 하루 1회 알림 · 
   ok('다음 날에는 다시 한 번(공백이 이어지면)', r.sent === true && N.env.fetched.length === 2 && /공백 3일/.test(N.env.fetched[1].body.text), r);
   N.env.setNowShift(0);
   ok('15분 헬스 점검에 공백 알림이 들어 있다', /evaluateBlogStatsGapAlert_\(\)/.test(fs.readFileSync(path.join(__dirname, '..', 'Notify.gs'), 'utf8').split('function checkAndNotifyHealth_')[1].split('\n}')[0]));
+}
+
+/* ============================================================================
+   [KH] 노하우 저장 (gas/Knowhow.gs) — 2026-12-29
+     · 시트는 Setup.gs 가 만들어 두고 아무도 안 쓰던 Benchmarks. 새 시트·새 열은 없다
+     · 지우면 줄은 남기고 status 만 DELETED — 다른 기기에 남은 사본이 되살리지 못하게
+   ============================================================================ */
+console.log('\n[KH] 노하우 저장 (gas/Knowhow.gs)');
+{
+  const K = loadGas();
+  const wl = ev(K.ctx, 'ACTION_WHITELIST'); const HM = ev(K.ctx, 'M1_HANDLERS');
+  ok('목록은 읽기, 저장은 라우터 락을 잡는 쓰기', wl.list_knowhow && wl.list_knowhow.mode === 'READ' && wl.list_knowhow.m1 === true && wl.save_knowhow.mode === 'WRITE' && wl.save_knowhow.m1 === true && !wl.save_knowhow.longRunning
+    && typeof HM.list_knowhow === 'function' && typeof HM.save_knowhow === 'function');
+
+  const HEAD = ev(K.ctx, 'SHEET_SCHEMAS').Benchmarks;
+  /** 구글 시트처럼 군다 — 맨 앞 ' 는 떼고 글자로, = 는 수식으로, 3/4 는 날짜로 바꿔 버린다. */
+  const cell = (v) => (typeof v !== 'string' ? v : v.charAt(0) === "'" ? v.slice(1) : /^=/.test(v) ? '#ERROR!' : /^\d{1,2}\/\d{1,2}$/.test(v) ? new Date(2026, 2, 4) : v);
+  const book = (rows) => {
+    const grid = [HEAD.slice()].concat((rows || []).map((o) => HEAD.map((k) => (o[k] === undefined ? '' : o[k]))));
+    const sh = {
+      grid, getLastRow: () => grid.length, getLastColumn: () => HEAD.length,
+      getRange: (r, col, nr, nc) => ({
+        getValues: () => Array.from({ length: nr || 1 }, (_, i) => Array.from({ length: nc || 1 }, (_, k) => { const line = grid[r - 1 + i]; return line && line[col - 1 + k] !== undefined ? line[col - 1 + k] : ''; })),
+        setValues: (vals) => vals.forEach((line, i) => { const row = grid[r - 1 + i] = grid[r - 1 + i] || []; line.forEach((v, k) => { row[col - 1 + k] = cell(v); }); })
+      })
+    };
+    return { sh, getSheetByName: (n) => (n === 'Benchmarks' ? sh : null) };
+  };
+  const at = (ss, id, k) => { const line = ss.sh.grid.filter((g) => g[0] === id)[0]; return line && line[HEAD.indexOf(k)]; };
+  const list = (ss, brand) => callHandler(K.ctx, 'handleListKnowhow_', ss, { brand }, {});
+  const save = (ss, items, brand) => callHandler(K.ctx, 'handleSaveKnowhow_', ss, { brand: brand || 'daejeon_youth', items }, {});
+  const note = (id, title, more) => Object.assign({ id: 'KH-' + id, title, tags: ['첫 문장'], uses: ['blog'], memo: '', url: '', at: '2026-12-0' + id + 'T01:00:00.000Z' }, more);
+
+  const ss = book([{ benchmark_id: 'BMK-1', brand: 'daejeon_youth', source_type: 'WEB', source_title: '자동 수집', status: 'ACTIVE' }]);
+  let r = save(ss, [note(1, '첫 줄에 대기 시간부터', { memo: '두 줄\n메모', url: 'https://blog.naver.com/x/1' }), note(2, '=IMPORTRANGE 같은 제목'), note(3, '3/4')]);
+  ok('여러 개를 한 번에 저장한다', r.ok && r.data.saved === 3 && ss.sh.grid.length === 5, r);
+  r = list(ss, 'daejeon_youth');
+  ok('저장한 그대로 최신순으로 돌려준다', r.ok && r.data.items.map((x) => x.id).join() === 'KH-3,KH-2,KH-1' && r.data.items[2].memo === '두 줄\n메모' && r.data.items[2].tags[0] === '첫 문장' && r.data.items[2].uses[0] === 'blog' && r.data.items[2].at === '2026-12-01T01:00:00.000Z', r);
+  ok('시트가 수식·날짜로 바꾸지 못한다', r.ok && r.data.items[1].title === '=IMPORTRANGE 같은 제목' && r.data.items[0].title === '3/4', r.ok && r.data.items.map((x) => x.title));
+  ok('자동 수집용 줄은 섞이지 않는다', r.ok && r.data.items.every((x) => /^KH-/.test(x.id)));
+  save(ss, [note(1, '고친 제목')]);
+  r = list(ss, 'daejeon_youth');
+  ok('같은 번호로 다시 보내면 그 줄만 고치고 다른 줄은 그대로다', ss.sh.grid.length === 5 && at(ss, 'KH-1', 'source_title') === '고친 제목' && r.data.items[0].title === '3/4' && at(ss, 'BMK-1', 'source_title') === '자동 수집', ss.sh.grid);
+  save(ss, [{ id: 'KH-1', deleted: true }]);
+  r = list(ss, 'daejeon_youth');
+  ok('지우면 목록에서 빠지고 지웠다고 알려 준다(줄은 남는다)', r.data.items.length === 2 && r.data.deleted_ids.join() === 'KH-1' && at(ss, 'KH-1', 'status') === 'DELETED' && at(ss, 'KH-1', 'source_title') === '고친 제목', r);
+  save(ss, [note(1, '옛 기기에 남은 사본')]);
+  ok('지운 노하우를 다른 기기의 옛 사본이 되살리지 못한다', list(ss, 'daejeon_youth').data.items.length === 2, at(ss, 'KH-1', 'status'));
+  save(ss, [{ id: 'KH-9', deleted: true }]);
+  ok('모르는 번호를 지우라고 해도 빈 줄을 만들지 않는다', ss.sh.grid.length === 5, ss.sh.grid.length);
+
+  ok('브랜드가 섞이지 않는다', list(ss, 'ppiyak_kimmary').data.items.length === 0 && save(ss, [note(2, '메리')], 'ppiyak_kimmary').code === 'ERR_VALIDATION_FAILED' && at(ss, 'KH-2', 'brand') === 'daejeon_youth');
+  ok('틀린 값은 받지 않는다', save(ss, []).code === 'ERR_VALIDATION_FAILED' && save(ss, Array.from({ length: 51 }, (_, i) => note(4, 'x', { id: 'KH-a' + i }))).code === 'ERR_VALIDATION_FAILED' && save(ss, [note(4, ' ')]).code === 'ERR_VALIDATION_FAILED'
+    && save(ss, [note(4, 'x', { id: '=1' })]).code === 'ERR_VALIDATION_FAILED' && save(ss, [note(4, 'x')], 'nope').code === 'ERR_INVALID_BRAND', save(ss, [note(4, 'x')], 'nope'));
+  save(ss, [note(4, '주소가 이상한 노하우', { url: 'javascript:alert(1)', uses: ['blog', 'nope'] })]);
+  r = list(ss, 'daejeon_youth').data.items[0];
+  ok('이상한 주소·모르는 쓸 곳은 비운다', r.id === 'KH-4' && r.url === '' && r.uses.join() === 'blog', r);
+  const twice = book();
+  save(twice, [note(1, '먼저 온 것'), note(1, '나중에 온 것', { memo: '가'.repeat(3000) })]);
+  ok('같은 번호가 한 번에 두 개 오면 나중 것 한 줄만 남고, 긴 메모도 잘리지 않는다', twice.sh.grid.length === 2 && at(twice, 'KH-1', 'source_title') === '나중에 온 것' && at(twice, 'KH-1', 'raw_content').length === 3000, twice.sh.grid.length);
+  const none = book(); let made = '';
+  r = callHandler(K.ctx, 'handleSaveKnowhow_', {
+    getSheetByName: () => (made ? none.sh : null),
+    insertSheet: (n) => { made = n; none.sh.grid.length = 0; none.sh.setFrozenRows = () => {}; return none.sh; }
+  }, { brand: 'daejeon_youth', items: [note(1, '첫 노하우')] }, {});
+  ok('시트가 없으면 제목 줄까지 만들어 저장한다', r.ok && made === 'Benchmarks' && none.sh.grid[0].join() === HEAD.join() && at(none, 'KH-1', 'source_title') === '첫 노하우', [r, none.sh.grid]);
+
+  /* 카드뉴스 초안에도 쓴다 */
+  const many = book();
+  save(many, [note(1, '첫 장은 숫자로', { uses: ['feed'] }), note(2, '어디든 짧게', { uses: [] }), note(3, '블로그만', { uses: ['blog'] }), note(4, '지운 것', { uses: ['feed'] })]);
+  save(many, [{ id: 'KH-4', deleted: true }]);
+  eq('카드뉴스에는 피드용·어디든만 간다', K.ctx.knowhowFor_(many, 'daejeon_youth', 'feed', 5).join(), '어디든 짧게,첫 장은 숫자로');
+  const prompt = K.ctx.igCardPrompt_({ content_id: 'DY-1', brand: 'daejeon_youth' }, '근거 글', ['첫 장은 숫자로']);
+  ok('노하우는 쓰는 방법일 뿐 사실이 아니라고 알려 준다', /첫 장은 숫자로/.test(prompt) && /사실이 아니다/.test(prompt) && prompt.indexOf('첫 장은 숫자로') < prompt.indexOf('[근거') && /\n근거 글$/.test(prompt), prompt.slice(-200));
+  ok('노하우에 적힌 전화번호는 AI 에게 보내지 않는다', !/010-1234-5678/.test(K.ctx.igCardPrompt_({}, 'x', ['예약은 010-1234-5678 로'])), K.ctx.igCardPrompt_({}, 'x', ['예약은 010-1234-5678 로']).slice(-160));
+  ok('노하우가 없으면 지시문이 예전과 같다', K.ctx.igCardPrompt_({ content_id: 'DY-1', brand: 'daejeon_youth' }, '근거 글', []) === K.ctx.igCardPrompt_({ content_id: 'DY-1', brand: 'daejeon_youth' }, '근거 글') && !/노하우/.test(K.ctx.igCardPrompt_({}, 'x')));
+  ok('카드뉴스 초안이 시트의 노하우를 읽어 넣는다', /igCardPrompt_\(row, scrubbed\.text, knowhowFor_\(ss, row\.brand, 'feed'/.test(fs.readFileSync(path.join(__dirname, '..', 'IgCardDraft.gs'), 'utf8')));
 }
 
 console.log('\n' + (failed ? '❌ 실패 ' + failed + '건 / 통과 ' + passed + '건' : '✅ 전부 통과 ' + passed + '건'));
