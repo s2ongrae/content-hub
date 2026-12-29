@@ -421,7 +421,8 @@ a.ghost-btn { display: inline-flex; align-items: center; justify-content: center
 .qa-link { font-size: 12.5px; font-weight: 700; color: var(--accent-2); text-decoration: none; padding: 7px 10px; border: 1px solid var(--line); border-radius: 10px; }
 .qa-link:hover { text-decoration: underline; }
 .qa-ig-preview { display: grid; gap: 8px; }
-.qa-ig-head { justify-content: space-between; align-items: center; gap: 8px; }
+.qa-ig-head .qa-meta { flex: 1 1 100%; }   /* 폰: 설명은 윗줄, 버튼 둘은 나란히 */
+@media (min-width: 700px) { .qa-ig-head .qa-meta { flex: 1 1 auto; } }
 .qa-ig-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
 .qa-ig-card { display: grid; gap: 4px; }
 .qa-ig-card canvas { width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); }
