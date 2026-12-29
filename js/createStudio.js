@@ -63,17 +63,16 @@ const mem = {
   photos: {},          // id → { file, previewUrl, prepared }
   uploads: null,       // 이 카드에 올라가 있는 파일 목록 — 다시 연 카드의 사진을 읽을 때 한 번만 받는다
   onPreview: null,     // 사진 그림을 새로 읽으면 재료 칸에 알린다 (사진, 주소)
-  busy: {},
+  busy: {},            // 맡긴 일 — '카드 번호 + 일'로 찾는다. 카드를 바꿔도 잊지 않는다
   poll: {},
   kit: null,
   draft: null,
+  kitFrom: null,       // kit 를 만든 재료 — 공개 표시만 바꿔 다시 조립할 때 쓴다
   blogDraft: null,     // 블로그 AI 초안 — 영상 draft 와 섞이지 않게 따로 둔다
   blogCardId: '',      // kit·blogDraft 가 어느 카드의 것인지
   blogPaint: 0,        // 결과를 새로 그릴 때마다 +1 — 늦게 온 불러오기가 방금 만든 결과를 덮지 않게
   draftCardId: '',     // 이 draft 가 어느 카드의 것인지 — 카드를 바꾸면 버린다
   track: '',           // 상품 카드의 클립 트랙(product.track) — 수익화면 고정댓글 문구를 보여 준다
-  // 공개 표시·네이버 기능(2026-11-24) — 블로그 스튜디오에서 한 번만 고르면 키트에 자동 반영된다.
-  compliance: { paid: false, ownMoney: false, blogseTopic: '' },
   feedFilter: 'none',
   // 사진·카드뉴스 워터마크(2026-11-25) — 기본은 그 카드 트랙의 계정(A @daejeon_daily · B @m2ow.mari, 2026-11-30).
   //   카드마다 그려지고, 끄거나 문구·위치를 바꿀 수 있다. 브랜드를 바꾸면 그 트랙 기본값으로 다시 앉는다.
@@ -86,14 +85,28 @@ function lsSet(k, v) { try { window.localStorage.setItem(k, v); } catch (e) { /*
 
 /* ────────────────────────── 재료 저장(브랜드별) ────────────────────────── */
 
+const WORK = ['materials', 'cardId', 'photos', 'uploads', 'openMaterials', 'kit', 'kitFrom', 'blogDraft', 'blogCardId', 'draft', 'draftCardId', 'track'];
+/* 브랜드 → 접어 둔 작업. 아직 안 올린 사진은 메모리에만 있어서, 브랜드를 바꿀 때 지우면 다시 골라야 한다(2026-12-29) */
+const parked = {};
+
 function loadMaterials(brand) {
   if (mem.materials && mem.brand === brand) return mem.materials;
-  let raw = null;
-  try { raw = JSON.parse(lsGet(LS_MAT + brand) || 'null'); } catch (e) { raw = null; }
+  if (mem.materials) {
+    parked[mem.brand] = {};
+    WORK.forEach((k) => { parked[mem.brand][k] = mem[k]; });
+    mem.photos = {};   // 접어 둔 사진을 아래 swapWork 가 지우지 않게
+  }
   const prevBrand = mem.brand;
   mem.brand = brand;
   // 워터마크 문구는 그 트랙 계정이 기본이다 — 브랜드가 바뀌면 새 트랙 기본값으로, 같은 브랜드면 옛 기본값(@s2ongrae)만 지금 계정으로 바꾼다.
   mem.watermark = (prevBrand !== brand || !mem.watermark) ? photoWatermarkFor(brand) : normalizePhotoWatermark(mem.watermark, brand);
+  const back = parked[brand];
+  if (back) {
+    delete parked[brand];
+    return Object.assign(mem, back, { blogPaint: mem.blogPaint + 1 }).materials;
+  }
+  let raw = null;
+  try { raw = JSON.parse(lsGet(LS_MAT + brand) || 'null'); } catch (e) { raw = null; }
   swapWork(raw, lsGet(LS_CARD + brand));
   // 이전 방문에서 올리지 못한 사진은 브라우저에 Blob 이 남지 않는다 — 이름만 남기고 '올리기 필요'로 표시한다.
   mem.materials.photos.forEach((p) => { if (!p.uploaded) p.needs_upload = true; });
@@ -104,7 +117,7 @@ function loadMaterials(brand) {
    2026-12-29 — 둘이 따로 놀았다. 한 번 만든 카드 번호는 지울 길이 없어 다음 글도 그 카드에 덮였고,
    [최근 작업]은 번호만 바꿔서 앞 글의 재료가 그 카드에 저장됐다. 그래서 둘은 swapWork 로만 함께 바꾼다. */
 
-/** 하던 작업을 통째로 갈아 끼운다 — 앞 작업의 사진·대본·결과가 다음 작업에 남지 않는다(브랜드를 바꿀 때도). */
+/** 하던 작업을 통째로 갈아 끼운다 — 앞 작업의 사진·대본·결과가 다음 작업에 남지 않는다. */
 function swapWork(materials, cardId) {
   Object.keys(mem.photos).forEach((id) => {
     const url = mem.photos[id] && mem.photos[id].previewUrl;
@@ -112,10 +125,18 @@ function swapWork(materials, cardId) {
   });
   Object.assign(mem, {
     materials: normalizeMaterials(materials), cardId: String(cardId || ''), photos: {}, uploads: null, openMaterials: null,
-    kit: null, blogDraft: null, blogCardId: '', blogPaint: mem.blogPaint + 1,
-    draft: null, draftCardId: '', track: '', busy: {},
-    compliance: { paid: false, ownMoney: false, blogseTopic: '' }
+    kit: null, kitFrom: null, blogDraft: null, blogCardId: '', blogPaint: mem.blogPaint + 1,
+    draft: null, draftCardId: '', track: ''
   });
+}
+
+/** 지금 작업을 붙잡아 둔다. 돌려준 함수는 그사이 다른 카드나 브랜드로 옮겼으면 멈춘다 — 앞 작업의 것이 뒤 작업에 섞이지 않게(2026-12-29). */
+function holdWork() {
+  const m = mem.materials;
+  return () => {
+    if (mem.materials === m) return;
+    const e = new Error('그사이 다른 작업으로 옮겨서 멈췄어요. 하던 작업을 다시 열고 눌러 주세요'); e.code = 'ERR_VALIDATION_FAILED'; throw e;
+  };
 }
 
 function setWork(materials, cardId, saved) {
@@ -255,19 +276,17 @@ export function renderCreateStudio(main, ctx, opts) {
   const allowed = formatsFor(brand);
   const format = allowed.indexOf(want) >= 0 ? want : '';
 
-  // 트랙 B 인데 블로그·피드 화면을 요청했다 → 영상으로 즉시 이동 + 토스트
-  if (want && !format && allowed.indexOf(want) < 0) {
-    ctx.toast(TRACK_B_NOTE, '');
-    location.hash = '#/create/video';
-    return null;
-  }
+  const wantCard = parseCardParam();
+
+  // 트랙 B 인데 블로그·피드 화면을 요청했다 → 영상으로 즉시 이동 + 토스트. 카드 주소면 그 카드의 브랜드부터 본다(2026-12-29)
+  const offTrack = () => { ctx.toast(TRACK_B_NOTE, ''); location.hash = '#/create/video'; return null; };
+  if (want && !format && !wantCard) return offTrack();
 
   loadMaterials(brand);
   if (/[?&]new=1(?:&|$)/.test(String(location.hash || ''))) {
     dropParams();
     if (canLeave(ctx, '새로 시작하면')) setWork(null, '', false);
   }
-  const wantCard = parseCardParam();
   if (wantCard) {
     const waiting = mem.opening && mem.opening.id === wantCard;
     // 같은 카드에 안 담은 재료가 있으면 그대로 이어서 하고, 다른 카드면 먼저 묻는다.
@@ -276,6 +295,7 @@ export function renderCreateStudio(main, ctx, opts) {
       return null;
     }
     dropParams();
+    if (want && !format) return offTrack();
   }
   // 딥링크: #/create/video?mv=1 이면 뮤직비디오 모드로 바로 연다(점검·북마크용). 한 번만 적용한다.
   if (format === 'video' && !mem.mvLinked && /(?:^|[?#&])mv=1(?:&|$)/.test(String(location.hash || ''))) {
@@ -780,9 +800,9 @@ function knowhowPicker(ctx, format, onChange) {
   return { box: box, paint: paint };
 }
 
-/** 사람이 고칠 수 있는 이유(빈 칸 등)는 그 문장만 보여 준다 — 앞에 '연결 오류'가 붙으면 엉뚱한 데를 보게 된다. */
+/** 이유가 문장으로 온 것(빈 칸, 카드 내용을 못 읽음)은 그 문장만 보여 준다 — 앞에 '연결 오류'가 붙으면 엉뚱한 데를 보게 된다. */
 function failText(err) {
-  if (err && err.code === 'ERR_VALIDATION_FAILED' && err.message) return err.message;
+  if (err && err.message && ['ERR_VALIDATION_FAILED', 'ERR_PAYLOAD_READ'].indexOf(err.code) >= 0) return err.message;
   return errorText(err && err.code) + (err && err.message ? ' — ' + err.message : '');
 }
 
@@ -824,7 +844,8 @@ function cardRow(ctx, format, ui) {
 
 /** 저장은 한 번에 하나씩 — 버튼 두 개를 잇달아 눌러도 카드가 두 장 생기지 않는다. */
 function ensureCard(ctx, format, ui, opts) {
-  const job = (mem.saveJob || Promise.resolve()).catch(() => {}).then(() => putCard(ctx, format, ui, opts));
+  const still = holdWork();
+  const job = (mem.saveJob || Promise.resolve()).catch(() => {}).then(() => { still(); return putCard(ctx, format, ui, opts, still); });
   mem.saveJob = job;
   const done = () => { if (mem.saveJob === job) mem.saveJob = null; paintWork(); };
   job.then(done, done);
@@ -836,16 +857,11 @@ function ensureCard(ctx, format, ui, opts) {
  *  · 카드가 없으면 create_content 로 하나 만든다(시트 칸은 늘리지 않는다 — 재료는 payload 로만).
  *  · 저장은 언제나 studio.formats.<format> 안으로. 다른 포맷·구 루트 키는 건드리지 않는다.
  */
-async function putCard(ctx, format, ui, opts) {
+async function putCard(ctx, format, ui, opts, still) {
   const { api } = ctx;
   const o = opts || {};
   const m = mem.materials;
   const brand = mem.brand;
-  /* 담는 사이 브랜드를 바꾸면 멈춘다 — 이 재료가 다른 브랜드 카드로 가지 않게. */
-  const still = () => {
-    if (mem.materials === m) return;
-    const e = new Error('담는 사이 브랜드가 바뀌어 멈췄어요. 그 브랜드로 돌아가 다시 담아 주세요'); e.code = 'ERR_VALIDATION_FAILED'; throw e;
-  };
   /* 영상 파일만 들고 시작하는 길(2026-11-30, 카드에 올린 영상 선택)은 allowEmpty 로 통과한다 —
      올린 영상이 곷 콘텐츠다. 카드 이름은 아래처럼 날짜로 채운다. */
   if (!o.allowEmpty && !(m.video && Array.isArray(m.video.media) && m.video.media.length)
@@ -868,8 +884,9 @@ async function putCard(ctx, format, ui, opts) {
     const id = (res && res.data && res.data.content_id) || '';
     if (!id) { const e = new Error('카드 번호를 받지 못했습니다'); e.code = 'ERR_BAD_RESPONSE'; throw e; }
     lsSet(LS_CARD + brand, id);
+    const home = mem.materials === m ? mem : parked[brand];   // 담는 사이 브랜드를 바꿨으면 접어 둔 그 작업의 번호다
+    if (home) home.cardId = id;
     still();
-    mem.cardId = id;
     if (ui && ui.refreshCard) ui.refreshCard();
   }
   await uploadPendingPhotos(ctx, still);
@@ -883,22 +900,21 @@ async function putCard(ctx, format, ui, opts) {
 /** 아직 안 올라간 사진을 이 카드 폴더로 올린다(장당 1조각 · 실패하면 그 사진만 남긴다). */
 async function uploadPendingPhotos(ctx, still) {
   const { toast, api } = ctx;
-  const list = pendingPhotos();
-  for (const p of list) {
+  const m = mem.materials;
+  const id = mem.cardId;
+  for (const p of pendingPhotos()) {
     still();
     const bank = mem.photos[p.id];
     if (!bank || !bank.file) continue;
     try {
       const r = await uploadPhoto({
-        api: api, contentId: mem.cardId, file: bank.file, index: p.order ? p.order - 1 : 0,
+        api: api, contentId: id, file: bank.file, index: p.order ? p.order - 1 : 0,
         prepared: bank.prepared
       });
-      p.uploaded = true;
-      p.name = r.name;
-      p.bytes = r.bytes;
-      p.width = r.width;
-      p.height = r.height;
-      p.needs_upload = false;
+      /* 올리는 사이 순서나 길이를 바꾸면 재료 칸이 사진 줄을 새로 만든다 — 지금 줄에 있는 그 사진에 적는다(2026-12-29) */
+      const row = m.photos.find((x) => x.id === p.id);
+      if (!row) { deleteUpload(api, id, r.name).catch(() => {}); continue; }   // 올리는 사이 뺀 사진
+      Object.assign(row, { uploaded: true, name: r.name, bytes: r.bytes, width: r.width, height: r.height, needs_upload: false });
       delete bank.file;   // 올린 파일은 메모리에서 놓는다(미리보기 URL 만 유지)
     } catch (err) {
       toast('사진 ' + p.name.slice(0, 20) + ' 을(를) 올리지 못했습니다: ' + errorText(err && err.code), 'err');
@@ -913,11 +929,12 @@ async function saveMaterialsToStudio(ctx, format, extra) {
   const { api } = ctx;
   const id = mem.cardId;
   const m = mem.materials;
+  const notes = knowhowOf(m, format);   // 카드를 읽는 사이 브랜드를 바꾸면 다른 브랜드의 노하우가 섞인다 — 먼저 골라 둔다
   for (let attempt = 0; attempt < 3; attempt++) {
     const res = await api.getContentDetail(id);
     const d = (res && res.data) || {};
     const base = (d.payload && d.payload.studio) || {};
-    let next = mergeMaterialsIntoStudio(base, m, knowhowOf(m, format));
+    let next = mergeMaterialsIntoStudio(base, m, notes);
     next = mergeFormat(next, format, Object.assign({
       length_sec: m.video.length_sec,
       mv: m.video.mv,
@@ -944,12 +961,16 @@ async function saveMaterialsToStudio(ctx, format, extra) {
 
 const ORDER_NAME = { 'draft-blog': '블로그 초안', 'draft-video': '대본', 'render-video': '영상', 'render-mv': '뮤직비디오' };
 
+/** 지금 카드에 맡겨 둔 일. 없으면 undefined */
+const jobOf = (key) => mem.busy[mem.cardId + ' ' + key];
+
 /** content_draft · content_render 오더 1회. 같은 일은 끝날 때까지 다시 보내지 않는다. onDone(카드 번호)은 잘 끝났을 때만 부른다. */
 async function sendOrder(ctx, key, payload, btn, onDone) {
   const { api, toast } = ctx;
-  if (mem.busy[key]) { toast('이미 보낸 오더가 끝나기를 기다리는 중입니다', 'err'); return; }
-  const job = { card: payload.content_id, orderId: '' };
-  mem.busy[key] = job;
+  const slot = payload.content_id + ' ' + key;
+  if (mem.busy[slot]) { toast('이미 보낸 오더가 끝나기를 기다리는 중입니다', 'err'); return; }
+  const job = { card: payload.content_id, slot: slot, orderId: '', resume: null };
+  mem.busy[slot] = job;
   const label = btn.textContent;
   btn.disabled = true;
   btn.textContent = '오더 보내는 중…';
@@ -959,11 +980,11 @@ async function sendOrder(ctx, key, payload, btn, onDone) {
     if (!job.orderId) throw new Error('오더 번호를 받지 못했습니다');
     toast('오더 접수 ' + job.orderId, 'ok');
     btn.textContent = label;
-    watchOrder(ctx, key, btn, onDone);
+    if (btn.isConnected) watchOrder(ctx, key, btn, onDone); else if (job.resume) job.resume();
   } catch (err) {
     btn.disabled = false;
     btn.textContent = label;
-    if (mem.busy[key] === job) delete mem.busy[key];
+    if (mem.busy[slot] === job) delete mem.busy[slot];
     const code = (err && err.code) || '';
     const msg = code === 'ERR_QUEUE_TYPE_UNKNOWN'
       ? '⚠️ 노트북 큐가 아직 이 오더 타입을 모릅니다 — 큐 재배포 뒤 다시 보내 주세요'
@@ -977,8 +998,9 @@ async function sendOrder(ctx, key, payload, btn, onDone) {
  * 화면을 떠나면 묻기를 멈추지만 일은 잊지 않는다 — 돌아와 버튼을 다시 그릴 때 부르면 이어서 본다(2026-12-29).
  */
 function watchOrder(ctx, key, btn, onDone) {
-  const job = mem.busy[key];
-  if (!job || !job.orderId || !btn.isConnected) return;
+  const job = jobOf(key);
+  if (!job || !btn.isConnected) return;
+  if (!job.orderId) { job.resume = () => watchOrder(ctx, key, btn, onDone); return; }   // 보내는 사이 나갔다 왔다 — 번호가 오면 이 화면에서 잇는다
   /* 같은 일의 앞 줄은 치운다(실패했던 줄, 다시 그리기 전의 줄) — 줄이 사라지면 그 줄을 지켜보던 것도 멈춘다 */
   Array.from(mem.orders.children).forEach((x) => { if (x.getAttribute('data-key') === key) x.remove(); });
   const label = btn.textContent;
@@ -986,7 +1008,7 @@ function watchOrder(ctx, key, btn, onDone) {
   const line = ctx.h('p', { class: 'st-order', 'data-key': key, title: job.orderId, text: ORDER_NAME[key] + ' · ' + orderLine('PENDING').text });
   mem.orders.appendChild(line);
   pollOrder(ctx, ORDER_NAME[key], job.orderId, line, (ok) => {
-    if (mem.busy[key] === job) delete mem.busy[key];
+    if (mem.busy[job.slot] === job) delete mem.busy[job.slot];
     btn.disabled = false;
     btn.textContent = label;
     if (ok) onDone(job.card);
@@ -1038,22 +1060,29 @@ function paintBlog(actions, out, ctx, ui) {
      사람이 글마다 규칙을 외우지 않게 두 가지 사실만 고르면
      ① 대가성 문구를 본문 맨 앞에 자동 배치 ② 내돈내산 × 제휴링크 충돌 자동 해소
      ③ 글감·블로그씨·미션위젯 단계를 붙여넣기 순서에 자동 삽입 한다. */
+  const comp = m.compliance;   // 카드에 같이 담는다 — 다시 열 때 풀리면 고지 없는 글이 복사된다(2026-12-29)
   const paidBox = h('input', { type: 'checkbox' });
-  paidBox.checked = !!(mem.compliance && mem.compliance.paid);
+  paidBox.checked = comp.paid;
   const ownBox = h('input', { type: 'checkbox' });
-  ownBox.checked = !!(mem.compliance && mem.compliance.ownMoney);
-  const seEl = h('input', { type: 'text', value: (mem.compliance && mem.compliance.blogseTopic) || '', placeholder: '예: 이번 주 절약 습관 (없으면 비움)', autocomplete: 'off' });
+  ownBox.checked = comp.ownMoney;
+  const seEl = h('input', { type: 'text', value: comp.blogseTopic, placeholder: '예: 이번 주 절약 습관 (없으면 비움)', autocomplete: 'off' });
   const noticeLine = h('p', { class: 'st-hint' });
 
+  let compNo = 0;
   function syncCompliance() {
-    mem.compliance = { paid: paidBox.checked, ownMoney: ownBox.checked, blogseTopic: seEl.value.trim() };
-    noticeLine.textContent = paidBox.checked
+    Object.assign(comp, { paid: paidBox.checked, ownMoney: ownBox.checked, blogseTopic: seEl.value.trim() });
+    saveMaterials();
+    paintNotice();
+    const no = ++compNo;   // 이미 띄운 글도 다시 조립한다. 연달아 누르면 마지막 것만 그린다
+    if (mem.kit) showKit(out, ctx, ui, mem.kitFrom || m, mem.blogDraft, () => no !== compNo).catch(() => {});
+  }
+  function paintNotice() {
+    noticeLine.textContent = comp.paid
       ? '본문 맨 앞에 표시 문구가 자동으로 들어갑니다: ' + DISCLOSURE_TEXT
       : '대가를 받지 않은 직접 결제·방문 글이면 [내돈내산 인증] 단계가 자동으로 붙습니다(글감·블로그씨·미션위젯 포함).';
   }
-  [paidBox, ownBox].forEach((el) => el.addEventListener('change', syncCompliance));
-  seEl.addEventListener('input', syncCompliance);
-  syncCompliance();
+  [paidBox, ownBox, seEl].forEach((el) => el.addEventListener('change', syncCompliance));
+  paintNotice();
 
   actions.appendChild(h('div', { class: 'panel', style: 'margin-bottom:10px' },
     h('h3', null, '공개 표시 · 네이버 기능'),
@@ -1104,13 +1133,8 @@ function paintBlog(actions, out, ctx, ui) {
   free.addEventListener('click', async () => {
     free.disabled = true;
     try {
-      const kit = await signKit(buildBlogKit({ materials: m, links: m.links || [], title: seoTitleOf(), compliance: mem.compliance, blogseTopic: mem.compliance.blogseTopic }));
-      mem.kit = kit;
-      mem.blogDraft = null;
-      mem.blogCardId = mem.cardId;
-      mem.blogPaint++;
-      ui.out.replaceChildren();
-      paintKit(out, ctx, kit, ui);
+      const kit = await showKit(out, ctx, ui, m, null);
+      if (!kit) return;
       if (mem.cardId) {
         await saveMaterialsToStudio(ctx, 'blog', { kit: { titles: kit.titles, captions: kit.captions, photo_plan: kit.photo_plan, outro: kit.outro } })
           .catch(() => {});
@@ -1146,7 +1170,7 @@ function paintBlog(actions, out, ctx, ui) {
   const reload = h('button', { class: 'ghost-btn sm', type: 'button', text: '🔄 저장된 초안 불러오기' });
   reload.addEventListener('click', async () => {
     if (!mem.cardId) { toast('아직 카드가 없습니다 — 먼저 초안을 만들어 주세요', 'err'); return; }
-    if (mem.busy['draft-blog']) { toast('초안을 만드는 중입니다 — 끝나면 여기에 바로 나옵니다', ''); return; }
+    if (jobOf('draft-blog')) { toast('초안을 만드는 중입니다 — 끝나면 여기에 바로 나옵니다', ''); return; }
     reload.disabled = true;
     try {
       const draft = await loadBlogDraft(ctx, ui, out, mem.cardId);
@@ -1179,18 +1203,25 @@ async function loadBlogDraft(ctx, ui, out, id, quiet) {
   const st = readStudio((res && res.data && res.data.payload) || {});
   const draft = (st.formats.blog && (st.formats.blog.draft || st.formats.blog.ai)) || null;
   if (!draft) return null;
-  if (mem.cardId !== id) return draft;
-  if (quiet && (mem.busy['draft-blog'] || mem.blogPaint !== at || JSON.stringify(mem.blogDraft) === JSON.stringify(draft))) return draft;
+  if (mem.cardId !== id) return draft;   // 읽는 사이 다른 카드로 바꿨다
+  const late = () => !!quiet && (!!jobOf('draft-blog') || mem.blogPaint !== at);
+  if (late() || (quiet && JSON.stringify(mem.blogDraft) === JSON.stringify(draft))) return draft;
   const saved = materialsFromStudio(st.studio);
-  const m = saved.content.memo.trim() ? saved : mem.materials;
-  const kit = await signKit(buildBlogKit({ materials: m, links: mem.materials.links || [], title: seoTitleOf(), compliance: mem.compliance, blogseTopic: mem.compliance.blogseTopic }));
-  if (quiet && (mem.busy['draft-blog'] || mem.blogPaint !== at)) return draft;
-  mem.kit = kit;
-  mem.blogDraft = draft;
-  mem.blogCardId = id;
-  mem.blogPaint++;
-  paintKit(out, ctx, kit, ui, draft);
+  await showKit(out, ctx, ui, saved.content.memo.trim() ? saved : mem.materials, draft, late);
   return draft;
+}
+
+/**
+ * 붙여넣기 키트를 조립해 결과 칸에 그린다. 공개 표시(협찬·내돈내산)는 언제나 지금 화면의 값으로 넣는다.
+ * 그사이 다른 작업이나 화면으로 옮겼거나 stale() 이면 그리지 않고 null.
+ */
+async function showKit(out, ctx, ui, from, draft, stale) {
+  const now = mem.materials;
+  const kit = await signKit(buildBlogKit({ materials: from, links: now.links || [], title: seoTitleOf(), compliance: now.compliance, blogseTopic: now.compliance.blogseTopic }));
+  if (mem.materials !== now || !out.isConnected || (stale && stale())) return null;
+  Object.assign(mem, { kit: kit, kitFrom: from, blogDraft: draft || null, blogCardId: mem.cardId, blogPaint: mem.blogPaint + 1 });
+  paintKit(out, ctx, kit, ui, draft);
+  return kit;
 }
 
 /** 복사·저장되는 본문에 공개 표시 규칙을 적용한다 — 평문 키트 말고 따로 조립하는 본문(내 스타일·2줄 호흡)용. */
@@ -1423,15 +1454,16 @@ function paintVideo(actions, out, ctx, ui) {
 async function loadCardDraft(ctx, ui) {
   const { api } = ctx;
   const id = mem.cardId;
-  if (!id || !api || mem.busy['draft-video']) return;   // 맡긴 대본이 있으면 끝났을 때 그린다
+  if (!id || !api) return;
   try {
     const res = await api.getContentDetail(id);
-    if (mem.cardId !== id || mem.busy['draft-video']) return;   // 읽는 사이 다른 카드로 바꿨거나 새로 맡겼다
+    if (mem.cardId !== id) return;   // 읽는 사이 다른 카드로 바꿨다
     const payload = (res && res.data && res.data.payload) || {};
     const st = readStudio(payload);
     const draft = (st.video && st.video.draft) || null;
     const product = (st.studio && st.studio.product) || null;
     if (product && product.track) mem.track = String(product.track);
+    if (jobOf('draft-video')) return;   // 맡긴 대본이 있으면 끝났을 때 그린다
     if (!draft || !Array.isArray(draft.captions) || !draft.captions.length) return;
     if (mem.draftCardId === id && JSON.stringify(mem.draft) === JSON.stringify(draft)) return;
     mem.draft = draft;
@@ -1620,10 +1652,10 @@ function paintNormalVideo(host, out, ctx, ui) {
   const onScript = async (id) => {
     try {
       const res = await api.getContentDetail(id);
-      if (mem.cardId !== id) return;   // 읽는 사이 다른 카드로 바꿨다
       const payload = (res && res.data && res.data.payload) || {};
-      const draft = (readStudio(payload).formats.video || {}).draft || null;
-      if (!draft) { toast('카드에 대본이 아직 없습니다', 'err'); return; }
+      const video = readStudio(payload).formats.video || {};
+      const draft = video.draft || null;
+      if (!draft) { if (mem.cardId === id) toast('카드에 대본이 아직 없습니다', 'err'); return; }
       // ④ 완제품 오더가 자막을 굽도록 production 에 넣는다(USER 대본은 그대로)
       const production = Object.assign({}, payload.production || {}, {
         captions: draft.captions || [], narration: draft.narration || [], script: draft.script || null,
@@ -1631,15 +1663,15 @@ function paintNormalVideo(host, out, ctx, ui) {
         hook: draft.hook || null, hook_sub: draft.hook_sub || null,
         from: 'studio-draft', updated_at: new Date().toISOString()
       });
-      await api.updateContent({ content_id: id, expected_version: res.data.version, patch: { production: production }, patch_mode: 'deep' }).catch(() => {});
       // 제작 스텝퍼의 훅 칸이 비어 있으면 대본이 뽑은 훅으로 채운다(내가 쓴 값이 있으면 그게 이긴다 — 덮지 않는다).
-      try {
-        const vs = readStudio(payload).formats.video || {};
-        const preset = {};
-        if (draft.hook && !String(vs.hook || '').trim()) preset.hook = draft.hook;
-        if (draft.hook_sub && !String(vs.hook_sub || '').trim()) preset.hook_sub = draft.hook_sub;
-        if (Object.keys(preset).length) await saveMaterialsToStudio(ctx, 'video', preset);
-      } catch (e) { /* 훅 자동 채우기는 실패해도 대본 저장은 끝난 상태다 */ }
+      const preset = {};
+      if (draft.hook && !String(video.hook || '').trim()) preset.hook = draft.hook;
+      if (draft.hook_sub && !String(video.hook_sub || '').trim()) preset.hook_sub = draft.hook_sub;
+      const patch = { production: production };
+      if (Object.keys(preset).length) patch.studio = { formats: { video: preset } };
+      /* 담는 곳은 언제나 대본을 맡긴 그 카드다. 화면에 그리는 것은 아직 그 카드를 보고 있을 때만(2026-12-29) */
+      await api.updateContent({ content_id: id, expected_version: res.data.version, patch: patch, patch_mode: 'deep' }).catch(() => {});
+      if (mem.cardId !== id || !out.isConnected) return;
       mem.draft = draft;
       mem.draftCardId = id;
       paintScriptBox(out, ctx, draft, m);
@@ -1669,13 +1701,15 @@ function paintNormalVideo(host, out, ctx, ui) {
       if (blocking.length) { toast(blocking[0].text, 'err'); return; }
     } else if (!planOf(m.photos).enough) { toast(photoPlanLine(planOf(m.photos)), 'err'); return; }
     renderBtn.disabled = true;
+    const still = holdWork();
     try {
       const id = await ensureCard(ctx, 'video', ui);
       // 카드에 이미 저장된 글자 디자인(시리즈 포함)이 있으면 그 값을 오더에 지킨다.
       let cardPayload = {};
       try { const res = await api.getContentDetail(id); cardPayload = (res && res.data && res.data.payload) || {}; } catch (e) { cardPayload = {}; }
-      const plan = planOf((mem.materials.photos || []).filter((p) => p.uploaded));   // 고른 길이에 맞는 장수만, 역할마다 한 장씩 먼저
-      const draft = mem.draft || null;
+      still();
+      const plan = planOf(m.photos.filter((p) => p.uploaded));   // 고른 길이에 맞는 장수만, 역할마다 한 장씩 먼저
+      const draft = mem.draftCardId === id ? mem.draft : null;
       const titleText = [String(m.content.region_dong || '').trim(), String(m.place.name || '').trim()].filter(Boolean).join(' ').trim();
       const wantNarrate = vo && vo.narrate === true;
       const wantBgm = (vo && vo.bgm === 'none') ? '' : pickBgmName(vo && vo.bgm, bgmLibrary || []);
@@ -1713,7 +1747,7 @@ function paintNormalVideo(host, out, ctx, ui) {
       const pickedSum = mediaSummary(picked);
       const notes = photoRenderNotes(payload, {
         bgm: vo && vo.bgm === 'none' ? 'none' : wantBgm, bgmLibrary: bgmLibrary || [], narrate: wantNarrate,
-        seconds: !picked.length ? photoRenderSeconds(payload) : (pickedSum.unknownVideos ? 0 : Math.round(pickedSum.totalSec * 10) / 10)
+        seconds: !picked.length ? photoRenderSeconds(payload) : (pickedSum.unknownVideos ? 0 : pickedSum.totalSec)
       });
       const warnings = notes.filter((n) => n.level === 'warn');
       /* 굽는 데 몇 분이 걸린다 — 보낸 뒤가 아니라 보내기 전에 묻는다(2026-12-29) */

@@ -352,8 +352,9 @@ export function photoRenderOrder(input) {
     if (cues.length) out.narration = applyToneToCues(cues, i.tone);
     out.narrate = true;
   } else if (Number(i.lengthSec) > 0 && images.length) {
+    /* 0.01초 자리에서 올린다. 반올림하면 사진 9장이 14.97초가 돼 15초 기준에 걸린다(2026-12-29) */
     const each = (Number(i.lengthSec) + PHOTO_XFADE * (images.length - 1)) / images.length;
-    out.photo_seconds = Math.max(1, Math.min(15, Math.round(each * 100) / 100));
+    out.photo_seconds = Math.max(1, Math.min(15, Math.ceil(each * 100) / 100));
   }
   // 디자인 — 시리즈면 프리셋을 적용한 값을, 아니면 카드에 이미 있던 값을 그대로 싣는다.
   const designOut = series
@@ -377,7 +378,7 @@ export function photoRenderSeconds(order) {
     const said = cues.slice(k * per, (k + 1) * per).reduce((a, q) => a + cueSpan(q), 0);
     total += Math.min(15, said > 0 ? Math.max(2, said + 0.3) : (p.photo_seconds || (cues.length ? 1 : 2)));
   }
-  return Math.round((total - PHOTO_XFADE * (n - 1)) * 10) / 10;
+  return Math.round((total - PHOTO_XFADE * (n - 1)) * 100) / 100;
 }
 
 /**
@@ -403,7 +404,10 @@ export function photoRenderNotes(payload, opts) {
   /* 지금 영상 기준(2026-12-29) — 어긋나면 검수에서 돌아온다 */
   if (!p.narrate && o.narrate) out.push({ level: 'warn', text: '대본이 없어 목소리 없이 나갑니다. [대본·자막·내레이션 만들기]를 먼저 누르세요.' });
   else if (!p.narrate && p.bgm) out.push({ level: 'warn', text: '목소리를 껐습니다. 지금 기준은 한국어 목소리가 꼭 들어가야 합니다.' });
-  if (o.seconds && (o.seconds < 15 || o.seconds > 20.5)) out.push({ level: 'warn', text: '예상 길이가 ' + o.seconds + '초입니다. 지금 기준은 15~20초입니다.' });
+  if (o.seconds && (o.seconds < 15 || o.seconds > 20.5)) {
+    const shown = (o.seconds < 15 ? Math.floor(o.seconds * 10) : Math.round(o.seconds * 10)) / 10;   // 14.97초를 '15초'라고 적으면 왜 막는지 알 수 없다
+    out.push({ level: 'warn', text: '예상 길이가 ' + shown + '초입니다. 지금 기준은 15~20초입니다.' });
+  }
   if (!p.bgm && !p.narrate) {
     out.push({ level: 'warn', text: '지금 설정이면 음악도 내레이션도 없는 무음 영상이 됩니다 — 자막만 남습니다.' });
   }
@@ -493,7 +497,8 @@ export function emptyMaterials() {
     concept: defaultConcept(),
     /* 15초 · 목소리 켜짐 = 지금 영상 기준(docs/VIDEO_V3_TREND_STANDARD_v1.md §1, 2026-12-29) */
     video: { length_sec: 15, mv: defaultMv(), narrate: true, bgm: '', bgm_volume_db: -18, karaoke: KARAOKE_DEFAULT, platform: 'all', platform_choice: 'all', media: [], media_caption_size: 'md', media_karaoke: false },
-    knowhow: {}   // 사람이 고른 노하우 { blog: [번호], video: [번호] } — 없으면 자동으로 고른다(js/knowhow.js)
+    knowhow: {},   // 사람이 고른 노하우 { blog: [번호], video: [번호] } — 없으면 자동으로 고른다(js/knowhow.js)
+    compliance: { paid: false, ownMoney: false, blogseTopic: '' }   // 공개 표시(협찬·내돈내산)와 블로그씨 주제
   };
 }
 
@@ -509,6 +514,8 @@ export function normalizeMaterials(raw) {
     video: Object.assign(base.video, m.video && typeof m.video === 'object' ? m.video : {}),
     knowhow: {}
   };
+  const comp = m.compliance && typeof m.compliance === 'object' ? m.compliance : {};
+  out.compliance = { paid: comp.paid === true, ownMoney: comp.ownMoney === true, blogseTopic: String(comp.blogseTopic || '') };
   ['blog', 'video'].forEach((f) => { if (m.knowhow && Array.isArray(m.knowhow[f])) out.knowhow[f] = m.knowhow[f].map(String); });
   const len = Number(out.video.length_sec);
   out.video.length_sec = VIDEO_LENGTHS.indexOf(len) >= 0 ? len : 15;
@@ -1288,7 +1295,8 @@ export function studioMaterials(materials) {
       return row;
     }),
     video_options: Object.assign({}, m.video),   // 길이·소리·고른 영상 순서 — 카드를 다시 열 때 그대로 돌아오게(2026-12-29)
-    knowhow: m.knowhow
+    knowhow: m.knowhow,
+    compliance: m.compliance
   };
 }
 
@@ -1305,7 +1313,8 @@ export function mergeMaterialsIntoStudio(studio, materials, notes) {
     content: m.content,
     media: m.media,
     video_options: m.video_options,
-    knowhow: m.knowhow
+    knowhow: m.knowhow,
+    compliance: m.compliance
   });
 }
 
@@ -1320,6 +1329,7 @@ export function materialsFromStudio(studio) {
     delete out.concept.hint_user;
   }
   out.knowhow = s.knowhow;
+  out.compliance = s.compliance;
   if (s.content && typeof s.content === 'object') out.content = Object.assign(out.content, s.content);
   if (Array.isArray(s.media)) {
     out.photos = s.media.filter((x) => x && (x.kind === 'photo' || x.kind === 'PHOTO' || !x.kind))

@@ -193,7 +193,12 @@ export class ContentHubApi {
 
   listContents(filters = {}) { return this.post('list_contents', filters); }
 
-  getContentDetail(contentId) { return this.post('get_content_detail', { content_id: contentId }); }
+  /** 카드 한 장. 서버가 내용을 못 읽으면 payload._error 로 온다 — 빈 카드로 알고 저장하면 있던 글을 지우므로 실패로 돌린다(2026-12-29). */
+  async getContentDetail(contentId) {
+    const res = await this.post('get_content_detail', { content_id: contentId });
+    if (((res.data || {}).payload || {})._error) throw new ApiError('ERR_PAYLOAD_READ', '카드 내용을 읽지 못했어요. 잠시 뒤 다시 열어 주세요.', {}, 500);
+    return res;
+  }
 
   createContent(data, action) {
     return this.post('create_content', data, action ? action.key : null);

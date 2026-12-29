@@ -3846,6 +3846,20 @@ console.log('\n[8m] 4채널 링크 가드레일 — 기록 없는 LINKED 는 서
     getFileById: () => ({ setContent: () => {}, getBlob: () => ({ getDataAsString: () => '{}' }) })
   });
 
+  /* 드라이브가 잠깐 답을 못 하면 카드 내용을 빈 것으로 보고 덮어써서, 그 카드의 글·재료가 모두 사라졌다(2026-12-29) */
+  {
+    const good = G.ctx.DriveApp; const writes = []; const was = values[1].slice();
+    const file = (text) => ({ getFileById: () => ({ setContent: (t) => { writes.push(JSON.parse(t)); }, getBlob: () => { if (text === null) throw new Error('Service error: Drive'); return { getDataAsString: () => text }; } }) });
+    const send = () => callHandler(G.ctx, 'handleUpdateContent_', ss, { content_id: 'DY-1', expected_version: 1, category: '카페', patch: { memo: '새 메모' } }, { clientId: 't' });
+    G.ctx.DriveApp = Object.assign({}, good, file(null));
+    const lost = send();
+    ok('카드 파일을 못 읽으면 저장하지 않는다', lost.code === 'ERR_PAYLOAD_READ' && writes.length === 0 && values[1].join() === was.join(), [lost, writes]);
+    ok('지워진 것이 없다고 말한다', /지워진 것은 없/.test(lost.message || ''), lost.message);
+    G.ctx.DriveApp = Object.assign({}, good, file('{"blog":{"body":"쓴 글"}}'));
+    ok('다시 누르면 있던 글 옆에 담긴다', send().ok && writes.length === 1 && writes[0].blog.body === '쓴 글' && writes[0].memo === '새 메모', writes);
+    G.ctx.DriveApp = good; values[1] = was;
+  }
+
   const r1 = callHandler(G.ctx, 'handleUpdateContent_', ss, { content_id: 'DY-1', expected_version: 1, status: 'LINKED' }, { clientId: 't' });
   eq('기록이 빈 카드의 LINKED 는 ERR_LINK_INCOMPLETE', r1.code, 'ERR_LINK_INCOMPLETE');
   ok('거절 이유가 어느 채널인지 말해 준다', /쇼츠\(주소 없음\)/.test(r1.message || '') && /릴스|클립/.test(r1.message || ''), r1.message);
@@ -4359,6 +4373,29 @@ console.log('\n[IG] 인스타 카드뉴스 초안 (gas/IgCardDraft.gs) — 선�
     ok('다시 쓰기에 적은 이유가 다음 초안에 들어간다', /지난 초안에서 고칠 점/.test(sent) && sent.indexOf('3장 가격이 틀렸어요') >= 0);
     ok('답 하나를 60초 넘게 기다리지 않는다', req.opts.timeoutSeconds === 60, req.opts.timeoutSeconds);
     ok('짧은 글이라 생각은 짧게, 답 길이는 넉넉히', req.body.generationConfig.thinkingConfig.thinkingLevel === 'LOW' && req.body.generationConfig.maxOutputTokens >= 4096, req.body.generationConfig.maxOutputTokens);
+  }
+  /* 사람이 쓴 피드 글 (2026-12-29) — AI 가 한 번 실패한 카드에 직접 캡션을 적으면, 밤 실행이 그 글을 AI 초안으로 바꿨다. */
+  {
+    const S = setUp();
+    const mine = { title: '', body: '내가 쓴 캡션', hashtags: ['#봉명동'] };
+    S.fx.payload1.setContent(JSON.stringify({ version: 1, blog: { body: '봉명동 삼겹살집.' }, ig_feed: mine }));
+    const r = runDraft(S.g.ctx, S.fx.ss, {});
+    ok('직접 쓴 피드 글은 AI 초안으로 덮지 않는다', r.ok && r.data.drafted.every((x) => x.content_id !== 'DY-1') && JSON.stringify(JSON.parse(S.world.files.get(S.fx.payload1.id).text).ig_feed) === JSON.stringify(mine), r.ok && r.data);
+    eq('그 카드는 AI 대기에서 뺀다(매일 밤 다시 고르지 않게)', cellOf(S.fx, 'DY-1', 'ig_feed_status'), '');
+    ok('AI 를 부르지도, 오류로 남기지도 않는다', S.g.env.fetched.every((f) => !/봉명동 삼겹살집/.test(f.body.contents[0].parts[0].text)) && r.data.failed.every((x) => x.content_id !== 'DY-1') && !S.g.env.props.get('IG_CARD_CLAIM_DY-1'), r.ok && r.data);
+  }
+  {
+    const S = setUp();
+    S.g.env.setFetchReply(() => {
+      S.fx.payload1.setContent(JSON.stringify({ version: 2, blog: { body: '봉명동 삼겹살집.' }, ig_feed: { body: '만드는 사이 쓴 캡션' } }));
+      return geminiReply(6);
+    });
+    const r = runDraft(S.g.ctx, S.fx.ss, { content_id: 'DY-1' });
+    const D = setUp(); const kept = D.fx.payload1.text;
+    D.g.env.setFetchReply(() => { D.fx.payload1.getBlob = () => { throw new Error('Service error: Drive'); }; return geminiReply(6); });
+    const rd = runDraft(D.g.ctx, D.fx.ss, { content_id: 'DY-1' });
+    ok('저장 직전에 카드 파일을 못 읽으면 글을 지우지 않고 다음에 다시 한다', rd.ok && rd.data.failed.length === 1 && rd.data.failed[0].code === 'ERR_PAYLOAD_READ' && D.fx.payload1.text === kept && cellOf(D.fx, 'DY-1', 'ig_feed_status') === 'queued', [rd.ok && rd.data, D.fx.payload1.text.slice(0, 80)]);
+    ok('AI 가 만드는 사이에 쓴 글도 덮지 않는다', r.ok && r.data.drafted.length === 0 && JSON.parse(S.world.files.get(S.fx.payload1.id).text).ig_feed.body === '만드는 사이 쓴 캡션' && cellOf(S.fx, 'DY-1', 'ig_feed_status') === '', [r.ok && r.data, cellOf(S.fx, 'DY-1', 'ig_feed_status')]);
   }
   {
     const S = setUp();

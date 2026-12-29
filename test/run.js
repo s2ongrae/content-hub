@@ -1346,7 +1346,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('studio: innerHTML/outerHTML/insertAdjacentHTML/document.write 0건', !/innerHTML|outerHTML|insertAdjacentHTML|document\.write/.test(cs + sl + sc));
     ok('studio: 웹앱 주소·토큰 값이 없다', !/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,}|\bcq_[A-Za-z0-9]{8,}|xox[bp]-/.test(cs + sl + sc));
     ok('studio: 사진 미리보기는 로컬 ObjectURL(드라이브 URL 을 img src 에 넣지 않는다)', /URL\.createObjectURL/.test(cs) && !/src.*drive\.google/.test(cs));
-    ok('studio: 오더 보내기는 1회 1개로 잠긴다(mem.busy)', /mem\.busy\[key\]/.test(cs));
+    ok('studio: 오더 보내기는 1회 1개로 잠긴다(mem.busy)', /if \(mem\.busy\[slot\]\)/.test(cs));
     ok('studio: hub_order_status 15초 폴링 · 탭 숨김이면 쉰다', /POLL_MS = 15000/.test(cs) && /document\.hidden/.test(cs) && /line\.isConnected/.test(cs));
     ok('studio: 실패 문구 3종은 js/uiState.js 한 곳에서 나온다', /shortErrorText/.test(sl) && /시간 초과/.test(fs.readFileSync(path.join(ROOT, 'js', 'uiState.js'), 'utf8')) && /동시 수정/.test(fs.readFileSync(path.join(ROOT, 'js', 'uiState.js'), 'utf8')));
     ok('studio: 예전 화면을 지우지 않았다(create-view 는 #/create/legacy 로 마운트)', fs.existsSync(path.join(ROOT, 'js', 'create-view.js')) && /create\/legacy/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8')));
@@ -1492,7 +1492,6 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     // 대본 AI 가 뽑은 질문형 훅 → 제작 스텝퍼 훅 칸(2026-11-21)
     const csSrc = fs.readFileSync(path.join(ROOT, 'js', 'createStudio.js'), 'utf8');
     ok('대본 결과의 훅·보조 글자를 카드 production 에 남긴다', /hook: draft\.hook \|\| null/.test(csSrc) && /hook_sub: draft\.hook_sub \|\| null/.test(csSrc));
-    ok('스텝퍼 훅 칸이 비었을 때만 대본 훅으로 채운다(내 값은 안 덮는다)', /if \(draft\.hook && !String\(vs\.hook \|\| ''\)\.trim\(\)\) preset\.hook = draft\.hook/.test(csSrc) && /saveMaterialsToStudio\(ctx, 'video', preset\)/.test(csSrc));
   } catch (err) {
     ok('채널 영상 템플릿 시험', false, (err && err.stack) || err);
   }
@@ -5910,8 +5909,10 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     const api35 = new AM.ContentHubApi();
     const posts = [];
     api35.post = async (action, body) => { posts.push([action, body]); return { ok: true, data: {} }; };
-    api35.getContentDetail = async () => ({ data: { version: 5 } });
     const codeOf = async (fn) => { try { await fn(); return ''; } catch (e) { return e.code; } };
+    const lost35 = Object.assign(new AM.ContentHubApi(), { post: async () => ({ ok: true, data: { version: 3, payload: { _error: 'payload 파일을 읽지 못했습니다: Service error: Drive' } } }) });
+    ok('서버가 카드 내용을 못 읽었으면 빈 카드로 넘기지 않는다(다음 저장이 글을 지운다)', await codeOf(() => lost35.getContentDetail('B1')) === 'ERR_PAYLOAD_READ');
+    api35.getContentDetail = async () => ({ data: { version: 5 } });
     ok('점수 없이 승인하면 보내지 않는다', await codeOf(() => api35.quickApprove('B1', {})) === 'ERR_TOS_REVIEW_REQUIRED' && posts.length === 0);
     ok('읽은 뒤 원고가 바뀌었으면 보내지 않는다', await codeOf(() => api35.quickApprove('B1', { score: 91, expectedVersion: 4 })) === 'ERR_VERSION_CONFLICT' && posts.length === 0);
     await api35.quickApprove('B1', { score: 91, expectedVersion: 5 });
@@ -6046,9 +6047,13 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
       ok('못 만든 이유를 코드 없이 말한다', ['SKIPPED_429', 'SKIPPED_NO_API_KEY', 'NO_QUEUED', 'RATE_LIMITED', 'ERR_NO_SHEET'].every((st) => { const t = DV.feedDraftProblem({ status: st, drafted: [], failed: [] }, 'PUBLISHED'); return t && !/[A-Z]{3}_|SKIPPED/.test(t); })
         && /개인정보/.test(DV.feedDraftProblem({ status: 'FAILED', failed: [{ code: 'ERR_BLOCKED_PII' }] }, 'REVIEW')) && DV.feedDraftProblem({ status: 'OK', drafted: [{}] }) === '');
 
+      ok('직접 쓴 글이 있어 안 만들었으면 그렇게 말한다', /직접 쓴 피드 글/.test(DV.feedDraftProblem({ status: 'OK', drafted: [], failed: [], skipped: 1, kept_own: 1 }, 'REVIEW')));
       const slides = [{ type: 'cover', kicker: '웨이팅', headline: '대기 30분', body: '' }, { type: 'quote', kicker: '한 줄', headline: '그래도 또 간다', body: '금요일 저녁' }, { type: 'cta', kicker: '', headline: '저장해 두세요', body: '' }];
       const edited = DV.textToSlides(DV.slidesToText(slides).replace('대기 30분', '대기 40분'), slides);
       ok('카드 글을 고쳐도 카드 종류가 남는다', edited.length === 3 && edited[0].headline === '대기 40분' && edited[0].type === 'cover' && edited[1].body === '금요일 저녁' && edited[1].kicker === '한 줄', edited);
+      const bar = [{ type: 'cover', headline: '점심 | 저녁 가격', body: '확인함' }, { type: 'body', headline: '영업시간', body: '11:00 | 21:00' }, { type: 'cta', headline: '저장', body: '' }];
+      const kept = DV.textToSlides(DV.slidesToText(bar).replace('저장', '저장해 두세요'), bar);
+      ok('안 고친 줄은 제목에 | 가 있어도 그대로다', kept[0].headline === '점심 | 저녁 가격' && kept[0].body === '확인함' && kept[1].body === '11:00 | 21:00' && kept[2].headline === '저장해 두세요', kept);
       ok('카드 수가 달라지면 종류를 다시 정하게 비운다', DV.textToSlides('하나\n둘\n\n셋\n넷', slides).length === 4 && DV.textToSlides('하나\n둘\n셋\n넷', slides).every((x) => x.type === ''));
 
       /* 실제로 눌러 보기 */
@@ -6096,6 +6101,14 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
       ok('캡션을 고쳐도 카드가 사라지지 않는다', saved && saved.patch.ig_feed.slides.length === 3 && saved.patch.ig_feed.slides[0].headline === '대기 40분' && saved.patch.ig_feed.caption === '고친 캡션' && saved.patch.ig_feed.kind === 'ig_card_draft' && saved.ig_carousel_count === 3, saved);
 
       calls.length = 0;
+      btn37(box, '고치기').click();
+      const long37 = all37(box, 'textarea')[0];
+      long37.value = '1\n2\n3\n4\n5\n6\n7\n8\n9';
+      btn37(box, '저장').click();
+      await tick37();
+      ok('카드가 8장을 넘으면 말없이 버리지 않고 알린다', calls.length === 0 && /8장까지/.test(box.textContent) && /9장/.test(box.textContent), box.textContent.slice(-160));
+
+      calls.length = 0;
       btn37(box, '다시 만들기').click();
       await tick37();
       ok('다시 만들 때는 고칠 점을 묻고 서버에 남긴다', asked === 1 && calls[0][0] === 'reject' && calls[0][1] === '3장 가격이 틀렸어요' && calls[1][0] === 'run', calls);
@@ -6114,6 +6127,16 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
       btn37(box2, '피드').click();
       btn37(box2, 'AI로 카드 만들기').click();
       await tick37();
+      calls.length = 0;
+      btn37(box2, '본문 붙여넣기').click();
+      all37(box2, 'textarea')[0].value = '내가 쓴 캡션';
+      btn37(box2, '저장').click();
+      await tick37();
+      ok('AI 가 실패한 뒤 직접 쓰면 AI 대기에서 뺀다(밤에 덮어쓰지 않게)', calls.length === 1 && calls[0][1].ig_feed_status === '' && calls[0][1].patch.ig_feed.body === '내가 쓴 캡션', calls);
+      const box3 = open({ blog }, { status: 'REVIEW', ig_feed_status: 'queued' }, 'ig_feed');
+      btn37(box3, 'AI로 카드 만들기').click();
+      await tick37();
+      box2.replaceChildren(box3);
       ok('못 만들면 이유를 남기고 다시 누를 수 있다', /이번 달 무료 사용 확인/.test(box2.textContent) && !btn37(box2, 'AI로 카드 만들기').disabled, box2.textContent.slice(-200));
 
       /* 승인 차례 */
@@ -6156,13 +6179,14 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     global.location = { hash: '#/create' };
     Object.defineProperty(global, 'navigator', { value: { clipboard: null }, configurable: true, writable: true });
     const cards = P.cards;
+    const deep = (a, b) => { Object.keys(b).forEach((k) => { a[k] = b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) ? deep(a[k] && typeof a[k] === 'object' ? a[k] : {}, b[k]) : b[k]; }); return a; };
     P.api = {
-      createContent: async (d) => { const id = 'DY-' + (++P.made); cards[id] = { version: 1, meta: { content_id: id, brand: d.brand, place_name: d.place_name }, payload: {} }; return { data: { content_id: id } }; },
+      createContent: async (d) => { do P.made += 1; while (cards['DY-' + P.made]); const id = 'DY-' + P.made; cards[id] = { version: 1, meta: { content_id: id, brand: d.brand, place_name: d.place_name }, payload: {} }; return { data: { content_id: id } }; },
       getContentDetail: async (id) => {
         if (!cards[id]) { const e = new Error('없는 카드'); e.code = 'ERR_NOT_FOUND'; throw e; }
         return { data: JSON.parse(JSON.stringify({ content_id: id, brand: cards[id].meta.brand, version: cards[id].version, meta: cards[id].meta, payload: cards[id].payload })) };
       },
-      updateContent: async (d) => { const k = cards[d.content_id]; k.version += 1; Object.assign(k.payload, d.patch || {}); if (d.place_name) k.meta.place_name = d.place_name; return { data: { version: k.version } }; },
+      updateContent: async (d) => { const k = cards[d.content_id]; k.version += 1; if (d.patch_mode === 'deep') deep(k.payload, d.patch || {}); else Object.assign(k.payload, d.patch || {}); if (d.place_name) k.meta.place_name = d.place_name; return { data: { version: k.version } }; },
       post: post || (async () => ({ data: {} }))
     };
     P.CS = await import('file://' + path.join(ROOT, 'js', 'createStudio.js') + '?v=' + tag);
@@ -6290,6 +6314,12 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
       ok('저장 중에 브랜드를 바꿔도 다른 브랜드 카드로 담기지 않는다', store['contenthub.studio.card.daejeon_youth'] === 'DY-2' && nameOf('DY-2') === '목걸이' && cards['DY-' + P.made].meta.brand === 'ppiyak_kimmary' && !cards['DY-' + P.made].payload.studio,
         [store['contenthub.studio.card.daejeon_youth'], nameOf('DY-2'), cards['DY-' + P.made]]);
       ok('만들던 카드는 그 브랜드에 남아 이어서 담을 수 있다', store['contenthub.studio.card.ppiyak_kimmary'] === 'DY-' + P.made, store['contenthub.studio.card.ppiyak_kimmary']);
+
+      const made38 = P.made;
+      ctx.applyBrand('ppiyak_kimmary');
+      await press('보드에 카드로 저장');
+      ok('돌아와 다시 담으면 그 카드에 담기고, 카드가 또 생기지 않는다', P.made === made38 && nameOf('DY-' + made38) === '메리 낮잠', [P.made, made38, nameOf('DY-' + made38)]);
+      ctx.applyBrand('daejeon_youth');
 
       /* 들어오는 길 — 새 콘텐츠·빠른 카드·카드 상세·상품 */
       const src38 = (f) => fs.readFileSync(path.join(ROOT, 'js', f), 'utf8');
@@ -6552,7 +6582,8 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
       const order = (n, o) => SL.photoRenderOrder(Object.assign({ contentId: 'X', images: shots(n), title: '가게', bgm: 'a.mp3', lengthSec: 15 }, o));
       const sec = (n, o) => SL.photoRenderSeconds(order(n, o));
       /* 값은 노트북 lib/kenburns.js planSegments 를 직접 돌려 얻었다(2026-12-29) */
-      eq('목소리가 없어도 고른 길이대로 나오게 장당 시간을 정한다', [5, 8, 11].map((n) => order(n).photo_seconds + '>' + sec(n)).join(), '3.24>15,2.14>15,1.64>15');
+      eq('목소리가 없어도 고른 길이대로 나오게 장당 시간을 정한다', [5, 8, 11].map((n) => order(n).photo_seconds + '>' + sec(n)).join(), '3.24>15,2.14>15.02,1.64>15.04');
+      ok('사진이 몇 장이든 15초보다 짧게 나오지 않는다', shots(25).every((x, i) => i < 4 || order(i + 1).photo_seconds * (i + 1) - 0.3 * i >= 14.9999), shots(25).map((x, i) => Math.round((order(i + 1).photo_seconds * (i + 1) - 0.3 * i) * 100) / 100).join());
       eq('목소리가 있으면 문장 길이가 정한다', [[11, 4], [11, 8], [5, 6]].map(([n, k]) => sec(n, { narrate: true, narration: said(k) })).join(), '20.2,17.4,16.7');
       const keyed = (n) => said(n).map(([start, end, text]) => ({ start, end, text }));
       ok('대본이 {start, end, text} 모양으로 와도 길이가 같다', sec(11, { narrate: true, narration: keyed(6), tone: 'plain' }) === sec(11, { narrate: true, narration: said(6) }) && sec(11, { narrate: true, captions: keyed(6) }) === 18.8, [sec(11, { narrate: true, narration: keyed(6) }), sec(11, { narrate: true, narration: said(6) })]);
@@ -6560,6 +6591,8 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
 
       const warn = (o, opt) => { const p = order(11, o); return SL.photoRenderNotes(p, Object.assign({ seconds: SL.photoRenderSeconds(p) }, opt)).filter((x) => x.level === 'warn').map((x) => x.text).join('\n'); };
       ok('기준에 맞으면 경고하지 않는다', warn({ narrate: true, narration: said(6) }, { narrate: true }) === '', warn({ narrate: true, narration: said(6) }, { narrate: true }));
+      const near = (secs) => SL.photoRenderSeconds({ images: ['a'], photo_seconds: secs });
+      ok('기준에 아주 조금 못 미쳐도 15초라고 하지 않는다', near(14.97) < 15 && SL.photoRenderSeconds({ images: ['a', 'b'], narrate: true, narration: [[0, 10.2, '가'], [10.2, 20.06, '나']] }) > 20.2, near(14.97));
       ok('목소리를 끄면 알린다', /목소리를 껐/.test(warn({})), warn({}));
       ok('목소리를 켰는데 대본이 없으면 그 이유를 말한다', /대본이 없어/.test(warn({ narrate: true }, { narrate: true })), warn({ narrate: true }, { narrate: true }));
       ok('기준보다 길거나 짧으면 몇 초인지 말한다', /30초.*15~20초/.test(warn({ lengthSec: 30 })) && /44초.*15~20초/.test(warn({}, { seconds: 44 })) && /10초.*15~20초/.test(warn({}, { seconds: 10 })), warn({ lengthSec: 30 }));
@@ -6788,6 +6821,171 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     } finally {
       Object.assign(api, real44);
       Object.assign(global, keep);
+    }
+  }
+
+  /* [45] 기다리는 사이 (2026-12-29) — 서버 답을 기다리는 동안 카드나 브랜드를 옮기면, 앞 작업의 결과가 뒤 작업에 붙거나 사라졌다. */
+  console.log('\n[45] 기다리는 사이 화면을 옮겨도 섞이거나 사라지지 않는다');
+  {
+    const wait45 = global.setTimeout; const url45 = [URL.createObjectURL, URL.revokeObjectURL];
+    let P = null;
+    try {
+      const sent = []; const state = {}; const uploaded = []; const wiped = []; const freed = []; let urls = 0; let slowOrder = null; let slowPart = null;
+      P = await studioPage('while-waiting-test', async (action, p) => {
+        if (action === 'hub_order') { sent.push(p); const id = 'Q-' + sent.length; if (slowOrder) await slowOrder; return { data: { order_id: id, status: 'PENDING' } }; }
+        if (action === 'upload_video_chunk') { if (slowPart) await slowPart; uploaded.push(p.content_id + ' ' + p.name); }
+        if (action === 'upload_video_delete') wiped.push(p.content_id + ' ' + p.name);
+        return { data: {} };
+      });
+      P.api.hubOrderStatus = async (id) => ({ status: state[id] || 'PENDING' });
+      global.setTimeout = (f, ms, ...a) => wait45(f, ms >= 2000 ? 20 : ms, ...a);
+      URL.createObjectURL = () => 'blob:' + (urls += 1); URL.revokeObjectURL = (u) => { freed.push(u); };
+      const { store, cards, ctx, api, CS, go, press, type, field, said, asks } = P;
+      const until = async (f) => { for (let i = 0; i < 60 && !f(); i += 1) await tick37(); return f(); };
+      const gate = () => { let open; const p = new Promise((r) => { open = r; }); return [p, open]; };
+      const lines = () => P.root.querySelectorAll('.st-order').map((x) => x.textContent);
+      const sees = (t) => P.root.textContent.indexOf(t) >= 0;
+      const pre = () => all37(P.root, 'pre').map((x) => x.textContent).join('\n');
+      const MAKE = '대본·자막·내레이션 만들기';
+      const card = (id, name, brand) => { cards[id] = { version: 1, meta: { content_id: id, brand: brand || 'daejeon_youth', place_name: name }, payload: { studio: { place: { name }, content: { memo: name + ' 이야기입니다. 대기 30분이었습니다.' }, media: [1, 2, 3, 4, 5, 6].map((n) => ({ name: 'p' + n + '.jpg', kind: 'photo', role: '음식', order: n, caption: '' })) } } }; };
+      const script = (id, t) => { cards[id].payload.studio.formats = { video: { hook_sub: '내가 쓴 보조 글자', draft: { captions: [[0, 2, t, 'hook']], narration: [[0, 2, t]], hook: t, hook_sub: '대본의 보조 글자' } } }; };
+      const tick = async (label, on) => { const el = all37(P.root, 'label').filter((l) => l.textContent.indexOf(label) >= 0).map((l) => all37(l, 'input')[0])[0]; el.checked = on; (el.listeners.change || []).forEach((f) => f({ target: el })); await tick37(); };
+      const ticked = (label) => all37(P.root, 'label').filter((l) => l.textContent.indexOf(label) >= 0).map((l) => all37(l, 'input')[0])[0].checked;
+      const PAID = '업체에서 제공받은';
+      card('DY-1', '미미삼겹'); card('DY-2', '달빛커피'); card('KM-1', '메리 낮잠', 'ppiyak_kimmary');
+
+      /* 맡긴 일은 카드의 것 */
+      await go('#/create/video?card=DY-1');
+      await press(MAKE);
+      await go('#/create'); await go('#/create/video?card=DY-1');
+      ok('같은 카드를 다시 열어도 맡긴 일이 보인다', lines().length === 1 && !!btn37(P.root, '결과 기다리는 중'), lines());
+      await press(MAKE);
+      ok('같은 일을 두 번 맡기지 않는다', sent.length === 1, sent.length);
+      await go('#/create/video?card=DY-2');
+      ok('다른 카드에는 그 줄이 보이지 않는다', lines().length === 0, lines());
+      await press(MAKE);
+      ok('다른 카드의 일은 따로 맡길 수 있다', sent.length === 2 && sent[1].content_id === 'DY-2' && lines().length === 1, [sent.length, said.slice(-1)]);
+      script('DY-1', '첫집 대본'); state['Q-1'] = 'DONE';
+      await go('#/create/video?card=DY-1');
+      ok('앞 카드의 결과는 그 카드로 돌아왔을 때 온다', await until(() => sees('첫집 대본')) && lines().length === 0, lines());
+
+      /* 보내는 몇 초 사이에 나갔다 온다 */
+      let [wait, open] = gate(); slowOrder = wait;
+      await go('#/create/blog?card=DY-1');
+      btn37(P.root, 'AI 초안 생성').click();
+      await until(() => sent.length === 3);
+      await go('#/create'); await go('#/create/blog');
+      slowOrder = null; open();
+      ok('오더를 보내는 사이 나갔다 와도 진행 줄이 나온다', await until(() => lines().length === 1) && !!btn37(P.root, '결과 기다리는 중'), lines());
+
+      /* 대본이 카드에 담기는 사이 다른 카드를 연다 */
+      await go('#/create/video?card=DY-1');
+      await press(MAKE);
+      const update = api.updateContent; [wait, open] = gate(); let held = 0;
+      api.updateContent = async (d) => { if (d.content_id === 'DY-1' && d.patch && d.patch.production) { held += 1; await wait; } return update(d); };
+      script('DY-1', '다시 쓴 첫집 대본'); script('DY-2', '둘째집 대본'); state['Q-4'] = 'DONE';
+      cards['DY-2'].payload.studio.product = { track: 'commerce' };
+      await until(() => held);
+      await go('#/create/video?card=DY-2');
+      state['Q-2'] = 'DONE';
+      await until(() => sees('둘째집 대본'));
+      ok('대본을 기다리던 상품 카드도 쇼핑커넥트 안내가 나온다', sees('쇼핑커넥트 태그 필수'));
+      open();
+      for (let i = 0; i < 6; i += 1) await tick37();
+      api.updateContent = update;
+      ok('다른 카드를 연 뒤 끝난 대본도 제 카드에는 담긴다', JSON.stringify((cards['DY-1'].payload.production || {}).captions || '').indexOf('다시 쓴') > 0, cards['DY-1'].payload.production);
+      ok('대본이 뽑은 첫 문장도 제 카드에 담기고, 내가 쓴 칸은 덮지 않는다', cards['DY-1'].payload.studio.formats.video.hook === '다시 쓴 첫집 대본' && cards['DY-1'].payload.studio.formats.video.hook_sub === '내가 쓴 보조 글자' && cards['DY-2'].payload.studio.formats.video.hook === '둘째집 대본', [cards['DY-1'].payload.studio.formats, cards['DY-2'].payload.studio.formats]);
+      await press('사진으로 완제품 렌더');
+      const last = sent[sent.length - 1];
+      ok('앞 가게의 대본 대신 이 가게의 대본이 영상에 실린다', last.type === 'content_render' && last.content_id === 'DY-2' && JSON.stringify(last).indexOf('첫집') < 0 && JSON.stringify(last).indexOf('둘째집 대본') > 0 && !sees('다시 쓴 첫집 대본'), JSON.stringify([last, said.slice(-3), sent.length]).slice(0, 900));
+
+      /* 아직 안 올린 사진 */
+      const pic = (n) => Object.assign(new Blob([n]), { name: n });
+      const pick = async (names) => { const el = all37(P.root, 'input').filter((x) => x.getAttribute('type') === 'file')[0]; el.files = names.map(pic); (el.listeners.change || []).forEach((f) => f({ target: el })); await tick37(); };
+      const thumbs = () => all37(P.root, 'img').length;
+      await go('#/create/video?new=1');
+      type('가게 이름', '새집');
+      await pick(['간판.jpg', '고기.jpg', '국수.jpg']);
+      ok('고른 사진이 보인다', thumbs() === 3, thumbs());
+      ctx.applyBrand('ppiyak_kimmary'); await tick37();
+      ok('다른 브랜드에는 그 사진이 없다', thumbs() === 0 && field('가게 이름').value !== '새집', [thumbs(), field('가게 이름').value]);
+      ctx.applyBrand('daejeon_youth'); await tick37();
+      ok('브랜드를 바꿨다 와도 아직 안 올린 사진이 남아 있다', thumbs() === 3 && field('가게 이름').value === '새집' && all37(P.root, 'img').every((x) => freed.indexOf(x.src || x.getAttribute('src')) < 0), [thumbs(), freed]);
+      const before = asks.length;
+      CS.handOffMaterials(ctx, 'ppiyak_kimmary', { place: { name: '고양이 방석' } }, 'KM-1');
+      await go('#/create/video');
+      ok('상품을 다른 브랜드로 넘겨도 이 브랜드의 사진은 그대로다', thumbs() === 3 && asks.length === before, [thumbs(), asks.slice(before)]);
+
+      /* 올리는 사이 사진 줄을 건드린다 */
+      [wait, open] = gate(); slowPart = wait;
+      btn37(P.root, '보드에 카드로 저장').click();
+      await until(() => Object.keys(cards).length === 4);
+      btn37(P.root, '30초').click();
+      all37(P.root, 'button').filter((b) => b.getAttribute('title') === '빼기')[0].click();   // 지금 올라가고 있는 사진
+      slowPart = null; open();
+      await until(() => /담았습니다|못/.test(said[said.length - 1] || '') && uploaded.length >= 3);
+      const made = cards['DY-' + P.made];
+      const create = api.createContent; [wait, open] = gate();
+      api.createContent = async (d) => { await wait; return create(d); };
+      await go('#/create/video?new=1');
+      type('가게 이름', '새집 2호');
+      btn37(P.root, '보드에 카드로 저장').click(); await tick37();
+      btn37(P.root, '새로 시작').click(); await tick37();
+      ok('카드가 만들어지는 동안에는 새로 시작하지 않고 기다리라고 한다', /담는 중/.test(said[said.length - 1]) && field('가게 이름').value === '새집 2호', [said.slice(-1), field('가게 이름').value]);
+      open();
+      await until(() => cards['DY-' + P.made] !== made && cards['DY-' + P.made].payload.studio);
+      api.createContent = create;
+      ok('기다리면 제 카드 번호로 담긴다', store['contenthub.studio.card.daejeon_youth'] === 'DY-' + P.made && cards['DY-' + P.made].payload.studio.place.name === '새집 2호', store['contenthub.studio.card.daejeon_youth']);
+      ok('올리는 사이 길이를 바꿔도 올라간 사진으로 남는다', made.payload.studio.media.length === 2 && made.payload.studio.media.every((x) => x.uploaded !== false), made.payload.studio.media);
+      ok('올리는 사이 뺀 사진은 담지 않고, 이미 올라간 것도 지운다', uploaded.length === 3 && wiped.length === 1 && wiped[0] === uploaded[0] && !made.payload.studio.media.some((x) => wiped[0].indexOf(x.name) > 0), [uploaded, wiped, made.payload.studio.media.map((x) => x.name)]);
+
+      /* 카드 내용을 못 읽었다 */
+      const detail45 = api.getContentDetail;
+      api.getContentDetail = async () => { throw Object.assign(new Error('카드 내용을 읽지 못했어요. 잠시 뒤 다시 열어 주세요.'), { code: 'ERR_PAYLOAD_READ' }); };
+      btn37(P.root, '보드에 카드로 저장').click(); await tick37(); await tick37();
+      api.getContentDetail = detail45;
+      ok('카드 내용을 못 읽으면 그 이유만 말한다(관리 탭으로 보내지 않는다)', said[said.length - 1] === '카드 내용을 읽지 못했어요. 잠시 뒤 다시 열어 주세요.', said.slice(-1));
+
+      /* 노하우는 이 브랜드 것만 */
+      store['contenthub.knowhow.v1'] = JSON.stringify([{ id: 'k1', brand: 'ppiyak_kimmary', title: '고양이 눈높이로 찍기', at: '2026-12-29T00:00:00Z' }, { id: 'k2', brand: 'daejeon_youth', title: '첫 문장에 대기 시간부터', at: '2026-12-29T00:00:00Z' }]);
+      await go('#/create/blog?card=DY-1');
+      const detail = api.getContentDetail; [wait, open] = gate(); held = 0;
+      api.getContentDetail = async (id) => { held += 1; await wait; return detail(id); };
+      type('방문 메모', '미미삼겹 이야기를 고쳤습니다.');
+      btn37(P.root, '보드에 카드로 저장').click();
+      await until(() => held);
+      api.getContentDetail = detail;
+      ctx.applyBrand('ppiyak_kimmary'); await go('#/create/video');   // 블로그가 없는 브랜드라 영상으로 옮겨 간다
+      open();
+      for (let i = 0; i < 6; i += 1) await tick37();
+      const hint = cards['DY-1'].payload.studio.concept.hint;
+      ok('담는 사이 브랜드를 바꿔도 다른 브랜드의 노하우가 섞이지 않는다', /대기 시간부터/.test(hint) && !/고양이/.test(hint), hint);
+
+      /* 다른 브랜드 카드 주소 */
+      await go('#/create/blog?card=DY-2');
+      await tick37();
+      ok('다른 브랜드의 블로그 카드를 열면 그 카드가 열린다', ctx.state.brand === 'daejeon_youth' && field('가게 이름').value === '달빛커피' && global.location.hash === '#/create/blog', [ctx.state.brand, global.location.hash]);
+
+      /* 협찬 표시 */
+      await press('바로 만들기');
+      ok('협찬이 아니면 고지를 넣지 않는다', pre().length > 0 && !/경제적 대가/.test(pre()));
+      await tick(PAID, true);
+      ok('결과를 띄운 뒤에 체크해도 그 글에 고지가 들어간다', await until(() => /경제적 대가/.test(pre())));
+      ok('협찬 표시도 카드에 담을 재료다', /아직 카드에 안 담았어요/.test(P.root.querySelector('.st-work').textContent), P.root.querySelector('.st-work').textContent);
+      await press('보드에 카드로 저장');
+      await go('#/create/blog?card=DY-1');
+      ok('다른 카드에는 협찬 표시가 따라가지 않는다', ticked(PAID) === false);
+      await go('#/create/blog?card=DY-2');
+      ok('카드를 다시 열어도 협찬 표시가 남는다', ticked(PAID) === true);
+      await press('바로 만들기');
+      ok('다시 연 카드의 글에도 고지가 들어간다', await until(() => /경제적 대가/.test(pre())));
+
+    } catch (err) {
+      ok('[45] 기다리는 사이 시험', false, (err && err.stack) || err);
+    } finally {
+      global.setTimeout = wait45;
+      [URL.createObjectURL, URL.revokeObjectURL] = url45;
+      if (P) P.close();
     }
   }
 

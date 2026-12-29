@@ -134,6 +134,7 @@ export function feedDraftProblem(result, status) {
   if (Array.isArray(d.drafted) && d.drafted.length) return '';
   const failed = Array.isArray(d.failed) && d.failed[0];
   if (failed) return aiSkipText(failed.code);
+  if (d.kept_own) return '직접 쓴 피드 글이 있어서 그대로 뒀어요.';
   if (d.status === 'NO_QUEUED') {
     return status === 'PUBLISHED' || status === 'DRAFTING'
       ? '서버를 새로 올린 뒤부터 이 단계의 카드로도 만들 수 있어요.'
@@ -149,11 +150,13 @@ export function slidesToText(slides) {
 
 /** 고친 글 → 카드. 장수가 그대로면 카드 종류·구역 이름을 살리고, 달라지면 자리에 맞게 다시 정하게 비운다. */
 export function textToSlides(text, before) {
-  const lines = String(text || '').split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 8);
+  const lines = String(text || '').split('\n').map((l) => l.trim()).filter(Boolean);
   const old = before || [];
   const same = lines.length === old.length;
   return lines.map((line, i) => {
-    const cut = line.indexOf('|');
+    /* 제목에 | 가 든 카드는 그 제목까지가 한 덩어리다. 첫 | 에서 자르면 안 고친 카드도 바뀐다(2026-12-29) */
+    const head = old.map((s) => String(s.headline || '')).find((t) => t.indexOf('|') >= 0 && (line === t || line.indexOf(t + ' |') === 0));
+    const cut = head ? head.length + 1 : line.indexOf('|');
     return {
       no: i + 1,
       type: same ? old[i].type || '' : '',
@@ -465,8 +468,8 @@ export function draftSection(ctx) {
       if (slides.length) {
         /* 카드뉴스 초안은 카드 글이 같이 있다 — 캡션만 고쳐도 카드가 사라지지 않게 합쳐서 저장한다 */
         const cards = textToSlides(slideIn.value, slides);
-        if (cards.length < 3) {
-          err.textContent = '카드는 3장부터 저장할 수 있어요.';
+        if (cards.length < 3 || cards.length > 8) {
+          err.textContent = (cards.length < 3 ? '카드는 3장부터' : '카드는 8장까지') + ' 저장할 수 있어요. 지금 ' + cards.length + '장이에요.';
           btn.disabled = false;
           btn.textContent = label;
           return;
@@ -475,6 +478,8 @@ export function draftSection(ctx) {
         extra = { ig_carousel_count: cards.length };
         // 돌려보낸 초안을 손으로 고쳤으면 다시 승인을 기다리게 한다
         if (String(meta.ig_feed_status || '') === 'queued') extra.ig_feed_status = 'draft_ready';
+      } else if (key === 'ig_feed' && String(meta.ig_feed_status || '') === 'queued' && (text || next.title)) {
+        extra = { ig_feed_status: '' };   // 직접 썼으면 AI 대기에서 뺀다. 남겨 두면 밤 실행이 AI 초안으로 덮어쓴다(2026-12-29)
       }
       try {
         await save({ [key]: next }, extra);

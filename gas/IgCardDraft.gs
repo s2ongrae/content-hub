@@ -317,6 +317,7 @@ function igCardRun_(req, ss) {
     let draft = null;
     try {
       const row = igCardRowObject_(headers, cand.values);
+      igCardKeepOwnText_(igCardPayloadDoc_(row));
       const source = igCardSourceOf_(row);
       const sendText = source.text + (source.fix ? '\n\n[지난 초안에서 고칠 점 — 꼭 반영한다]\n' + source.fix : '');
       const scrubbed = igCardScrub_(sendText);
@@ -383,7 +384,13 @@ function igCardRun_(req, ss) {
       });
     } catch (err) {
       const code = (err && err.code) || 'ERR_IG_CARD_DRAFT';
-      igCardRestore_(sheet, col, cand.rowIndex, contentId);
+      if (code === 'ERR_IG_CARD_OWN_TEXT') {
+        igCardRestore_(sheet, col, cand.rowIndex, contentId, '');   // 실패가 아니다 — 대기에서 빼서 밤마다 다시 고르지 않게
+        result.skipped += 1;
+        result.kept_own = (result.kept_own || 0) + 1;
+        continue;
+      }
+      igCardRestore_(sheet, col, cand.rowIndex, contentId, IG_CARD_STATUS_QUEUED_);
       result.failed.push({ content_id: contentId, code: code, message: sanitizeErrorDetail_((err && err.message) || '') });
       igCardLog_(ss, {
         brand: String(cand.values[col.brand] || ''), contentId: contentId, taskType: 'ig_card_draft',
@@ -508,14 +515,12 @@ function igCardSweepStale_(sheet, col) {
   return freed;
 }
 
-/** 실패한 카드를 queued 로 되돌린다(drafting 인 것만 — 사람이 그새 바꾼 값은 건드리지 않는다). */
-function igCardRestore_(sheet, col, rowIndex, contentId) {
+/** 못 만든 카드의 상태를 back 으로 돌린다(drafting 인 것만 — 사람이 그새 바꾼 값은 건드리지 않는다). */
+function igCardRestore_(sheet, col, rowIndex, contentId, back) {
   try {
     withWriteLock_(function () {
       const cur = String(sheet.getRange(rowIndex, col.ig_feed_status + 1).getValue() || '').trim();
-      if (cur === IG_CARD_STATUS_DRAFTING_) {
-        sheet.getRange(rowIndex, col.ig_feed_status + 1).setValue(IG_CARD_STATUS_QUEUED_);
-      }
+      if (cur === IG_CARD_STATUS_DRAFTING_) sheet.getRange(rowIndex, col.ig_feed_status + 1).setValue(back);
       PropertiesService.getScriptProperties().deleteProperty('IG_CARD_CLAIM_' + contentId);
     });
   } catch (ignoreRestoreErr) { /* 복구 실패는 아래 로그로만 남는다 */ }
@@ -533,6 +538,14 @@ function igCardTrackAllows_(brand) {
   const list = sets[b];
   if (!list) return false;                  // 모르는 브랜드는 만들지 않는다
   return list.indexOf('feed') >= 0;
+}
+
+/** 사람이 직접 쓴 피드 글이 있으면 멈춘다(2026-12-29) — AI 가 한 번 실패한 카드에 캡션을 직접 적으면, 밤 실행이 그 글을 덮어썼다. */
+function igCardKeepOwnText_(doc) {
+  const feed = (doc && doc.ig_feed) || {};
+  if (feed.kind === 'ig_card_draft') return;
+  const mine = ['title', 'body', 'text', 'script', 'caption', 'description'].some(function (k) { return typeof feed[k] === 'string' && feed[k].trim(); });
+  if (mine) throw createAppError_('ERR_IG_CARD_OWN_TEXT', '직접 쓴 피드 글이 있어 덮지 않았습니다.');
 }
 
 /**
@@ -808,10 +821,8 @@ function igCardSaveDraft_(sheet, headers, col, rowIndex, row, draft) {
   const contentId = cleanText_(row.content_id, 40);
   const payloadId = String(sheet.getRange(rowIndex, col.payload_file_id + 1).getValue() || '').trim();
 
-  let doc = {};
-  if (payloadId) {
-    try { doc = JSON.parse(DriveApp.getFileById(payloadId).getBlob().getDataAsString()) || {}; } catch (e) { doc = {}; }
-  }
+  const doc = payloadId ? readPayloadFile_(payloadId) : {};
+  igCardKeepOwnText_(doc);   // 만드는 사이에 사람이 썼을 수 있다
   doc.ig_feed = draft;
   doc.updated_at = formatKstIso_(new Date());
 
