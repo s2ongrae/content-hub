@@ -1651,31 +1651,36 @@ function paintNormalVideo(host, out, ctx, ui) {
   /* 대본·자막·내레이션(content_draft format:'video') */
   const onScript = async (id) => {
     try {
-      const res = await api.getContentDetail(id);
-      const payload = (res && res.data && res.data.payload) || {};
-      const video = readStudio(payload).formats.video || {};
-      const draft = video.draft || null;
-      if (!draft) { if (mem.cardId === id) toast('카드에 대본이 아직 없습니다', 'err'); return; }
-      // ④ 완제품 오더가 자막을 굽도록 production 에 넣는다(USER 대본은 그대로)
-      const production = Object.assign({}, payload.production || {}, {
-        captions: draft.captions || [], narration: draft.narration || [], script: draft.script || null,
-        // 대본 AI 가 뽑은 질문형 훅·무음 보조 글자(2026-11-21) — 제작 스텝퍼가 이어받는다.
-        hook: draft.hook || null, hook_sub: draft.hook_sub || null,
-        from: 'studio-draft', updated_at: new Date().toISOString()
-      });
-      // 제작 스텝퍼의 훅 칸이 비어 있으면 대본이 뽑은 훅으로 채운다(내가 쓴 값이 있으면 그게 이긴다 — 덮지 않는다).
-      const preset = {};
-      if (draft.hook && !String(video.hook || '').trim()) preset.hook = draft.hook;
-      if (draft.hook_sub && !String(video.hook_sub || '').trim()) preset.hook_sub = draft.hook_sub;
-      const patch = { production: production };
-      if (Object.keys(preset).length) patch.studio = { formats: { video: preset } };
+      let draft = null; let fail = null;
+      for (let i = 0; i < 3; i++) {   // 담는 순간 다른 저장과 겹치면 다시 읽어 담는다
+        const res = await api.getContentDetail(id);
+        const payload = (res && res.data && res.data.payload) || {};
+        const video = readStudio(payload).formats.video || {};
+        draft = video.draft || null;
+        if (!draft) { if (mem.cardId === id) toast('카드에 대본이 아직 없습니다', 'err'); return; }
+        // ④ 완제품 오더가 자막을 굽도록 production 에 넣는다(USER 대본은 그대로)
+        const production = Object.assign({}, payload.production || {}, {
+          captions: draft.captions || [], narration: draft.narration || [], script: draft.script || null,
+          // 대본 AI 가 뽑은 질문형 훅·무음 보조 글자(2026-11-21) — 제작 스텝퍼가 이어받는다.
+          hook: draft.hook || null, hook_sub: draft.hook_sub || null,
+          from: 'studio-draft', updated_at: new Date().toISOString()
+        });
+        // 제작 스텝퍼의 훅 칸이 비어 있으면 대본이 뽑은 훅으로 채운다(내가 쓴 값이 있으면 그게 이긴다 — 덮지 않는다).
+        const preset = {};
+        if (draft.hook && !String(video.hook || '').trim()) preset.hook = draft.hook;
+        if (draft.hook_sub && !String(video.hook_sub || '').trim()) preset.hook_sub = draft.hook_sub;
+        const patch = { production: production };
+        if (Object.keys(preset).length) patch.studio = { formats: { video: preset } };
+        fail = await api.updateContent({ content_id: id, expected_version: res.data.version, patch: patch, patch_mode: 'deep' }).then(() => null, (e) => e);
+        if (!fail || fail.code !== 'ERR_VERSION_CONFLICT') break;
+      }
       /* 담는 곳은 언제나 대본을 맡긴 그 카드다. 화면에 그리는 것은 아직 그 카드를 보고 있을 때만(2026-12-29) */
-      await api.updateContent({ content_id: id, expected_version: res.data.version, patch: patch, patch_mode: 'deep' }).catch(() => {});
       if (mem.cardId !== id || !out.isConnected) return;
       mem.draft = draft;
       mem.draftCardId = id;
       paintScriptBox(out, ctx, draft, m);
-      toast('대본·자막을 카드에 담았습니다', 'ok');
+      if (fail) toast('대본은 나왔는데 카드에 옮겨 담지 못했어요 — ' + failText(fail), 'err');
+      else toast('대본·자막을 카드에 담았습니다', 'ok');
     } catch (err) {
       toast('결과를 가져오지 못했습니다 — ' + ((err && err.message) || err), 'err');
     }

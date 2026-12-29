@@ -6980,6 +6980,19 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
       await press('바로 만들기');
       ok('다시 연 카드의 글에도 고지가 들어간다', await until(() => /경제적 대가/.test(pre())));
 
+      /* 온 대본을 카드에 옮겨 담지 못했다 */
+      await go('#/create/video?card=DY-1');
+      const arrive = async (text, code, times) => {
+        const n = sent.length; let left = times; const real = api.updateContent;
+        await press(MAKE); await until(() => sent.length > n);
+        api.updateContent = async (d) => { if (d.patch && d.patch.production && left > 0) { left -= 1; throw Object.assign(new Error('이유'), { code }); } return real(d); };
+        script('DY-1', text); state['Q-' + sent.length] = 'DONE';
+        await until(() => sees(text)); await tick37();
+        api.updateContent = real;
+        return JSON.stringify((cards['DY-1'].payload.production || {}).captions || '').indexOf(text) >= 0;
+      };
+      ok('담는 순간 다른 저장과 겹치면 다시 읽어 담는다', await arrive('겹친 대본', 'ERR_VERSION_CONFLICT', 1) && /담았습니다/.test(said[said.length - 1]), said.slice(-1));
+      ok('끝내 못 담았으면 담았다고 하지 않고, 대본은 보여 준다', !(await arrive('못 담은 대본', 'ERR_NETWORK', 9)) && /담지 못했어요/.test(said[said.length - 1]) && sees('못 담은 대본'), said.slice(-1));
     } catch (err) {
       ok('[45] 기다리는 사이 시험', false, (err && err.stack) || err);
     } finally {
