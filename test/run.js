@@ -6114,62 +6114,69 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     }
   }
 
+  /** 제작 화면을 가짜 브라우저·가짜 서버 위에 띄운다([38]~ 가 같이 쓴다). 끝나면 close() 로 되돌린다. */
+  const studioPage = async (tag, post) => {
+    const keep = { document: global.document, window: global.window, localStorage: global.localStorage, location: global.location };
+    const nav = Object.getOwnPropertyDescriptor(global, 'navigator');
+    const P = { store: {}, asks: [], said: [], answer: true, root: null, cards: {}, made: 0 };
+    P.close = () => { Object.assign(global, keep); if (nav) Object.defineProperty(global, 'navigator', nav); };
+    global.document = { createElement: (t) => new El37(t), createTextNode: (t) => ({ tag: '#text', textContent: String(t), children: [] }), body: new El37('body'), addEventListener() {}, removeEventListener() {}, hidden: false };
+    global.localStorage = { getItem: (k) => (k in P.store ? P.store[k] : null), setItem: (k, v) => { P.store[k] = String(v); }, removeItem: (k) => { delete P.store[k]; } };
+    global.window = { localStorage: global.localStorage, confirm: (m) => { P.asks.push(m); return P.answer; } };
+    global.location = { hash: '#/create' };
+    Object.defineProperty(global, 'navigator', { value: { clipboard: null }, configurable: true, writable: true });
+    const cards = P.cards;
+    P.api = {
+      createContent: async (d) => { const id = 'DY-' + (++P.made); cards[id] = { version: 1, meta: { content_id: id, brand: d.brand, place_name: d.place_name }, payload: {} }; return { data: { content_id: id } }; },
+      getContentDetail: async (id) => {
+        if (!cards[id]) { const e = new Error('없는 카드'); e.code = 'ERR_NOT_FOUND'; throw e; }
+        return { data: JSON.parse(JSON.stringify({ content_id: id, brand: cards[id].meta.brand, version: cards[id].version, meta: cards[id].meta, payload: cards[id].payload })) };
+      },
+      updateContent: async (d) => { const k = cards[d.content_id]; k.version += 1; Object.assign(k.payload, d.patch || {}); if (d.place_name) k.meta.place_name = d.place_name; return { data: { version: k.version } }; },
+      post: post || (async () => ({ data: {} }))
+    };
+    P.CS = await import('file://' + path.join(ROOT, 'js', 'createStudio.js') + '?v=' + tag);
+    P.ctx = {
+      h: h37, state: { brand: 'daejeon_youth', contents: [] }, api: P.api, toast: (m) => P.said.push(m), friendlyError: String, relTime: String, openDetail() {},
+      pageHead: (t, s) => h37('div', null, h37('h1', { text: t }), h37('p', { text: s })), BRANDS: { daejeon_youth: { name: '대전 청년' }, ppiyak_kimmary: { name: '삐약 김메리' } },
+      renderRoute: () => draw(), applyBrand: (b) => { P.ctx.state.brand = b; P.ctx.state.contents = []; draw(); }
+    };
+    const draw = () => { P.root = new El37('main'); P.CS.renderCreateStudio(P.root, P.ctx, { format: global.location.hash.replace(/^#\/?/, '').split('?')[0].split('/')[1] || '' }); };
+    P.go = async (hash) => { global.location.hash = hash; draw(); await tick37(); };
+    P.field = (label) => all37(P.root, 'label').filter((l) => l.textContent.indexOf(label) >= 0).map((l) => all37(l, 'input').concat(all37(l, 'textarea'))[0])[0] || {};
+    P.type = (label, v) => { const el = P.field(label); el.value = v; (el.listeners.input || []).forEach((f) => f({ target: el })); };
+    P.press = async (label) => { const b = btn37(P.root, label); if (b) b.click(); await tick37(); return !!b; };
+    return P;
+  };
+
   /* [38] 제작 화면 (2026-12-29) — 카드 번호와 재료가 따로 놀아, 두 번째 글이 첫 카드에 덮이고 [최근 작업]은 번호만 바꿨다. */
   console.log('\n[38] 제작 화면 — 카드와 재료는 한 벌');
   {
-    const keep = { document: global.document, window: global.window, localStorage: global.localStorage, location: global.location };
-    const nav38 = Object.getOwnPropertyDescriptor(global, 'navigator');
+    let P = null;
     try {
-      const store = {}; const asks = []; let answer = true;
-      global.document = { createElement: (t) => new El37(t), createTextNode: (t) => ({ tag: '#text', textContent: String(t), children: [] }), body: new El37('body'), addEventListener() {}, removeEventListener() {}, hidden: false };
-      global.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
-      global.window = { localStorage: global.localStorage, confirm: (m) => { asks.push(m); return answer; } };
-      global.location = { hash: '#/create' };
-      Object.defineProperty(global, 'navigator', { value: { clipboard: null }, configurable: true, writable: true });
-
-      const cards = {}; let made = 0;
-      const api = {
-        createContent: async (d) => { const id = 'DY-' + (++made); cards[id] = { version: 1, meta: { content_id: id, brand: d.brand, place_name: d.place_name }, payload: {} }; return { data: { content_id: id } }; },
-        getContentDetail: async (id) => {
-          if (!cards[id]) { const e = new Error('없는 카드'); e.code = 'ERR_NOT_FOUND'; throw e; }
-          return { data: JSON.parse(JSON.stringify({ content_id: id, brand: cards[id].meta.brand, version: cards[id].version, meta: cards[id].meta, payload: cards[id].payload })) };
-        },
-        updateContent: async (d) => { const k = cards[d.content_id]; k.version += 1; Object.assign(k.payload, d.patch || {}); if (d.place_name) k.meta.place_name = d.place_name; return { data: { version: k.version } }; },
-        post: async () => ({ data: {} })
-      };
-      const CS = await import('file://' + path.join(ROOT, 'js', 'createStudio.js') + '?v=one-work-test');
-      const said = []; let root = null;
-      const ctx = {
-        h: h37, state: { brand: 'daejeon_youth', contents: [] }, api, toast: (m) => said.push(m), friendlyError: String, openDetail() {},
-        pageHead: (t, s) => h37('div', null, h37('h1', { text: t }), h37('p', { text: s })), BRANDS: { daejeon_youth: { name: '대전 청년' }, ppiyak_kimmary: { name: '삐약 김메리' } },
-        renderRoute: () => draw(), applyBrand: (b) => { ctx.state.brand = b; ctx.state.contents = []; draw(); }
-      };
-      const draw = () => { root = new El37('main'); CS.renderCreateStudio(root, ctx, { format: global.location.hash.replace(/^#\/?/, '').split('?')[0].split('/')[1] || '' }); };
-      const go = async (hash) => { global.location.hash = hash; draw(); await tick37(); };
-      const field = (label) => all37(root, 'label').filter((l) => l.textContent.indexOf(label) >= 0).map((l) => all37(l, 'input').concat(all37(l, 'textarea'))[0])[0] || {};
-      const type = (label, v) => { const el = field(label); el.value = v; el.listeners.input.forEach((f) => f({ target: el })); };
-      const press = async (label) => { const b = btn37(root, label); if (b) b.click(); await tick37(); return !!b; };
+      P = await studioPage('one-work-test');
+      const { store, asks, said, cards, api, CS, ctx, go, field, type, press } = P;
       const nameOf = (id) => ((cards[id].payload.studio || {}).place || {}).name;
 
       await go('#/create/blog');
-      ok('처음 열면 재료 칸이 펼쳐져 있다', root.querySelector('.st-mat-body').hidden === false);
+      ok('처음 열면 재료 칸이 펼쳐져 있다', P.root.querySelector('.st-mat-body').hidden === false);
       type('가게 이름', '첫집'); type('방문 메모', '첫 글 본문');
       await press('보드에 카드로 저장');
-      ok('처음 저장하면 카드가 생긴다', made === 1 && nameOf('DY-1') === '첫집');
+      ok('처음 저장하면 카드가 생긴다', P.made === 1 && nameOf('DY-1') === '첫집');
 
       ok('[새로 시작]이 있다', await press('새로 시작'));
       ok('담아 둔 글이면 묻지 않고 빈 칸으로 시작한다', asks.length === 0 && field('가게 이름').value === '' && field('방문 메모').value === '', [asks, field('가게 이름').value]);
       type('가게 이름', '둘째집');
       await press('보드에 카드로 저장');
-      ok('두 번째 글은 새 카드에 담기고 첫 카드는 그대로다', made === 2 && nameOf('DY-2') === '둘째집' && nameOf('DY-1') === '첫집', [made, nameOf('DY-1')]);
+      ok('두 번째 글은 새 카드에 담기고 첫 카드는 그대로다', P.made === 2 && nameOf('DY-2') === '둘째집' && nameOf('DY-1') === '첫집', [P.made, nameOf('DY-1')]);
 
       await go('#/create/blog?card=DY-1');
       ok('다른 카드를 열면 그 카드의 재료가 나온다', field('가게 이름').value === '첫집' && field('방문 메모').value === '첫 글 본문', field('가게 이름').value);
       await press('보드에 카드로 저장');
-      ok('연 카드에 다른 글이 덮이지 않는다', nameOf('DY-1') === '첫집' && nameOf('DY-2') === '둘째집' && made === 2, nameOf('DY-1'));
+      ok('연 카드에 다른 글이 덮이지 않는다', nameOf('DY-1') === '첫집' && nameOf('DY-2') === '둘째집' && P.made === 2, nameOf('DY-1'));
 
       type('가게 이름', '첫집 본점');
-      answer = false;
+      P.answer = false;
       await press('새로 시작');
       ok('담지 않은 재료가 있으면 먼저 묻고, 취소하면 그대로 둔다', asks.length === 1 && field('가게 이름').value === '첫집 본점', asks);
       await go('#/create/blog?card=DY-2');
@@ -6179,40 +6186,40 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
 
       cards['DY-9'] = { version: 1, meta: { content_id: 'DY-9', brand: 'daejeon_youth', place_name: '빠른집', region_dong: '봉명동', category: '고기', naver_place_url: 'https://map.naver.com/p/1' }, payload: { capture: {} } };
       await go('#/create?card=DY-9');
-      ok('빠른 카드도 열린다 — 첫 화면에 무엇을 하는 중인지 나온다', /빠른집/.test(root.textContent), root.textContent.slice(0, 200));
+      ok('빠른 카드도 열린다 — 첫 화면에 무엇을 하는 중인지 나온다', /빠른집/.test(P.root.textContent), P.root.textContent.slice(0, 200));
       await go('#/create/blog');
       ok('빠른 카드에 적은 이름·동네·종류·지도 링크가 재료로 들어온다', field('가게 이름').value === '빠른집' && field('동네').value === '봉명동' && field('종류').value === '고기' && field('네이버 지도 링크').value === 'https://map.naver.com/p/1');
 
       const cue = (t) => ({ formats: { video: { draft: { captions: [[0, 2, t, 'hook']], narration: [], hook: t } } } });
       cards['DY-9'].payload.studio = Object.assign({ place: { name: '빠른집' } }, cue('대전 대본 첫 줄'));
       await go('#/create/video?card=DY-9');
-      ok('카드에 있던 대본이 보인다', /대전 대본 첫 줄/.test(root.textContent));
+      ok('카드에 있던 대본이 보인다', /대전 대본 첫 줄/.test(P.root.textContent));
       cards['KM-1'] = { version: 1, meta: { content_id: 'KM-1', brand: 'ppiyak_kimmary', place_name: '메리 물 마시기' }, payload: {} };
       await go('#/create/video?card=KM-1');
       await tick37();
       ok('다른 브랜드 카드를 열면 브랜드도 같이 바뀐다', ctx.state.brand === 'ppiyak_kimmary' && field('가게 이름').value === '메리 물 마시기' && said.some((m) => /삐약 김메리/.test(m)), [ctx.state.brand, field('가게 이름').value, said.slice(-2)]);
-      ok('앞 브랜드의 대본이 따라오지 않는다', !/대전 대본 첫 줄/.test(root.textContent));
+      ok('앞 브랜드의 대본이 따라오지 않는다', !/대전 대본 첫 줄/.test(P.root.textContent));
       ctx.applyBrand('daejeon_youth');
       await go('#/create/blog');
       ok('돌아오면 쓰던 재료가 그대로 있다', field('가게 이름').value === '빠른집', field('가게 이름').value);
       await go('#/create/blog?card=DY-404');
-      ok('카드를 못 열면 쓰던 재료를 지키고 돌아갈 길을 준다', !/ERR_/.test(root.textContent) && await press('쓰던 것으로 돌아가기') && field('가게 이름').value === '빠른집', root.textContent.slice(0, 160));
+      ok('카드를 못 열면 쓰던 재료를 지키고 돌아갈 길을 준다', !/ERR_/.test(P.root.textContent) && await press('쓰던 것으로 돌아가기') && field('가게 이름').value === '빠른집', P.root.textContent.slice(0, 160));
 
       cards['DY-1'].payload.studio.media = ['1.jpg', '2.jpg', '3.jpg'].map((n, i) => ({ name: n, kind: 'photo', role: '음식', order: i + 1, caption: '' }));
       const asked = asks.length;
       await go('#/create/blog?card=DY-1');
-      ok('카드에 올린 사진 목록도 따라온다', /사진 3장/.test(root.textContent), root.querySelector('.st-summary').textContent);
-      all37(root, 'button').filter((b) => b.getAttribute('title') === '빼기')[0].click();
-      ok('사진 하나를 빼면 하나만 빠진다', /사진 2장/.test(root.textContent), root.querySelector('.st-summary').textContent);
+      ok('카드에 올린 사진 목록도 따라온다', /사진 3장/.test(P.root.textContent), P.root.querySelector('.st-summary').textContent);
+      all37(P.root, 'button').filter((b) => b.getAttribute('title') === '빼기')[0].click();
+      ok('사진 하나를 빼면 하나만 빠진다', /사진 2장/.test(P.root.textContent), P.root.querySelector('.st-summary').textContent);
       ok('열기만 한 카드는 다시 묻지 않는다', asks.length === asked, asks.slice(asked));
 
-      answer = true;
+      P.answer = true;
       await go('#/create');
-      const recent = all37(root, 'button').filter((b) => b.className === 'st-recent').map((b) => b.textContent);
+      const recent = all37(P.root, 'button').filter((b) => b.className === 'st-recent').map((b) => b.textContent);
       ok('최근 작업은 카드 번호가 아니라 이름으로 보인다', recent.length >= 2 && recent.some((t) => /첫집 본점/.test(t)) && recent.some((t) => /둘째집/.test(t)), recent);
       ctx.state.brand = 'ppiyak_kimmary';
       await go('#/create');
-      ok('다른 브랜드의 최근 작업은 섞이지 않는다', all37(root, 'button').filter((b) => b.className === 'st-recent').length === 0);
+      ok('다른 브랜드의 최근 작업은 섞이지 않는다', all37(P.root, 'button').filter((b) => b.className === 'st-recent').length === 0);
       ctx.state.brand = 'daejeon_youth';
 
       await go('#/create/blog?card=DY-2');
@@ -6227,13 +6234,13 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
       /* 영상 설정도 재료다 — 카드에 담기고, 열면 돌아온다 */
       await press('보드에 카드로 저장');
       await go('#/create/video?card=DY-2');
-      ok('영상 화면을 열어 보기만 해서는 안 담은 것으로 치지 않는다', /카드에 담았어요/.test(root.querySelector('.st-work').textContent), root.querySelector('.st-work').textContent);
+      ok('영상 화면을 열어 보기만 해서는 안 담은 것으로 치지 않는다', /카드에 담았어요/.test(P.root.querySelector('.st-work').textContent), P.root.querySelector('.st-work').textContent);
       await press('음악 없음');
-      ok('소리를 바꾸면 안 담은 것으로 본다', /아직 카드에 안 담았어요/.test(root.querySelector('.st-work').textContent), root.querySelector('.st-work').textContent);
+      ok('소리를 바꾸면 안 담은 것으로 본다', /아직 카드에 안 담았어요/.test(P.root.querySelector('.st-work').textContent), P.root.querySelector('.st-work').textContent);
       await go('#/create/blog');
       await press('보드에 카드로 저장');
       await go('#/create/video?card=DY-1');
-      const chipOn = (label) => /\bon\b/.test((btn37(root, label) || {}).className || '');
+      const chipOn = (label) => /\bon\b/.test((btn37(P.root, label) || {}).className || '');
       ok('다른 카드에는 그 설정이 따라가지 않는다', !chipOn('음악 없음') && chipOn('음악 자동'));
       await go('#/create/video?card=DY-2');
       ok('다시 열면 고른 소리가 그대로다(블로그 화면에서 담았어도)', chipOn('음악 없음') && !chipOn('음악 자동'), JSON.stringify(cards['DY-2'].payload.studio.video_options));
@@ -6244,15 +6251,15 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
       type('가게 이름', '메리 낮잠');
       const realCreate = api.createContent; let letGo;
       api.createContent = (d) => new Promise((r) => { letGo = () => realCreate(d).then(r); });
-      btn37(root, '보드에 카드로 저장').click();
+      btn37(P.root, '보드에 카드로 저장').click();
       await tick37();
       ctx.applyBrand('daejeon_youth');
       letGo();
       await tick37(); await tick37();
       api.createContent = realCreate;
-      ok('저장 중에 브랜드를 바꿔도 다른 브랜드 카드로 담기지 않는다', store['contenthub.studio.card.daejeon_youth'] === 'DY-2' && nameOf('DY-2') === '목걸이' && cards['DY-' + made].meta.brand === 'ppiyak_kimmary' && !cards['DY-' + made].payload.studio,
-        [store['contenthub.studio.card.daejeon_youth'], nameOf('DY-2'), cards['DY-' + made]]);
-      ok('만들던 카드는 그 브랜드에 남아 이어서 담을 수 있다', store['contenthub.studio.card.ppiyak_kimmary'] === 'DY-' + made, store['contenthub.studio.card.ppiyak_kimmary']);
+      ok('저장 중에 브랜드를 바꿔도 다른 브랜드 카드로 담기지 않는다', store['contenthub.studio.card.daejeon_youth'] === 'DY-2' && nameOf('DY-2') === '목걸이' && cards['DY-' + P.made].meta.brand === 'ppiyak_kimmary' && !cards['DY-' + P.made].payload.studio,
+        [store['contenthub.studio.card.daejeon_youth'], nameOf('DY-2'), cards['DY-' + P.made]]);
+      ok('만들던 카드는 그 브랜드에 남아 이어서 담을 수 있다', store['contenthub.studio.card.ppiyak_kimmary'] === 'DY-' + P.made, store['contenthub.studio.card.ppiyak_kimmary']);
 
       /* 들어오는 길 — 새 콘텐츠·빠른 카드·카드 상세·상품 */
       const src38 = (f) => fs.readFileSync(path.join(ROOT, 'js', f), 'utf8');
@@ -6268,17 +6275,160 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
       store['contenthub.product.card.v1'] = 'DY-1';
       store['contenthub.product.facts.v1'] = JSON.stringify({ name: '은반지', price: 1000 });
       const PV38 = await import('file://' + path.join(ROOT, 'js', 'productView.js'));
-      root = new El37('main'); PV38.renderProductView(root, ctx);
+      P.root = new El37('main'); PV38.renderProductView(P.root, ctx);
       await tick37();
-      btn37(root, '영상 스튜디오로 보내기').click();
+      btn37(P.root, '영상 스튜디오로 보내기').click();
       await tick37();
       const sent38 = JSON.parse(store['contenthub.studio.v1.daejeon_youth']);
       ok('상품을 넘기면 카드에 있던 사진 위에 상품 사실만 얹는다', sent38.place.name === '은반지' && sent38.photos.length === 3 && sent38.photos.every((p) => p.uploaded) && /확인된 사실만/.test(sent38.concept.hint) && store['contenthub.studio.card.daejeon_youth'] === 'DY-1' && global.location.hash === '#/create/video', [sent38.place, sent38.photos.length, sent38.concept, global.location.hash]);
     } catch (err) {
       ok('[38] 제작 화면 시험', false, (err && err.stack) || err);
     } finally {
-      Object.assign(global, keep);
-      if (nav38) Object.defineProperty(global, 'navigator', nav38);
+      if (P) P.close();
+    }
+  }
+
+  /* [39] 노하우 (2026-12-29) — "다음 원고에 씁니다"라고 써 놓고 아무 데서도 읽지 않았고, 폰에서 적은 것이 PC 에 없었다. */
+  console.log('\n[39] 노하우 — 기기끼리 같고, 원고에 쓴다');
+  {
+    let P = null;
+    try {
+      /* gas/Knowhow.gs 와 같은 약속으로 답하는 서버 */
+      const rows = {}; const sent = []; let down = ''; let during = null;
+      const copy = (x) => JSON.parse(JSON.stringify(x));
+      P = await studioPage('knowhow-test', async (action, p) => {
+        sent.push({ action, p: copy(p) });
+        if (down) { const e = new Error('안 됨'); e.code = down; throw e; }
+        if (action === 'hub_order') return { data: { order_id: 'Q-1', status: 'PENDING' } };
+        if (action === 'save_knowhow') {
+          copy(p.items).forEach((x) => { const was = rows[x.id]; if (x.deleted) { if (was) was.deleted = true; } else if (!was || !was.deleted) rows[x.id] = Object.assign({ brand: p.brand }, x); });
+          if (during) { const f = during; during = null; f(); }
+          return { data: { saved: p.items.length } };
+        }
+        const mine = action === 'list_knowhow' ? Object.values(rows).filter((r) => r.brand === p.brand) : [];
+        return { data: copy({ items: mine.filter((r) => !r.deleted).sort((a, b) => (a.at < b.at ? 1 : -1)), deleted_ids: mine.filter((r) => r.deleted).map((r) => r.id) }) };
+      });
+      const { ctx, api, go, field, type, press, cards, asks } = P;
+      const DY = 'daejeon_youth';
+      const KH = await import('file://' + path.join(ROOT, 'js', 'knowhow.js'));
+      const phone = P.store; const pc = {};
+      const titles = () => KH.readKnowhow(DY).map((k) => k.title).join('|');
+      const byId = (id) => KH.readKnowhow(DY).filter((k) => k.id === id)[0];
+
+      /* ① 기기끼리 같다 — 예전 화면이 남긴 모양(쓸 곳 없음, 40자 넘는 제목)에서 시작한다 */
+      const long = '첫 문장에는 대기 시간을 먼저 말하고 그다음에 가격과 양을 숫자로 적어야 끝까지 읽는다';
+      phone['contenthub.knowhow.v1'] = JSON.stringify([
+        { id: 'KH-3', brand: 'ppiyak_kimmary', title: '하품부터 보여 준다', url: '', tags: [], memo: '', at: '2026-12-03T00:00:00.000Z' },
+        { id: 'KH-2', brand: DY, title: long, url: '', tags: [], memo: '원래 메모', at: '2026-12-02T00:00:00.000Z' },
+        { id: 'KH-1', brand: DY, title: '첫 줄에 대기 시간부터', url: '', tags: ['줄서는 집'], memo: '', at: '2026-12-01T00:00:00.000Z' }]);
+      ok('예전에 적어 둔 노하우가 이어진다', KH.readKnowhow(DY).length === 2 && byId('KH-1').title === '첫 줄에 대기 시간부터', titles());
+      ok('40자가 넘는 예전 제목은 전체를 메모에 남긴다', byId('KH-2').title.length <= 40 && byId('KH-2').memo === long + '\n원래 메모', byId('KH-2'));
+      let r = await KH.syncKnowhow(api, DY);
+      P.store = pc;
+      await KH.syncKnowhow(api, DY);
+      ok('폰에 적어 둔 것이 PC 에서도 보인다', r.ok && KH.readKnowhow(DY).length === 2 && byId('KH-1').tags[0] === '줄서는 집', [r, titles()]);
+      ok('다른 브랜드 노하우는 섞여 올라가지 않는다', Object.keys(rows).sort().join() === 'KH-1,KH-2');
+      KH.saveKnowhow(DY, Object.assign({}, byId('KH-1'), { title: '첫 줄은 대기 시간', uses: ['blog'] }));
+      KH.removeKnowhow(DY, 'KH-2');
+      ok('지우면 바로 안 보인다', titles() === '첫 줄은 대기 시간', titles());
+      await KH.syncKnowhow(api, DY);
+      P.store = phone;
+      await KH.syncKnowhow(api, DY);
+      ok('PC 에서 고치고 지운 것이 폰에서도 그대로다', titles() === '첫 줄은 대기 시간' && byId('KH-1').uses.join() === 'blog', titles());
+      down = 'ERR_UNKNOWN_ACTION';
+      const video = KH.saveKnowhow(DY, { title: '가격은 맨 끝에', uses: ['video'] });
+      r = await KH.syncKnowhow(api, DY);
+      ok('서버에 아직 기능이 없으면 이 기기에 남기고 그렇다고 알려 준다', !r.ok && r.gap === true && /가격은 맨 끝에/.test(titles()), r);
+      down = '';
+      during = () => KH.saveKnowhow(DY, Object.assign({}, byId(video.id), { title: '가격은 맨 마지막에' }));
+      await KH.syncKnowhow(api, DY);
+      ok('올리는 사이에 고친 글을 옛 글이 덮지 않는다', /가격은 맨 마지막에/.test(titles()), titles());
+      await KH.syncKnowhow(api, DY);
+      ok('그 글은 다음에 올라간다', rows[video.id].title === '가격은 맨 마지막에', rows[video.id]);
+      delete rows['KH-1'];
+      await KH.syncKnowhow(api, DY); await KH.syncKnowhow(api, DY);
+      ok('백업으로 되돌려 시트에서 줄이 빠져도 이 기기 것을 잃지 않고 다시 올린다', !!rows['KH-1'] && !!byId('KH-1'), titles());
+
+      /* ② 고르기 · 보낼 말 만들기 */
+      const n = (id, title, uses, tags) => ({ id, title, uses: uses || [], tags: tags || [], memo: '', url: '', at: '' });
+      const bag = [n('a', '가'), n('b', '나', ['video']), n('c', '다', ['blog'], ['고기']), n('d', '라'), n('e', '마')];
+      const ids = (o) => KH.pickKnowhow(bag, o).map((k) => k.id).join('');
+      ok('쓸 곳이 맞는 것 중에서 글에 나온 말이 있는 것부터 3개까지 고른다', ids({ use: 'blog', text: '봉명동 고기집' }) === 'cad', ids({ use: 'blog', text: '봉명동 고기집' }));
+      ok('사람이 고르면 고른 것만 쓴다(하나도 안 고른 것도 선택이다)', ids({ use: 'blog', ids: ['e', 'b'] }) === 'e' && ids({ use: 'blog', ids: [] }) === '');
+      const SL39 = await import('file://' + path.join(ROOT, 'js', 'studioLogic.js'));
+      const both = SL39.hintParts('웃긴데 정보는 정확하게', 'plain', [n('a', '첫 줄은 대기 시간'), n('b', '가격은 끝에')]);
+      ok('한 줄 지시 · 노하우 · 톤 순서로 보낸다', both.text.indexOf('웃긴데 정보는 정확하게 / 노하우: 첫 줄은 대기 시간 · 가격은 끝에 / 톤: 담백') === 0 && both.used.length === 2, both.text);
+      const some = SL39.hintParts('짧고 웃기게', 'hype', [n('a', '나'.repeat(40)), n('b', '다'.repeat(40)), n('c', '라라라')]);
+      ok('자리가 모자라면 중간에 자르지 않고 들어가는 것만 보낸다', some.used.map((k) => k.id).join('') === 'ac' && some.text.length <= 200 && /문단마다/.test(some.text), some.text.length + some.text);
+      const full = SL39.hintParts('가'.repeat(150), 'hype', [n('a', '나'.repeat(40))]);
+      ok('노트북이 읽는 200자를 넘기지 않는다', full.text.length === 200 && full.used.length === 0, full.text.length);
+
+      /* ③ 제작 화면 — 무엇이 AI 에게 가는지 보이고, 끌 수 있다 */
+      KH.saveKnowhow(DY, { title: '숫자는 문장 앞에' });
+      await go('#/create/blog?new=1');
+      type('가게 이름', '미미삼겹'); type('방문 메모', '첫 문단'); type('한 줄 지시', '웃긴데 정확하게');
+      const know = () => P.root.querySelector('.st-know');
+      const chip = (label) => btn37(know(), label);
+      const isOn = (label) => /\bon\b/.test((chip(label) || {}).className || '');
+      ok('블로그에 쓸 노하우가 켜진 채로 나온다', isOn('숫자는 문장 앞에') && isOn('첫 줄은 대기 시간') && !chip('가격은 맨 마지막에'), know() && know().textContent);
+      const lastOrder = () => sent.filter((x) => x.action === 'hub_order').pop().p;
+      await press('AI 초안 생성');
+      ok('적어 둔 노하우가 AI 초안 요청에 실린다', /^웃긴데 정확하게 \/ 노하우: 숫자는 문장 앞에 · 첫 줄은 대기 시간 \/ 톤: 담백/.test(lastOrder().concept.hint), lastOrder().concept.hint);
+      ok('화면에 보이는 말과 실제로 보낸 말이 같다', know().textContent.indexOf(lastOrder().concept.hint) >= 0, know().textContent);
+      ok('긴 글이라 카드에서 읽어 갈 때도 같은 말이 간다', cards['DY-1'].payload.studio.concept.hint === lastOrder().concept.hint, cards['DY-1'].payload.studio.concept);
+      chip('숫자는 문장 앞에').click();
+      ok('누르면 빠지고, 안 담은 것이 있다고 알려 준다', !isOn('숫자는 문장 앞에') && isOn('첫 줄은 대기 시간') && /아직 카드에 안 담았어요/.test(P.root.querySelector('.st-work').textContent), P.root.querySelector('.st-work').textContent);
+      await press('보드에 카드로 저장');
+      await go('#/create/blog?new=1');
+      await go('#/create/blog?card=DY-1');
+      ok('카드를 다시 열면 내가 쓴 한 줄만 나오고, 고른 노하우도 그대로다', field('한 줄 지시').value === '웃긴데 정확하게' && !isOn('숫자는 문장 앞에') && isOn('첫 줄은 대기 시간'), [field('한 줄 지시').value, know().textContent]);
+      ok('열기만 했으면 안 담은 것으로 치지 않는다', /카드에 담았어요/.test(P.root.querySelector('.st-work').textContent), P.root.querySelector('.st-work').textContent);
+      await go('#/create/video?card=DY-1');
+      ok('영상에서는 영상에 쓸 것이 따로 골라진다', isOn('가격은 맨 마지막에') && isOn('숫자는 문장 앞에') && !chip('첫 줄은 대기 시간'), know() && know().textContent);
+      await press('대본·자막·내레이션 만들기');
+      ok('대본 요청에도 실린다', lastOrder().format === 'video' && /노하우: .*가격은 맨 마지막에/.test(lastOrder().concept.hint), lastOrder().concept.hint);
+      await go('#/create/feed');
+      ok('AI 를 부르지 않는 피드 만들기에는 노하우 칸이 없다', !know());
+      P.store = {};
+      await go('#/create/blog?new=1');
+      await tick37();
+      ok('다른 기기에서 처음 열어도 서버에 있는 노하우가 나온다', isOn('첫 줄은 대기 시간'), know() && know().textContent);
+
+      /* ④ 노하우 화면 */
+      P.store = phone;
+      const KV = await import('file://' + path.join(ROOT, 'js', 'knowhowView.js'));
+      const open = () => { P.root = new El37('main'); KV.renderKnowhow(P.root, ctx); };
+      const submit = async () => { all37(P.root, 'form')[0].listeners.submit.forEach((f) => f({ preventDefault() {} })); await tick37(); };
+      open();
+      type('비결 한 줄', '메뉴판 사진은 두 번째로');
+      await tick37();
+      ok('서버와 맞추는 동안 적던 글이 지워지지 않는다', field('비결 한 줄').value === '메뉴판 사진은 두 번째로');
+      ok('지금 브랜드의 노하우만 보인다', /첫 줄은 대기 시간/.test(P.root.textContent) && !/하품부터/.test(P.root.textContent));
+      await press('카드뉴스'); await submit();
+      const added = Object.values(rows).filter((x) => x.title === '메뉴판 사진은 두 번째로')[0] || {};
+      ok('적으면 목록에 나오고 쓸 곳과 함께 서버에 올라간다', (added.uses || []).join() === 'feed' && /메뉴판 사진은 두 번째로/.test(P.root.querySelector('.kh-list').textContent) && field('비결 한 줄').value === '' && /다른 기기/.test(P.root.textContent), [added, P.root.textContent.slice(0, 300)]);
+      const rowOf = (t) => P.root.querySelectorAll('.lrow').filter((x) => x.textContent.indexOf(t) >= 0)[0];
+      btn37(rowOf('메뉴판'), '고치기').click();
+      ok('고치기를 누르면 적은 내용이 칸에 들어온다', field('비결 한 줄').value === '메뉴판 사진은 두 번째로');
+      type('비결 한 줄', '메뉴판은 두 번째 사진'); await submit();
+      ok('고치면 줄이 늘지 않고 그 줄이 바뀐다', rows[added.id].title === '메뉴판은 두 번째 사진' && P.root.querySelectorAll('.lrow').length === KH.readKnowhow(DY).length, rows[added.id]);
+      P.answer = false; const before = asks.length;
+      btn37(rowOf('메뉴판은'), '삭제').click(); await tick37();
+      ok('지우기 전에 묻고, 취소하면 그대로 둔다', asks.length === before + 1 && !!rowOf('메뉴판은') && !rows[added.id].deleted, asks.slice(before));
+      P.answer = true;
+      btn37(rowOf('메뉴판은'), '삭제').click(); await tick37();
+      ok('지우면 서버에서도 빠진다', !rowOf('메뉴판은') && rows[added.id].deleted === true, rows[added.id]);
+      down = 'ERR_UNKNOWN_ACTION'; open(); await tick37();
+      ok('서버가 옛 판이면 이 기기에만 있다고 솔직히 말한다', /이 기기에만/.test(P.root.textContent) && !/ERR_/.test(P.root.textContent), P.root.textContent.slice(-300));
+      down = '';
+      ctx.state.brand = 'ppiyak_kimmary'; open(); await tick37();
+      ok('영상만 하는 브랜드에는 쓸 곳을 묻지 않는다', !btn37(P.root, '카드뉴스') && /하품부터/.test(P.root.textContent), P.root.textContent.slice(0, 300));
+      const appSrc39 = fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8');
+      ok('노하우 탭이 새 화면을 연다', /knowhow: \(main\) => renderKnowhow\(main, ctx\)/.test(appSrc39) && !/KNOWNOW_KEY|function readKnowhow/.test(appSrc39));
+    } catch (err) {
+      ok('[39] 노하우 시험', false, (err && err.stack) || err);
+    } finally {
+      if (P) P.close();
     }
   }
 

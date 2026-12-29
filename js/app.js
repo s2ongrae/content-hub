@@ -21,6 +21,7 @@ import { getAnalytics } from './analyticsView.js?v=20261216a';
 import { channelRows, cardTotals, compact, daangnWarnings, daangnGoal } from './cardPerf.js?v=20261216a';
 import { renderCreateView } from './create-view.js?v=20261217b';
 import { renderCreateStudio } from './createStudio.js?v=20261229a';
+import { renderKnowhow } from './knowhowView.js?v=20261229a';
 import { mountSeasonCard } from './seasonView.js?v=20261207a';
 import { renderProductView } from './productView.js?v=20261229a';
 import { renderBlogView, loadBlogStats } from './blogView.js?v=20261229a';
@@ -76,7 +77,6 @@ const CHECKLIST = [
   { id: 'human', label: '내가 직접 읽고 판단했다', w: 10 }
 ];
 
-const KNOWNOW_KEY = 'contenthub.knowhow.v1';
 
 /* ────────────────────────── 상태 ────────────────────────── */
 
@@ -573,7 +573,7 @@ function renderRoute() {
     blog: (main) => renderBlogView(main, ctx),
     lint: (main) => renderLintView(main, ctx) || null,
     series: (main) => renderSeriesView(main, { h, state, toast, friendlyError }),
-    knowhow: renderKnowHow,
+    knowhow: (main) => renderKnowhow(main, ctx),
     ops: renderOps
   }[routeRoot] || renderBoard;
   const maybe = view(main);
@@ -1193,110 +1193,6 @@ function reviewPanel(item) {
   recalc();
   load();
   return panel;
-}
-
-/* ────────────────────────── 노하우 · 벤치마크 ────────────────────────── */
-
-function readKnowhow() {
-  try { return JSON.parse(localStorage.getItem(KNOWNOW_KEY)) || []; } catch (e) { return []; }
-}
-function writeKnowhow(list) {
-  localStorage.setItem(KNOWNOW_KEY, JSON.stringify(list.slice(0, 200)));
-}
-
-function renderKnowHow(main) {
-  main.appendChild(pageHead('노하우', '잘 된 글·영상의 비결을 적어 두면 다음 원고에 씁니다'));
-
-  const form = h('form', { class: 'panel' });
-  const title = h('input', { type: 'text', placeholder: '예: 첫 3초에 결론부터', autocomplete: 'off' });
-  const url = h('input', { type: 'url', placeholder: 'https:// (원문 링크, 선택)', autocomplete: 'off' });
-  const tags = h('input', { type: 'text', placeholder: '태그: 첫 문장, 자막, 썸네일', autocomplete: 'off' });
-  const memo = h('textarea', { placeholder: '왜 먹혔는지 / 무엇을 따라 할지 한두 줄' });
-
-  form.appendChild(h('h3', null, '노하우 적기'));
-  form.appendChild(h('label', { class: 'field' }, h('span', { class: 'field-label', text: '제목 *' }), title));
-  const g = h('div', { class: 'form-grid two' });
-  g.appendChild(h('label', { class: 'field' }, h('span', { class: 'field-label', text: '원문 링크' }), url));
-  g.appendChild(h('label', { class: 'field' }, h('span', { class: 'field-label', text: '태그' }), tags));
-  form.appendChild(g);
-  form.appendChild(h('label', { class: 'field' }, h('span', { class: 'field-label', text: '메모' }), memo));
-  form.appendChild(h('button', { class: 'btn primary', type: 'submit', text: '노하우에 추가' }));
-
-  form.addEventListener('submit', (ev) => {
-    ev.preventDefault();
-    const t = title.value.trim();
-    if (!t) { title.focus(); return; }
-    const list = readKnowhow();
-    list.unshift({
-      id: 'KH-' + Date.now(),
-      brand: state.brand,
-      title: t,
-      url: url.value.trim(),
-      tags: tags.value.split(',').map((s) => s.trim()).filter(Boolean),
-      memo: memo.value.trim(),
-      at: new Date().toISOString()
-    });
-    writeKnowhow(list);
-    form.reset();
-    renderRoute();
-    toast('노하우에 추가했어요', 'ok');
-  });
-  main.appendChild(form);
-
-  const list = readKnowhow();
-  const panel = h('div', { class: 'panel' },
-    h('h3', null, '적어 둔 노하우', h('span', { class: 'tag', text: String(list.length) })),
-    h('p', { class: 'hint', text: '지금은 이 브라우저에만 저장됩니다. 아래 "내보내기"로 파일을 받아 두면 기획 자료로 따로 보관할 수 있어요.' }));
-
-  if (!list.length) {
-    /* 카드 안의 점선 박스(중첩 카드) 대신 한 줄 안내 — 2026-11-30 nested-cards 해소 */
-    panel.appendChild(h('p', { class: 'empty-line', text: '아직 없습니다. 잘 된 글 하나를 골라 "왜 먹혔는지"부터 적어 보세요.' }));
-  } else {
-    /* 카드 안 목록은 구분선 줄로 — 카드가 아니라 같은 카드의 줄들이다(nested-cards 해소) */
-    const wrap = h('div', { class: 'list list-plain' });
-    list.forEach((k) => {
-      wrap.appendChild(h('div', { class: 'lrow' },
-        h('div', { class: 'l-main' },
-          h('div', { class: 'l-title', text: k.title }),
-          h('div', { class: 'l-sub', text: [BRANDS[k.brand] ? BRANDS[k.brand].name : k.brand, k.tags.join(' · '), relTime(k.at)].filter(Boolean).join(' · ') }),
-          k.memo ? h('div', { class: 'l-sub', style: 'white-space:normal;color:var(--tx-2)', text: k.memo }) : null),
-        h('div', { class: 'l-side' },
-          h('button', { class: 'ghost-btn sm', type: 'button', text: '삭제', onclick: () => {
-            writeKnowhow(readKnowhow().filter((x) => x.id !== k.id));
-            renderRoute();
-          } }))));
-    });
-    panel.appendChild(wrap);
-  }
-
-  panel.appendChild(h('div', { class: 'row', style: 'margin-top:12px' },
-    h('button', { class: 'ghost-btn', type: 'button', text: '⬇ 파일로 내보내기', onclick: () => exportKnowhow() })));
-  main.appendChild(panel);
-}
-
-function exportKnowhow() {
-  const list = readKnowhow();
-  if (!list.length) { toast('내보낼 노하우가 없습니다', 'err'); return; }
-  const payload = {
-    exported_at: new Date().toISOString(),
-    brand: state.brand,
-    note: '이 브랜드에서 적어 둔 노하우 목록입니다.',
-    items: list.filter((k) => k.brand === state.brand).map((k) => ({
-      brand: k.brand,
-      source_type: 'MANUAL_NOTE',
-      source_url: k.url,
-      source_title: k.title,
-      raw_content: k.memo,
-      tags: k.tags,
-      collected_at: k.at
-    }))
-  };
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-  const a = h('a', { href: URL.createObjectURL(blob), download: `knowhow_${state.brand}_${new Date().toISOString().slice(0, 10)}.json` });
-  document.body.appendChild(a);
-  a.click();
-  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-  toast('JSON 파일로 내보냈습니다', 'ok');
 }
 
 /* ────────────────────────── 운영 ────────────────────────── */

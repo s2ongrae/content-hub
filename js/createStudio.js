@@ -21,7 +21,7 @@ import {
   normalizeMaterials, materialSummary, hasMaterial, autoOrderPhotos, photoRole,
   photoPlanFor, buildBlogKit, signKit, buildFeedCards, feedCaption, hashtagsOf, buildDraftRequest,
   composeBlogWithDraft, fillStyleWithDraft, materialsFromStudio, materialsFromCard, materialStamp, isAutoCardName,
-  readStudio, mergeFormat, mergeMaterialsIntoStudio,
+  readStudio, mergeFormat, mergeMaterialsIntoStudio, hintParts,
   DRAFT_MODES, normalizeDraftMode,
   errorText, orderLine, FEED_CARDS,
   photoRenderOrder, photoRenderNotes, pickBgmName, toneLabel,
@@ -46,6 +46,7 @@ import { errorPanel } from './uiState.js?v=20261126a';
 /* 카드에 올린 영상 선택 · 혼합 순서 · 자막 크기 (2026-11-30, P2) */
 import { videoMediaPanel } from './videoMediaPanel.js?v=20261229a';
 import { videoMediaOrder, mediaSummary, mediaNotes } from './videoMediaPlan.js?v=20261229a';
+import { readKnowhow, rankKnowhow, pickKnowhow, refreshKnowhow } from './knowhow.js?v=20261229a';
 
 const LS_MAT = 'contenthub.studio.v1.';
 const LS_CARD = 'contenthub.studio.card.';
@@ -444,7 +445,9 @@ function parseCardParam() {
 
 /* ────────────────────────── 재료 4칸 ────────────────────────── */
 
-function paintMaterials(host, ctx, format, onDirty) {
+function paintMaterials(host, ctx, format, onChange) {
+  const know = knowhowPicker(ctx, format, onChange);
+  const onDirty = () => { onChange(); know.paint(); };   // 메모·톤이 바뀌면 고를 노하우와 AI 에게 갈 말도 바뀐다
   const { h, toast } = ctx;
   const m = mem.materials;
 
@@ -600,7 +603,7 @@ function paintMaterials(host, ctx, format, onDirty) {
   host.appendChild(cField('address', '주소', '대전 유성구 …'));
 
   /* ④ 컨셉 */
-  host.appendChild(sec('④', '컨셉', '한 줄이 AI 에게 주는 유일한 지시입니다'));
+  host.appendChild(sec('④', '컨셉', '톤 · 한 줄 지시 · 노하우가 AI 에게 갑니다'));
   const kindRow = h('div', { class: 'st-chips' });
   CONCEPT_KINDS.forEach((k) => {
     const b = h('button', { class: 'st-chip' + (m.concept.kind === k.id ? ' on' : ''), type: 'button', text: k.label });
@@ -627,6 +630,7 @@ function paintMaterials(host, ctx, format, onDirty) {
   host.appendChild(h('div', { class: 'st-field-row' }, h('span', { class: 'field-label', text: '톤' }), toneRow));
   host.appendChild(h('p', { class: 'st-hint', text: '톤 → 목소리: 담백 rate +6% · 호들갑 rate +18%/pitch +6Hz/vol +10% · 충청도 아저씨 rate −4%/pitch −3Hz' }));
   host.appendChild(h('label', { class: 'field' }, h('span', { class: 'field-label', text: '한 줄 지시' }), hint));
+  if (know.box) host.appendChild(know.box);
 
   if (format === 'video') {
     const lenRow = h('div', { class: 'st-chips' });
@@ -642,6 +646,62 @@ function paintMaterials(host, ctx, format, onDirty) {
     });
     host.appendChild(h('div', { class: 'st-field-row' }, h('span', { class: 'field-label', text: '길이' }), lenRow));
   }
+}
+
+/* ── ④ 의 노하우 (2026-12-29) — 적어 둔 비결을 아무도 읽지 않던 것을 AI 지시에 잇는다 ── */
+
+const KNOW_SHOW = 8;   // 칩으로 늘어놓는 개수. 켜 둔 것은 이보다 뒤에 있어도 보인다
+
+const knowhowText = (m) => [m.place.name, m.content.region_dong, m.content.category, m.content.price_menu, m.content.memo].join(' ');
+
+/** 이번 원고에 같이 보낼 노하우. 피드는 이 화면에서 AI 를 부르지 않는다(카드뉴스 AI 초안은 서버가 직접 읽는다). */
+function knowhowOf(m, format) {
+  return format === 'feed' ? [] : pickKnowhow(readKnowhow(mem.brand), { use: format, text: knowhowText(m), ids: m.knowhow[format] });
+}
+
+/** 노하우 칩 + AI 에게 갈 말. 처음엔 자동으로 골라 두고, 누르면 그때부터 고른 대로 간다. */
+function knowhowPicker(ctx, format, onChange) {
+  if (format === 'feed') return { box: null, paint() {} };
+  const { h } = ctx;
+  const m = mem.materials;
+  const brand = mem.brand;
+  const chips = h('div', { class: 'st-chips' });
+  const note = h('p', { class: 'st-hint' });
+  const sent = h('p', { class: 'st-hint' });
+  const box = h('div', { class: 'st-know' },
+    h('div', { class: 'st-field-row' }, h('span', { class: 'field-label', text: '노하우' }), chips), note,
+    h('details', { class: 'st-fold' }, h('summary', { text: 'AI 에게 가는 말 보기' }), sent));
+  let drawn = null;
+  const toggle = (id) => {
+    const on = knowhowOf(m, format).map((k) => k.id);
+    m.knowhow[format] = on.indexOf(id) >= 0 ? on.filter((x) => x !== id) : on.concat(id);
+    onChange(); paint();
+  };
+  const paint = () => {
+    if (mem.materials !== m) return;   // 그 사이 다른 글을 열었다
+    const all = rankKnowhow(readKnowhow(brand), format, knowhowText(m));
+    const on = knowhowOf(m, format);
+    const isOn = (k) => on.some((x) => x.id === k.id);
+    const shown = all.filter((k, i) => i < KNOW_SHOW || isOn(k));
+    const key = shown.map((k) => k.id + k.title).join('\n');
+    if (key !== drawn) {
+      drawn = key;
+      chips.replaceChildren(...shown.map((k) => h('button', { class: 'st-chip', type: 'button', text: k.title, onclick: () => toggle(k.id) })),
+        h('button', { class: 'ghost-btn sm', type: 'button', text: '노하우 적기', onclick: () => { location.hash = '#/knowhow'; } }));
+    }
+    shown.forEach((k, i) => {
+      chips.childNodes[i].className = 'st-chip' + (isOn(k) ? ' on' : '');
+      chips.childNodes[i].setAttribute('aria-pressed', String(isOn(k)));
+    });
+    const parts = hintParts(m.concept.hint, m.concept.tone, on);
+    const left = on.filter((k) => parts.used.indexOf(k) < 0);
+    note.textContent = left.length ? '자리가 모자라 빠지는 것: ' + left.map((k) => '“' + k.title + '”').join(', ') + '. 한 줄 지시를 줄이거나 다른 것을 끄면 들어갑니다.' : '';
+    note.hidden = !left.length;
+    sent.textContent = parts.text;
+  };
+  paint();
+  refreshKnowhow(ctx.api, brand).then(paint);
+  return { box: box, paint: paint };
 }
 
 /** 사람이 고칠 수 있는 이유(빈 칸 등)는 그 문장만 보여 준다 — 앞에 '연결 오류'가 붙으면 엉뚱한 데를 보게 된다. */
@@ -781,7 +841,7 @@ async function saveMaterialsToStudio(ctx, format, extra) {
     const res = await api.getContentDetail(id);
     const d = (res && res.data) || {};
     const base = (d.payload && d.payload.studio) || {};
-    let next = mergeMaterialsIntoStudio(base, m);
+    let next = mergeMaterialsIntoStudio(base, m, knowhowOf(m, format));
     next = mergeFormat(next, format, Object.assign({
       length_sec: m.video.length_sec,
       mv: m.video.mv,
@@ -972,7 +1032,7 @@ function paintBlog(actions, out, ctx, ui) {
     const label = ai.textContent;
     try {
       const id = await ensureCard(ctx, 'blog', ui);
-      const req = await buildDraftRequest({ contentId: id, brand: ctx.state.brand, format: 'blog', materials: m, mode: mem.draftMode });
+      const req = await buildDraftRequest({ contentId: id, brand: ctx.state.brand, format: 'blog', materials: m, mode: mem.draftMode, notes: knowhowOf(m, 'blog') });
       mem.outHost = out;
       await sendOrder(ctx, 'draft-blog', req, ai, async (d) => {
         // 실패한 오더 뒤에 예전 초안을 '새로 가져왔다'고 보여 주지 않는다(실패 안내는 pollOrder 가 이미 했다).
@@ -1474,7 +1534,7 @@ function paintNormalVideo(host, out, ctx, ui) {
     scriptBtn.disabled = true;
     try {
       const id = await ensureCard(ctx, 'video', ui);
-      const req = await buildDraftRequest({ contentId: id, brand: ctx.state.brand, format: 'video', materials: m });
+      const req = await buildDraftRequest({ contentId: id, brand: ctx.state.brand, format: 'video', materials: m, notes: knowhowOf(m, 'video') });
       mem.outHost = out;
       await sendOrder(ctx, 'draft-video', req, scriptBtn, async () => {
         try {

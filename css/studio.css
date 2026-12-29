@@ -97,6 +97,9 @@
   background: var(--surface-2); border: 1px solid var(--line); color: var(--tx-2); font: inherit; font-size: 12.5px;
 }
 .st-chip.on { background: var(--accent); border-color: transparent; color: var(--accent-ink); font-weight: 700; }
+/* 노하우 칩은 문장이라(40자까지) 폰에서 두 줄이 된다 */
+.st-know .st-chip { max-width: 100%; padding-block: 6px; border-radius: 17px; line-height: 1.35; text-align: left; white-space: normal; }
+.st-know .st-fold { margin-top: 2px; padding-top: 0; border-top: 0; }
 
 /* ── 트랙(브랜드)·핵심 특징 3칸 (2026-11-26) — 폰에서도 가로 스크롤 없이 ── */
 .st-track-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 4px; min-width: 0; }

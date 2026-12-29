@@ -410,11 +410,24 @@ export const TONE_BRIEF = {
   ].join(' ')
 };
 
-/** 사용자가 쓴 한 줄 지시(앞) + 톤 지시(뒤). 노트북 prompt 한도를 넘지 않게 자른다. */
-export function toneHint(hint, toneId) {
+/** AI 에게 가는 지시의 길이 — 허브 서버(gas/Orders.gs DRAFT_MAX_HINT)와 노트북(lib/draft.js)이 여기서 자른다. */
+const HINT_MAX = 200;
+
+/**
+ * AI 에게 가는 한 줄 — 내 한 줄 지시 / 노하우 / 톤 (2026-12-29 노하우 추가).
+ * 노하우는 중간에 자르면 뜻이 뒤집힐 수 있어, 톤까지 다 넣고 남는 자리에 들어가는 것만 싣는다. used = 실제로 실린 것.
+ */
+export function hintParts(hint, toneId, notes) {
   const user = String(hint == null ? '' : hint).replace(/\s+/g, ' ').trim().slice(0, 120);
   const brief = TONE_BRIEF[toneId] || TONE_BRIEF.plain;
-  return (user ? user + ' / ' : '') + brief;
+  const join = (list) => [user, list.length ? '노하우: ' + list.map((k) => k.title).join(' · ') : '', brief].filter(Boolean).join(' / ');
+  const used = [];
+  (notes || []).forEach((k) => { if (join(used.concat(k)).length <= HINT_MAX) used.push(k); });
+  return { text: join(used).slice(0, HINT_MAX), used: used };
+}
+
+export function toneHint(hint, toneId, notes) {
+  return hintParts(hint, toneId, notes).text;
 }
 
 /** 내레이션 큐에 칩 톤을 입힌다 — 노트북이 아는 어휘는 hype · calm 둘뿐이다. */
@@ -448,7 +461,8 @@ export function emptyMaterials() {
       tel: '', address: '', region_dong: '', category: ''
     },
     concept: defaultConcept(),
-    video: { length_sec: 30, mv: defaultMv(), narrate: false, bgm: '', bgm_volume_db: -18, karaoke: KARAOKE_DEFAULT, platform: 'all', platform_choice: 'all', media: [], media_caption_size: 'md', media_karaoke: false }
+    video: { length_sec: 30, mv: defaultMv(), narrate: false, bgm: '', bgm_volume_db: -18, karaoke: KARAOKE_DEFAULT, platform: 'all', platform_choice: 'all', media: [], media_caption_size: 'md', media_karaoke: false },
+    knowhow: {}   // 사람이 고른 노하우 { blog: [번호], video: [번호] } — 없으면 자동으로 고른다(js/knowhow.js)
   };
 }
 
@@ -461,8 +475,10 @@ export function normalizeMaterials(raw) {
     place: Object.assign(base.place, m.place && typeof m.place === 'object' ? m.place : {}),
     content: Object.assign(base.content, m.content && typeof m.content === 'object' ? m.content : {}),
     concept: Object.assign(base.concept, m.concept && typeof m.concept === 'object' ? m.concept : {}),
-    video: Object.assign(base.video, m.video && typeof m.video === 'object' ? m.video : {})
+    video: Object.assign(base.video, m.video && typeof m.video === 'object' ? m.video : {}),
+    knowhow: {}
   };
+  ['blog', 'video'].forEach((f) => { if (m.knowhow && Array.isArray(m.knowhow[f])) out.knowhow[f] = m.knowhow[f].map(String); });
   const len = Number(out.video.length_sec);
   out.video.length_sec = VIDEO_LENGTHS.indexOf(len) >= 0 ? len : 30;
   out.video.mv = normalizeMv(out.video.mv);
@@ -924,7 +940,7 @@ export function payloadChars(obj) {
 }
 
 /**
- * 노트북에 보낼 content_draft 요청을 만든다.
+ * 노트북에 보낼 content_draft 요청을 만든다. notes 는 이번 원고에 쓸 노하우(js/knowhow.js pickKnowhow).
  *  · USER 블록은 \n\n 단위로 쪼개 각각 sha256 을 붙인다 — 노트북이 사이에만 문장을 넣고,
  *    허브가 돌려받은 결과의 USER 블록을 다시 해싱해 다르면 폐기한다(3중 잠금).
  *  · 직렬화가 3,500자를 넘으면 blocks·facts 를 빼고 payload_source:'drive' 로 보낸다
@@ -956,7 +972,7 @@ export async function buildDraftRequest(input) {
     content_id: String(i.contentId || ''),
     brand: String(i.brand || 'daejeon_youth'),
     format: i.format === 'video' ? 'video' : 'blog',
-    concept: { kind: materials.concept.kind, tone: materials.concept.tone, hint: toneHint(materials.concept.hint, materials.concept.tone), tone_brief: TONE_BRIEF[materials.concept.tone] || TONE_BRIEF.plain },
+    concept: { kind: materials.concept.kind, tone: materials.concept.tone, hint: toneHint(materials.concept.hint, materials.concept.tone, i.notes), tone_brief: TONE_BRIEF[materials.concept.tone] || TONE_BRIEF.plain },
     ask: Object.assign({ titles: 3, bridge: true, captions: true, outro: true, style: true }, i.ask || {}),
     memo_sha256: await sha256Hex(memo),
     media: photos,
@@ -1214,20 +1230,25 @@ export function studioMaterials(materials) {
       if (memo) row.memo = memo;
       return row;
     }),
-    video_options: Object.assign({}, m.video)   // 길이·소리·고른 영상 순서 — 카드를 다시 열 때 그대로 돌아오게(2026-12-29)
+    video_options: Object.assign({}, m.video),   // 길이·소리·고른 영상 순서 — 카드를 다시 열 때 그대로 돌아오게(2026-12-29)
+    knowhow: m.knowhow
   };
 }
 
-/** 재료를 studio 문서에 넣는다 — media 는 studio.media(설계 §8), 나머지는 place·concept·content. */
-export function mergeMaterialsIntoStudio(studio, materials) {
+/**
+ * 재료를 studio 문서에 넣는다 — media 는 studio.media(설계 §8), 나머지는 place·concept·content.
+ * concept.hint 는 AI 에게 갈 말이다(긴 글은 노트북이 오더 대신 카드의 이 값을 읽는다). 내가 쓴 한 줄은 hint_user 에 둔다.
+ */
+export function mergeMaterialsIntoStudio(studio, materials, notes) {
   const base = (studio && typeof studio === 'object') ? studio : {};
   const m = studioMaterials(materials);
   return Object.assign({}, base, {
     place: m.place,
-    concept: m.concept,
+    concept: Object.assign({}, m.concept, { hint: toneHint(m.concept.hint, m.concept.tone, notes), hint_user: m.concept.hint }),
     content: m.content,
     media: m.media,
-    video_options: m.video_options
+    video_options: m.video_options,
+    knowhow: m.knowhow
   });
 }
 
@@ -1236,7 +1257,12 @@ export function materialsFromStudio(studio) {
   const s = (studio && typeof studio === 'object') ? studio : {};
   const out = emptyMaterials();
   if (s.place && typeof s.place === 'object') out.place = Object.assign(out.place, s.place);
-  if (s.concept && typeof s.concept === 'object') out.concept = Object.assign(out.concept, s.concept);
+  if (s.concept && typeof s.concept === 'object') {
+    out.concept = Object.assign(out.concept, s.concept);
+    if (typeof s.concept.hint_user === 'string') out.concept.hint = s.concept.hint_user;
+    delete out.concept.hint_user;
+  }
+  out.knowhow = s.knowhow;
   if (s.content && typeof s.content === 'object') out.content = Object.assign(out.content, s.content);
   if (Array.isArray(s.media)) {
     out.photos = s.media.filter((x) => x && (x.kind === 'photo' || x.kind === 'PHOTO' || !x.kind))

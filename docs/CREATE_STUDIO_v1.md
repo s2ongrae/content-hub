@@ -28,7 +28,7 @@
 | 사진 | `payload.studio.media[]` + 드라이브 `ContentHubOS_Uploads/<content_id>/` | jpg·jpeg·png·webp · 장당 10MB · 카드당 25장 · 올리기 전 장변 2048px·JPEG 0.85 (`js/uploadVideo.js preparePhoto`) |
 | 장소 | `payload.studio.place` | 링크는 저장만(크롤링 없음) |
 | 내용 | `payload.studio.content` | 메모는 **원문**(AI 가 고치지 않음) |
-| 컨셉 | `payload.studio.concept` | 유형 3 · 톤 3 · 한 줄 지시 |
+| 컨셉 | `payload.studio.concept` · `payload.studio.knowhow` | 유형 3 · 톤 3 · 한 줄 지시 · 노하우(블로그·영상, `docs/KNOWHOW_v1.md`) |
 
 - 기기에는 브랜드별 `localStorage('contenthub.studio.v1.<brand>')` 로 메타만 남긴다(Blob 은 못 넣는다 — 새로고침하면 미리보기만 사라지고 '올리기 필요'로 표시).
 - 미리보기는 **로컬 ObjectURL** 만. 드라이브는 비공개라 `<img src>` 로 못 쓴다(CSP `img-src 'self' data: blob:`).
@@ -72,7 +72,8 @@
 studio
 ├ meta {format, updated_at}
 ├ place {name, naver_url, kakao_url}
-├ concept {kind, tone, hint}
+├ concept {kind, tone, hint, hint_user}   ← hint 는 AI 에게 갈 말(한 줄 지시 / 노하우 / 톤), hint_user 는 내가 쓴 한 줄(2026-12-29)
+├ knowhow {blog:[번호], video:[번호]}   ← 사람이 고른 것만. 없으면 자동으로 고른다
 ├ content {memo, hours, closed_days, price_menu, parking, wait_time, tel, address, region_dong, category}
 ├ media [{name, kind:'photo', role, order, caption, memo?, uploaded:false?}]   ← uploaded 는 못 올린 사진에만
 ├ video_options {length_sec, narrate, bgm, media, mv, …}   ← 제작 화면이 다시 열 때 읽는 값(2026-12-29). 노트북은 읽지 않는다

@@ -7,11 +7,12 @@
 | 경로 | 무엇 |
 |---|---|
 | `index.html` | 앱 셸(CSP meta, 토큰 마스킹, 하단 탭 `data-route`). 스크립트는 `js/app.js?v=` 뒤에 날짜+글자, 빌드 표시는 `#build-label` |
-| `js/app.js` | 해시 라우터 · 브랜드 스위처 · 화면 6종(보드·승인·검수·취재·노하우·운영). 렌더링은 `textContent`/`createElement` 전용 |
+| `js/app.js` | 해시 라우터 · 브랜드 스위처 · 화면 5종(보드·승인·검수·취재·운영). 렌더링은 `textContent`/`createElement` 전용 |
 | `js/api.js` | GAS 호출(30s AbortController, 429/5xx만 3회 재시도, 멱등키, 미설정 시 `ERR_NO_CONFIG`) |
 | `js/quickApprove.js` | 폰 10초 승인 카드 스택. **인스타 카드뉴스 초안(2026-11-26)** — `ig_feed_status='draft_ready'` 카드는 `🖼️ 인스타 카드뉴스 N장`으로 뜨고, 4:5/3:4 미리보기·드라이브 링크와 함께 [카드뉴스 승인](human_approved)/[다시 쓰기](queued)를 `ig_card_review`로 보낸다. **2026-11-27** 미리보기 아래 [전체 저장]이 5~8장을 간격을 두고 순서대로 PNG 로 받고, 카드마다 [저장]을 남긴다 |
 | `js/cardExport.js` | **카드뉴스 PNG 일괄 저장(2026-11-27, 2단계)** — `saveCardsInOrder` 가 장 사이 간격(기본 900ms)을 두고 저장하고, 한 장이 막혀도 나머지를 계속한다. 아이폰·사파리 안내 문구·폴백은 화면이 맡고, 이 파일은 DOM 을 모른다(노드 시험). 새 라이브러리 없음 |
 | `gas/AiReview.gs` | **원고 AI 의견(2026-12-29)** `ai_review_run` — 승인·검수 화면에서 사람이 [AI 의견 받기]를 누를 때만 부른다. 화면에 보이는 글을 받아 좋은 점·약한 점·확인할 사실만 돌려주고, 글·점수·시트는 건드리지 않는다. 무료 키 가드와 하루 80콜 상한은 `AiBrief.gs` 와 같이 쓴다. **새 파일이라 Apps Script 에 파일 추가 후 새 버전 배포** |
+| `js/knowhow.js` · `js/knowhowView.js` · `gas/Knowhow.gs` | **노하우(2026-12-29)** — `#/knowhow` 에 적은 비결 한 줄을 서버(`list_knowhow`·`save_knowhow`, `Benchmarks` 시트)에 맞추고 블로그·영상·카드뉴스 AI 초안에 같이 보낸다. **새 파일이라 Apps Script 에 추가하고 새 버전을 배포해야 켜진다.** `docs/KNOWHOW_v1.md` |
 | `js/reviewCheck.js` | **승인·검수 공통 원고 판정(2026-12-29)** — 블로그는 글 점검(`blogLint.js`) 실제 점수, 영상은 사람이 누르는 확인 칸 점수. 본문이 비었거나 빈칸 `[ ]` 이 남으면 막는다. 승인 기준을 바꿀 때는 여기 한 곳만 고친다 |
 | `js/todayPanel.js` | 현황 맨 위 "오늘 할 일" 계산(2026-12-29) |
 | `js/aiStatus.js` | 무료 AI 가 답을 못 준 이유(`status`·`code`)를 화면 말로 바꾸는 표(2026-12-29). AI 를 부르는 화면은 모두 이 표를 쓴다 |
