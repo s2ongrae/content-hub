@@ -771,7 +771,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
 
     /* 재료 4칸 */
     const m0 = SL.normalizeMaterials({ place: { name: ' 미미삼겹 ' }, concept: { kind: 'hack', tone: 'x' }, video: { length_sec: 45 } });
-    ok('모르는 개념·톤·길이는 기본값으로 맞춘다', m0.concept.kind === 'review' && m0.concept.tone === 'plain' && m0.video.length_sec === 30);
+    ok('모르는 개념·톤·길이는 기본값으로 맞춘다', m0.concept.kind === 'review' && m0.concept.tone === 'plain' && m0.video.length_sec === 15);
     ok('재료 요약: 사진 수 · 가게 · 컨셉', /사진 0장 · 미미삼겹 · 맛집 리뷰/.test(SL.materialSummary(m0)), SL.materialSummary(m0));
     ok('재료가 비면 false, 하나라도 있으면 true', SL.hasMaterial({}) === false && SL.hasMaterial({ place: { name: 'x' } }) === true);
 
@@ -782,7 +782,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('자동 순서는 1부터 번호를 매긴다', ordered.map((p) => p.order).join(',') === '1,2,3,4,5');
 
     /* 장수 계산 */
-    ok('영상 장수: 15초 5 · 30초 8 · 60초 15', SL.photoCountFor('video', { lengthSec: 15 }) === 5 && SL.photoCountFor('video', { lengthSec: 30 }) === 8 && SL.photoCountFor('video', { lengthSec: 60 }) === 15);
+    ok('영상 장수: 15초 11 · 30초 8 · 60초 15', SL.photoCountFor('video', { lengthSec: 15 }) === 11 && SL.photoCountFor('video', { lengthSec: 30 }) === 8 && SL.photoCountFor('video', { lengthSec: 60 }) === 15);
     ok('블로그 22 · 피드 6 (가진 장수가 모자라면 가진 만큼)', SL.photoCountFor('blog', {}) === 22 && SL.photoCountFor('feed', {}) === 6 && SL.photoCountFor('blog', { available: 4 }) === 4);
     const vplan = SL.photoPlanFor('video', { photos: ordered, lengthSec: 60 });
     ok('영상 60초: 5장으로도 렌더는 되지만 권장 15장에는 10장 모자람', vplan.target === 15 && vplan.enough === true && vplan.meets_target === false && vplan.missing === 10, vplan);
@@ -4597,7 +4597,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     const threeFour3 = drawSpy3({ no: 1, headline: 'a' }, null, { aspect: '3:4', index: 0, total: 3 });
     ok('3:4 에서도 4타입이 같은 코드로 그려진다', threeFour3.canvas.width === 1080 && threeFour3.canvas.height === 1440);
 
-    /* ── ⑤ 사진 렌더 오더 — bgm·title·hook·template·motion·내레이션 기본 꺼짐 ── */
+    /* ── ⑤ 사진 렌더 오더 — bgm·title·hook·template·motion·내레이션 ── */
     const order3 = SL3.photoRenderOrder({
       contentId: 'DY-1', brand: 'daejeon_youth', images: ['a.jpg', 'b.jpg'],
       title: '봉명동 미미삼겹', hook: '대기 30분의 비밀', hookSub: '이유 있음',
@@ -4610,7 +4610,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     eq('사진 오더: 템플릿은 브랜드 시그니처로 고정', order3.template, 'daejeon_youth');
     eq('사진 오더: 모션 auto 를 명시한다', order3.motion, 'auto');
     eq('사진 오더: 자막은 그대로 싣는다', order3.captions.length, 2);
-    ok('내레이션은 기본 꺼짐 — narration·narrate 키가 없다', order3.narration === undefined && order3.narrate === undefined);
+    ok('내레이션을 끄면 narration·narrate 키가 없다', order3.narration === undefined && order3.narrate === undefined);
     const order3b = SL3.photoRenderOrder({
       contentId: 'DY-1', brand: 'ppiyak_kimmary', images: ['a.jpg'],
       captions: [[0, 2, '한 문장']], narration: [[0, 2, '한 문장', 'calm']], narrate: true, tone: 'hype', bgm: 'none'
@@ -4718,7 +4718,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     const csS3 = fs.readFileSync(path.join(ROOT, 'js', 'createStudio.js'), 'utf8');
     ok('사진 렌더 버튼이 photoRenderOrder 로 오더를 만든다(고른 목록이 있으면 videoMediaOrder — 2026-11-30)', /: photoRenderOrder\(\{ \.\.\.common/.test(csS3) && /videoMediaOrder\(\{ \.\.\.common/.test(csS3) && /const picked = vm\.list\(\)/.test(csS3));
     ok('예전처럼 대본이 있으면 무조건 내레이션을 켜지 않는다', !/payload\.narrate = !!\(draft\.narration/.test(csS3) && /narrate: wantNarrate/.test(csS3));
-    ok('소리 칩: 내레이션 기본 꺼짐 · 음악 자동/없음', /내레이션\(TTS\) 꺼짐/.test(csS3) && /음악 자동/.test(csS3) && /음악 없음/.test(csS3));
+    ok('소리 칩: 내레이션 켜고 끄기 · 음악 자동/없음', /내레이션\(TTS\) 꺼짐/.test(csS3) && /음악 자동/.test(csS3) && /음악 없음/.test(csS3));
     ok('보내기 전에 무음·빈 제목 경고를 띄운다', /photoRenderNotes\(payload/.test(csS3));
     ok('카드를 그리기 전에 폰트를 기다린다', /await warmCardFonts\(\)/.test(csS3));
   } catch (err) {
@@ -6503,6 +6503,61 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
       ok('블로그에는 AI 지시 칸이 그대로 있다', !!field('한 줄 지시').listeners && !!btn37(P.root, '호들갑') && !field('표지 한 줄').listeners);
     } catch (err) {
       ok('[40] 피드 카드 시험', false, (err && err.stack) || err);
+    } finally {
+      if (P) P.close();
+    }
+  }
+
+  /* [41] 영상 기준 (2026-12-29) — v3(15~20초 · 한국어 음성 필수)와 반대로 30초·목소리 끔이 기본이었고, 고른 길이는 오더에 실리지 않았다. */
+  console.log('\n[41] 영상 — 기본값과 보내는 오더가 지금 기준을 따른다');
+  {
+    let P = null;
+    try {
+      const SL = await import('file://' + path.join(ROOT, 'js', 'studioLogic.js') + '?v=video-standard-test');
+      const fresh = SL.normalizeMaterials({}).video;
+      ok('새 영상은 15초 · 목소리 켜짐으로 시작한다', fresh.length_sec === 15 && fresh.narrate === true, [fresh.length_sec, fresh.narrate]);
+      const kept = SL.normalizeMaterials({ video: { length_sec: 60, narrate: false } }).video;
+      ok('내가 고른 길이와 목소리 끔은 그대로 둔다', kept.length_sec === 60 && kept.narrate === false, [kept.length_sec, kept.narrate]);
+
+      const shots = (n) => Array.from({ length: n }, (_, i) => 'p' + (i + 1) + '.jpg');
+      const said = (n) => Array.from({ length: n }, (_, i) => [i * 15 / n, (i + 1) * 15 / n, '문장 ' + i]);
+      const order = (n, o) => SL.photoRenderOrder(Object.assign({ contentId: 'X', images: shots(n), title: '가게', bgm: 'a.mp3', lengthSec: 15 }, o));
+      const sec = (n, o) => SL.photoRenderSeconds(order(n, o));
+      /* 값은 노트북 lib/kenburns.js planSegments 를 직접 돌려 얻었다(2026-12-29) */
+      eq('목소리가 없어도 고른 길이대로 나오게 장당 시간을 정한다', [5, 8, 11].map((n) => order(n).photo_seconds + '>' + sec(n)).join(), '3.24>15,2.14>15,1.64>15');
+      eq('목소리가 있으면 문장 길이가 정한다', [[11, 4], [11, 8], [5, 6]].map(([n, k]) => sec(n, { narrate: true, narration: said(k) })).join(), '20.2,17.4,16.7');
+      ok('목소리가 있으면 장당 시간은 싣지 않는다', order(11, { narrate: true, narration: said(6) }).photo_seconds === undefined);
+
+      const warn = (o, opt) => { const p = order(11, o); return SL.photoRenderNotes(p, Object.assign({ seconds: SL.photoRenderSeconds(p) }, opt)).filter((x) => x.level === 'warn').map((x) => x.text).join('\n'); };
+      ok('기준에 맞으면 경고하지 않는다', warn({ narrate: true, narration: said(6) }, { narrate: true }) === '', warn({ narrate: true, narration: said(6) }, { narrate: true }));
+      ok('목소리를 끄면 알린다', /목소리를 껐/.test(warn({})), warn({}));
+      ok('목소리를 켰는데 대본이 없으면 그 이유를 말한다', /대본이 없어/.test(warn({ narrate: true }, { narrate: true })), warn({ narrate: true }, { narrate: true }));
+      ok('기준보다 길거나 짧으면 몇 초인지 말한다', /30초.*15~20초/.test(warn({ lengthSec: 30 })) && /44초.*15~20초/.test(warn({}, { seconds: 44 })) && /10초.*15~20초/.test(warn({}, { seconds: 10 })), warn({ lengthSec: 30 }));
+
+      const sent = [];
+      P = await studioPage('video-screen-test', async (action, p) => {
+        if (action === 'hub_order') { sent.push(p); return { data: { order_id: 'Q-1', status: 'PENDING' } }; }
+        return { data: {} };
+      });
+      const { cards, go, press, asks, said: told } = P;
+      const card = (id, n) => { cards[id] = { version: 1, meta: { content_id: id, brand: 'daejeon_youth', place_name: '미미삼겹' }, payload: { studio: { place: { name: '미미삼겹' }, media: shots(n).map((name, i) => ({ name, kind: 'photo', role: '음식', order: i + 1, caption: '' })) } } }; };
+      card('DY-1', 22); card('DY-2', 5);
+      await go('#/create/video?card=DY-1');
+      ok('사진 몇 장을 쓰는지 먼저 보여 준다', /22장 중 앞 11장/.test(P.root.textContent) && !/직접 켜야|3\.0초/.test(P.root.textContent));
+      P.answer = false;
+      await press('사진으로 완제품 렌더');
+      ok('기준에 어긋나면 보내기 전에 묻고, 취소하면 보내지 않는다', sent.length === 0 && asks.length === 1 && /대본이 없어/.test(asks[0]), asks);
+      P.answer = true;
+      await press('사진으로 완제품 렌더');
+      ok('길이에 맞는 장수만 화면 순서대로 보낸다', sent.length === 1 && sent[0].images.join() === shots(11).join() && sent[0].photo_seconds === 1.64, sent[0]);
+
+      await go('#/create/video?card=DY-2');
+      all37(P.root, 'button').filter((b) => b.getAttribute('title') === '빼기')[0].click();
+      ok('사진을 빼면 안내도 바로 바뀐다', /5장은 있어야/.test(P.root.querySelector('.st-actions').textContent), P.root.querySelector('.st-actions').textContent.slice(0, 200));
+      await press('사진으로 완제품 렌더');
+      ok('모자란 채로 보내지 않는다', sent.length === 1 && /5장은 있어야/.test(told[told.length - 1] || ''), told.slice(-2));
+    } catch (err) {
+      ok('[41] 영상 기준 시험', false, (err && err.stack) || err);
     } finally {
       if (P) P.close();
     }

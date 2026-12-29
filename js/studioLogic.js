@@ -289,7 +289,8 @@ function cueListOf(raw) {
  *  · bgm: 고른 곡 또는 보관함 첫 곡을 -18dB 로 자동(무음 방지). 보관함이 비면 안 싣는다.
  *  · title · hook · hook_sub: 카드 제목·대본 훅을 실제로 싣는다(첫 1초에 정보·궁금증).
  *  · template: 브랜드 시그니처를 고정한다(뱃지·아웃트로·질문형 훅).
- *  · narration: **기본 꺼짐**(쇼츠 프리셋 'AI 내레이션 금지'). narrate:true 일 때만 싣는다.
+ *  · narration: narrate:true 일 때만 싣는다(화면 기본은 켜짐 — 2026-12-29).
+ *  · photo_seconds: 목소리가 없을 때만. 노트북은 길이를 모르면 장당 2초로 잡아, 15초를 골라도 5장이면 10초 · 22장이면 44초가 나왔다.
  *  · 톤 칩 → 내레이션 큐 톤(hype|calm). 자막은 captions 그대로다.
  */
 export function photoRenderOrder(input) {
@@ -347,6 +348,9 @@ export function photoRenderOrder(input) {
     // 대본 내레이션이 없으면 노트북이 자막 문장을 읽는다(render.js narrate:true + captions).
     if (cues.length) out.narration = applyToneToCues(cues, i.tone);
     out.narrate = true;
+  } else if (Number(i.lengthSec) > 0 && images.length) {
+    const each = (Number(i.lengthSec) + PHOTO_XFADE * (images.length - 1)) / images.length;
+    out.photo_seconds = Math.max(1, Math.min(15, Math.round(each * 100) / 100));
   }
   // 디자인 — 시리즈면 프리셋을 적용한 값을, 아니면 카드에 이미 있던 값을 그대로 싣는다.
   const designOut = series
@@ -356,8 +360,26 @@ export function photoRenderOrder(input) {
   return out;
 }
 
+const PHOTO_XFADE = 0.3;   // 노트북이 사진 사이를 겹치는 시간(lib/kenburns.js)
+
+/** 사진만으로 구울 때 나올 길이(초) — 노트북 lib/kenburns.js planSegments 와 같은 계산(2026-12-29 대조). */
+export function photoRenderSeconds(order) {
+  const p = order || {};
+  const n = (p.images || []).length;
+  if (!n) return 0;
+  const cues = p.narrate ? cueListOf(p.narration || p.captions) : [];
+  const per = Math.max(1, Math.ceil(cues.length / n));   // 문장은 앞 사진부터 차례로 붙는다
+  let total = 0;
+  for (let k = 0; k < n; k += 1) {
+    const said = cues.slice(k * per, (k + 1) * per).reduce((a, q) => a + (q[1] - q[0]), 0);
+    total += Math.min(15, said > 0 ? Math.max(2, said + 0.3) : (p.photo_seconds || (cues.length ? 1 : 2)));
+  }
+  return Math.round((total - PHOTO_XFADE * (n - 1)) * 10) / 10;
+}
+
 /**
  * 오더를 보내기 전에 사람에게 보여 줄 경고 — 지어내지 않고, 실제로 나쁜 결과가 나는 경우만.
+ *  opts: { bgm, bgmLibrary, narrate(목소리를 켰는가), seconds(예상 길이, 모르면 0) }
  * @returns {{level:'warn'|'info', text:string}[]}
  */
 export function photoRenderNotes(payload, opts) {
@@ -375,7 +397,11 @@ export function photoRenderNotes(payload, opts) {
           : '보관함에 BGM 이 없습니다 — ⑥ 마무리에서 한 곡을 골라 두면 다음 렌더부터 음악이 깔립니다.')
     });
   }
-  if (!p.bgm && !p.narration) {
+  /* 지금 영상 기준(2026-12-29) — 어긋나면 검수에서 돌아온다 */
+  if (!p.narrate && o.narrate) out.push({ level: 'warn', text: '대본이 없어 목소리 없이 나갑니다. [대본·자막·내레이션 만들기]를 먼저 누르세요.' });
+  else if (!p.narrate && p.bgm) out.push({ level: 'warn', text: '목소리를 껐습니다. 지금 기준은 한국어 목소리가 꼭 들어가야 합니다.' });
+  if (o.seconds && (o.seconds < 15 || o.seconds > 20.5)) out.push({ level: 'warn', text: '예상 길이가 ' + o.seconds + '초입니다. 지금 기준은 15~20초입니다.' });
+  if (!p.bgm && !p.narrate) {
     out.push({ level: 'warn', text: '지금 설정이면 음악도 내레이션도 없는 무음 영상이 됩니다 — 자막만 남습니다.' });
   }
   if (!p.title) out.push({ level: 'info', text: '제목이 비어 — 첫 장 제목 없이 굽습니다(첫 장에 가게 이름을 넣으면 첫 1초가 살아집니다).' });
@@ -462,7 +488,8 @@ export function emptyMaterials() {
       tel: '', address: '', region_dong: '', category: ''
     },
     concept: defaultConcept(),
-    video: { length_sec: 30, mv: defaultMv(), narrate: false, bgm: '', bgm_volume_db: -18, karaoke: KARAOKE_DEFAULT, platform: 'all', platform_choice: 'all', media: [], media_caption_size: 'md', media_karaoke: false },
+    /* 15초 · 목소리 켜짐 = 지금 영상 기준(docs/VIDEO_V3_TREND_STANDARD_v1.md §1, 2026-12-29) */
+    video: { length_sec: 15, mv: defaultMv(), narrate: true, bgm: '', bgm_volume_db: -18, karaoke: KARAOKE_DEFAULT, platform: 'all', platform_choice: 'all', media: [], media_caption_size: 'md', media_karaoke: false },
     knowhow: {}   // 사람이 고른 노하우 { blog: [번호], video: [번호] } — 없으면 자동으로 고른다(js/knowhow.js)
   };
 }
@@ -481,7 +508,7 @@ export function normalizeMaterials(raw) {
   };
   ['blog', 'video'].forEach((f) => { if (m.knowhow && Array.isArray(m.knowhow[f])) out.knowhow[f] = m.knowhow[f].map(String); });
   const len = Number(out.video.length_sec);
-  out.video.length_sec = VIDEO_LENGTHS.indexOf(len) >= 0 ? len : 30;
+  out.video.length_sec = VIDEO_LENGTHS.indexOf(len) >= 0 ? len : 15;
   out.video.mv = normalizeMv(out.video.mv);
   // 소리 — bgm '' = 자동(보관함 첫 곡), 'none' = 음악 없음(사람이 고른 값)
   out.video.narrate = out.video.narrate === true;
@@ -567,7 +594,8 @@ export function autoOrderPhotos(photos) {
   });
 }
 
-/** 이 포맷에서 쓸 사진 장수. 블로그 18~22 · 영상 5/8/15 · 피드 6. 가진 장수가 모자라면 가진 만큼. */
+/** 이 포맷에서 쓸 사진 장수. 블로그 18~22 · 영상 11/8/15 · 피드 6. 가진 장수가 모자라면 가진 만큼.
+ *  15초가 11장인 이유: 지금 기준이 화면 전환 10번 이상 · 20.5초 이하다. 12장부터는 목소리를 넣으면 넘칠 수 있다(2026-12-29). */
 export function photoCountFor(format, opts) {
   const o = opts || {};
   const have = Number(o.available);
@@ -576,7 +604,7 @@ export function photoCountFor(format, opts) {
     if (format === 'feed') return 6;
     if (format === 'video') {
       const len = Number(o.lengthSec);
-      if (len === 15) return 5;
+      if (len === 15) return 11;
       if (len === 60) return 15;
       return 8;
     }
@@ -602,6 +630,14 @@ export function photoPlanFor(format, opts) {
     photos: ordered.slice(0, count),
     rest: ordered.slice(count)
   };
+}
+
+/** 영상에 사진이 어떻게 쓰이는지 한 줄로. */
+export function photoPlanLine(plan) {
+  const have = plan.photos.length + plan.rest.length;
+  if (!plan.enough) return '사진이 ' + plan.min + '장은 있어야 만들 수 있어요(지금 ' + have + '장). 이 길이에는 ' + plan.target + '장이 좋습니다.';
+  if (plan.rest.length) return '사진 ' + have + '장 중 앞 ' + plan.count + '장을 씁니다.';
+  return '사진 ' + have + '장을 씁니다.' + (plan.meets_target ? '' : ' ' + plan.target + '장이면 화면이 더 자주 바뀌어 좋습니다.');
 }
 
 /** 접힌 재료 바에 보일 한 줄: "사진 12장 · 미미삼겹 · 맛집 리뷰" */
@@ -1271,7 +1307,7 @@ export function materialsFromStudio(studio) {
   const v = (s.formats && s.formats.video) || null;
   if (s.video_options && typeof s.video_options === 'object') out.video = Object.assign(out.video, s.video_options);
   else {   // 2026-12-29 전에 저장한 카드
-    if (v && v.length_sec) out.video.length_sec = Number(v.length_sec) || 30;
+    if (v && v.length_sec) out.video.length_sec = Number(v.length_sec) || 15;
     if (v && v.mv) out.video.mv = normalizeMv(v.mv);
   }
   return normalizeMaterials(out);

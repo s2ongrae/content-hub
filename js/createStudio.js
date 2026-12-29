@@ -19,7 +19,7 @@ import { uploadPhoto, deleteUpload, isPhotoFile, PHOTO_MAX_COUNT, bytesToBase64,
 import {
   FORMATS, TRACK_B_NOTE, formatsFor, formatLabel, CONCEPT_KINDS, TONES, VIDEO_LENGTHS,
   normalizeMaterials, materialSummary, hasMaterial, autoOrderPhotos, photoRole,
-  photoPlanFor, buildBlogKit, signKit, buildFeedCards, feedCaption, hashtagsOf, buildDraftRequest,
+  photoPlanFor, photoPlanLine, photoRenderSeconds, buildBlogKit, signKit, buildFeedCards, feedCaption, hashtagsOf, buildDraftRequest,
   composeBlogWithDraft, fillStyleWithDraft, materialsFromStudio, materialsFromCard, materialStamp, isAutoCardName,
   readStudio, mergeFormat, mergeMaterialsIntoStudio, hintParts,
   DRAFT_MODES, normalizeDraftMode,
@@ -507,8 +507,8 @@ function paintMaterials(host, ctx, format, onChange) {
     });
     const plan = photoPlanFor(format, { photos: m.photos, lengthSec: m.video.length_sec });
     const bits = [];
-    bits.push('사진 ' + m.photos.length + '장');
-    if (format === 'video') bits.push('이 길이에 ' + plan.target + '장 · ' + (plan.enough ? '충분' : plan.missing + '장 더 필요'));
+    if (format === 'video') bits.push(photoPlanLine(plan).replace(/\.$/, ''));
+    else bits.push('사진 ' + m.photos.length + '장');
     if (format === 'blog') bits.push('블로그는 18~22장이 좋습니다');
     if (format === 'feed') bits.push('카드 ' + FEED_CARDS + '장');
     bits.push('순서는 자동 — 직접 만진 순서는 ‹ › 로 조정');
@@ -1390,21 +1390,21 @@ function paintVideoBody(host, out, ctx, ui) {
 function paintNormalVideo(host, out, ctx, ui) {
   const { h, toast, api } = ctx;
   const m = mem.materials;
-  const plan = photoPlanFor('video', { photos: m.photos, lengthSec: m.video.length_sec });
+  const planOf = (photos) => photoPlanFor('video', { photos: photos, lengthSec: m.video.length_sec });
 
   const scriptBtn = h('button', { class: 'btn', type: 'button', text: '🤖 대본·자막·내레이션 만들기' });
   const renderBtn = h('button', { class: 'btn primary', type: 'button', text: '🎬 사진으로 완제품 렌더 (노트북)' });
   const stepsBtn = h('button', { class: 'btn sm', type: 'button', text: '영상 편집 단계 열기' });
 
   host.appendChild(h('div', { class: 'row' }, scriptBtn, renderBtn));
-  host.appendChild(h('div', { class: 'st-hint' },
-    h('span', { text: '이 길이에 사진 ' + plan.target + '장 · 지금 ' + plan.count + '장 — ' + (plan.enough ? (plan.meets_target ? '충분합니다' : plan.missing + '장 더 있으면 더 좋습니다') : ('최소 ' + plan.min + '장이 필요합니다(' + (plan.min - plan.count) + '장 더)')) }),
-    h('span', { text: ' · 렌더는 1080×1920 30fps, 켄번즈(장당 3.0초 이상·자막 길이에 맞춰 늘어남), 자막 번인 + 음악(BGM) 기본입니다. 내레이션은 직접 켜야 들어갑니다.' })));
+  const planHint = h('p', { class: 'st-hint' });
+  ui.onMaterials = () => { planHint.textContent = photoPlanLine(planOf(m.photos)) + ' 자막과 음악이 들어가고, 목소리를 켜면 문장 길이에 맞춰 조금 늘어납니다.'; };
+  ui.onMaterials();
+  host.appendChild(planHint);
   host.appendChild(h('p', { class: 'st-hint', text: '영상이 이미 있으면 아래 [카드에 올린 영상 선택]에서 카드의 영상·사진을 골라 순서대로 굽거나, [영상 편집 단계]에서 컷·자막·마무리를 하세요. 그 화면은 그대로 살아 있습니다.' }));
 
   /* ── 음악·내레이션 (2026-11-28) ──
-     기본값을 바꿨다: BGM 은 보관함 첫 곡을 -18dB 로 자동으로 싣고, 내레이션(TTS)은 **끄는 것이 기본**이다
-     (seeds/shorts_preset.json 'AI 내레이션 금지'). 진단 §1-2① "무음 슬라이드숍 + 안당방성"의 원인을 여기서 고친다. */
+     BGM 은 보관함 첫 곡을 -18dB 로 자동으로 싣고, 내레이션(TTS)은 켜는 것이 기본이다(2026-12-29, v3 "한국어 TTS 필수"). */
   const vo = m.video;   // 빈 값은 studioLogic normalizeMaterials 가 채운다
   let bgmLibrary = null;                                           // null = 아직 읽지 않음
 
@@ -1434,7 +1434,7 @@ function paintNormalVideo(host, out, ctx, ui) {
       note,
       h('p', { class: 'st-hint', text: vo.narrate
         ? '내레이션: 켜짐 — 대본 문장을 TTS 로 읽습니다(톤: ' + toneLabel(m.concept.tone) + ').'
-        : '내레이션: 꺼짐 — 자막 + 음악으로 갑니다(쇼츠 프리셋 “AI 내레이션 금지”). 필요하면 위 칩으로 켜세요.' }));
+        : '내레이션: 꺼짐 — 자막과 음악만 남습니다. 지금 기준은 한국어 목소리가 꼭 들어가야 합니다.' }));
   }
   paintAudio();
   (async () => {
@@ -1585,14 +1585,14 @@ function paintNormalVideo(host, out, ctx, ui) {
     if (picked.length) {
       const blocking = vm.blocking();
       if (blocking.length) { toast(blocking[0].text, 'err'); return; }
-    } else if (!plan.enough) { toast('사진이 ' + plan.missing + '장 모자랍니다(최소 ' + plan.min + '장)', 'err'); return; }
+    } else if (!planOf(m.photos).enough) { toast(photoPlanLine(planOf(m.photos)), 'err'); return; }
     renderBtn.disabled = true;
     try {
       const id = await ensureCard(ctx, 'video', ui);
       // 카드에 이미 저장된 글자 디자인(시리즈 포함)이 있으면 그 값을 오더에 지킨다.
       let cardPayload = {};
       try { const res = await api.getContentDetail(id); cardPayload = (res && res.data && res.data.payload) || {}; } catch (e) { cardPayload = {}; }
-      const names = (mem.materials.photos || []).filter((p) => p.uploaded).map((p) => p.name);
+      const plan = planOf((mem.materials.photos || []).filter((p) => p.uploaded));   // 고른 길이에 맞는 장수만, 화면 순서대로
       const draft = mem.draft || null;
       const titleText = [String(m.content.region_dong || '').trim(), String(m.place.name || '').trim()].filter(Boolean).join(' ').trim();
       const wantNarrate = vo && vo.narrate === true;
@@ -1619,17 +1619,23 @@ function paintNormalVideo(host, out, ctx, ui) {
       const payload = picked.length
         ? videoMediaOrder({ ...common, media: picked, karaokeWord: capOpt.karaokeWord, sizeId: capOpt.sizeId, platformChoice: vo.platform_choice || vo.platform })
         : photoRenderOrder({ ...common,
-          images: names.slice(0, 25),
+          images: plan.photos.map((p) => p.name),
+          lengthSec: m.video.length_sec,
           // 올릴 곳 · 자막 연출(2026-11-29) — 기본(all · word)이면 오더에 키를 만들지 않는다.
           karaoke: vo && vo.karaoke,
           platform: vo && vo.platform
         });
-      if (!picked.length && !names.length) throw new Error('올라간 사진이 없습니다');
+      if (!picked.length && !plan.enough) throw new Error('올라간 사진으로는 모자랍니다. ' + photoPlanLine(plan));
       // 시리즈로 만든 카드는 글자 디자인도 카드에 남긴다 — 이어서 [영상 편집 단계]에서 고칠 수 있게.
       if (payload.design) await saveMaterialsToStudio(ctx, 'video', { design: payload.design }).catch(() => {});
-      const notes = photoRenderNotes(payload, { bgm: vo && vo.bgm === 'none' ? 'none' : wantBgm, bgmLibrary: bgmLibrary || [] });
+      const pickedSum = mediaSummary(picked);
+      const notes = photoRenderNotes(payload, {
+        bgm: vo && vo.bgm === 'none' ? 'none' : wantBgm, bgmLibrary: bgmLibrary || [], narrate: wantNarrate,
+        seconds: !picked.length ? photoRenderSeconds(payload) : (pickedSum.unknownVideos ? 0 : Math.round(pickedSum.totalSec * 10) / 10)
+      });
       const warnings = notes.filter((n) => n.level === 'warn');
-      if (warnings.length) toast(warnings[0].text, 'err');
+      /* 굽는 데 몇 분이 걸린다 — 보낸 뒤가 아니라 보내기 전에 묻는다(2026-12-29) */
+      if (warnings.length && !window.confirm(warnings.map((n) => '· ' + n.text).join('\n') + '\n\n이대로 만들까요?')) return;
       mem.outHost = out;
       await sendOrder(ctx, 'render-video', payload, renderBtn, async () => {
         try {
