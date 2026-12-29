@@ -118,6 +118,7 @@
   margin: 8px 0 0; padding: 9px 11px; border-radius: var(--radius-sm); font-size: 12px;
   background: var(--surface-2); border: 1px solid var(--line); color: var(--tx-2); overflow-wrap: anywhere;
 }
+.st-orders:not(:empty) { margin-bottom: 12px; }
 .st-order.ok { border-color: var(--ok); color: var(--ok); }
 .st-order.err { border-color: var(--danger); color: var(--danger); }
 .st-order.warn { border-color: var(--warn); color: var(--warn); }

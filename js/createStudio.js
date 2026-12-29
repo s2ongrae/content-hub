@@ -113,7 +113,7 @@ function swapWork(materials, cardId) {
   Object.assign(mem, {
     materials: normalizeMaterials(materials), cardId: String(cardId || ''), photos: {}, uploads: null, openMaterials: null,
     kit: null, blogDraft: null, blogCardId: '', blogPaint: mem.blogPaint + 1,
-    draft: null, draftCardId: '', draftTriedFor: '', track: '', busy: {},
+    draft: null, draftCardId: '', track: '', busy: {},
     compliance: { paid: false, ownMoney: false, blogseTopic: '' }
   });
 }
@@ -377,7 +377,9 @@ function renderFormat(main, ctx, format) {
   /* ② 만들기 · 결과 */
   const out = h('div', { class: 'st-out' });
   const actions = h('div', { class: 'panel st-actions' }, h('h3', null, '만들기'));
+  mem.orders = h('div', { class: 'st-orders' });   // 맡긴 일의 진행 줄 — 결과 칸(out)은 결과가 올 때마다 비우므로 따로 둔다
   main.appendChild(actions);
+  main.appendChild(mem.orders);
   main.appendChild(out);
 
   const ui = { out: out, actions: actions, onMaterials: null, refreshSummary: () => { summary.textContent = materialSummary(m); } };
@@ -944,32 +946,28 @@ async function saveMaterialsToStudio(ctx, format, extra) {
 
 /* ────────────────────────── 오더 보내기·지켜보기 ────────────────────────── */
 
-/** content_draft · content_render 오더 1회. 같은 화면에서 두 번 눌리지 않게 잠근다. */
+const ORDER_NAME = { 'draft-blog': '블로그 초안', 'draft-video': '대본', 'render-video': '영상', 'render-mv': '뮤직비디오' };
+
+/** content_draft · content_render 오더 1회. 같은 일은 끝날 때까지 다시 보내지 않는다. onDone(카드 번호)은 잘 끝났을 때만 부른다. */
 async function sendOrder(ctx, key, payload, btn, onDone) {
-  const { h, api, toast } = ctx;   // h 를 빼먹어 오더 접수 뒤 "h is not defined"로 터지던 결함 수정(2026-11-28)
+  const { api, toast } = ctx;
   if (mem.busy[key]) { toast('이미 보낸 오더가 끝나기를 기다리는 중입니다', 'err'); return; }
-  mem.busy[key] = true;
+  const job = { card: payload.content_id, orderId: '' };
+  mem.busy[key] = job;
   const label = btn.textContent;
   btn.disabled = true;
   btn.textContent = '오더 보내는 중…';
   try {
     const res = await api.post('hub_order', payload, null, { timeoutMs: 45000 });
-    const d = (res && res.data) || {};
-    const orderId = d.order_id || '';
-    if (!orderId) throw new Error('오더 번호를 받지 못했습니다');
-    toast('오더 접수 ' + orderId, 'ok');
-    btn.textContent = '오더 접수 — 결과 기다리는 중';
-    const line = h('p', { class: 'st-order', text: orderLine(d.status || 'PENDING').text });
-    (mem.outHost || document.body).appendChild(line);
-    pollOrder(ctx, orderId, line, (d) => {
-      btn.disabled = false;
-      btn.textContent = label;
-      onDone && onDone(d);
-    });
+    job.orderId = ((res && res.data) || {}).order_id || '';
+    if (!job.orderId) throw new Error('오더 번호를 받지 못했습니다');
+    toast('오더 접수 ' + job.orderId, 'ok');
+    btn.textContent = label;
+    watchOrder(ctx, key, btn, onDone);
   } catch (err) {
     btn.disabled = false;
     btn.textContent = label;
-    mem.busy[key] = false;
+    if (mem.busy[key] === job) delete mem.busy[key];
     const code = (err && err.code) || '';
     const msg = code === 'ERR_QUEUE_TYPE_UNKNOWN'
       ? '⚠️ 노트북 큐가 아직 이 오더 타입을 모릅니다 — 큐 재배포 뒤 다시 보내 주세요'
@@ -978,33 +976,54 @@ async function sendOrder(ctx, key, payload, btn, onDone) {
   }
 }
 
-/** hub_order_status 15초 폴링 — 종료 상태·화면 이탈·탭 숨김이면 멈춘다. */
-function pollOrder(ctx, orderId, line, onFinish) {
+/**
+ * 맡긴 일이 있으면 진행 줄을 붙이고 끝날 때까지 지켜본다. 없으면 아무것도 하지 않는다.
+ * 화면을 떠나면 묻기를 멈추지만 일은 잊지 않는다 — 돌아와 버튼을 다시 그릴 때 부르면 이어서 본다(2026-12-29).
+ */
+function watchOrder(ctx, key, btn, onDone) {
+  const job = mem.busy[key];
+  if (!job || !job.orderId || !btn.isConnected) return;
+  /* 같은 일의 앞 줄은 치운다(실패했던 줄, 다시 그리기 전의 줄) — 줄이 사라지면 그 줄을 지켜보던 것도 멈춘다 */
+  Array.from(mem.orders.children).forEach((x) => { if (x.getAttribute('data-key') === key) x.remove(); });
+  const label = btn.textContent;
+  btn.textContent = '오더 접수 — 결과 기다리는 중';
+  const line = ctx.h('p', { class: 'st-order', 'data-key': key, title: job.orderId, text: ORDER_NAME[key] + ' · ' + orderLine('PENDING').text });
+  mem.orders.appendChild(line);
+  pollOrder(ctx, ORDER_NAME[key], job.orderId, line, (ok) => {
+    if (mem.busy[key] === job) delete mem.busy[key];
+    btn.disabled = false;
+    btn.textContent = label;
+    if (ok) onDone(job.card);
+  });
+}
+
+/** hub_order_status 15초 폴링 — 끝나거나 줄이 화면에서 사라지면 멈추고, 탭이 숨으면 쉰다. onFinish(잘 끝났나) */
+function pollOrder(ctx, name, orderId, line, onFinish) {
   const { api, toast } = ctx;
   let fails = 0;
   const tick = async () => {
-    if (!line.isConnected) { mem.busy = {}; return; }
+    if (!line.isConnected) return;
     if (typeof document !== 'undefined' && document.hidden) { setTimeout(tick, POLL_MS); return; }
     try {
       const d = await api.hubOrderStatus(orderId);
+      if (!line.isConnected) return;   // 묻는 사이 화면을 떠났다 — 돌아오면 다시 본다
       fails = 0;
       const view = orderLine(d.status, d.result ? String(d.result).split('\n')[0].slice(0, 80) : '');
-      line.textContent = orderId + ' · ' + view.text;
+      line.textContent = name + ' · ' + view.text;
       line.className = 'st-order ' + (view.kind || '');
       if (view.done) {
-        mem.busy = {};
-        if (view.kind === 'ok') toast('오더가 끝났습니다 — 결과를 불러옵니다', 'ok');
+        const good = view.kind === 'ok';
+        if (good) { line.remove(); toast('오더가 끝났습니다 — 결과를 불러옵니다', 'ok'); }
         else toast(view.text, view.kind === 'err' ? 'err' : '');
-        if (onFinish) onFinish(d);
+        onFinish(good);
         return;
       }
     } catch (err) {
       fails++;
       if (fails >= 3) {
-        line.textContent = orderId + ' · 상태를 가져오지 못했습니다 — [관리] 탭에서 연결을 확인하세요';
+        line.textContent = name + ' · 상태를 가져오지 못했습니다 — [관리] 탭에서 연결을 확인하세요';
         line.className = 'st-order err';
-        mem.busy = {};
-        if (onFinish) onFinish(null);
+        onFinish(false);
         return;
       }
     }
@@ -1106,31 +1125,26 @@ function paintBlog(actions, out, ctx, ui) {
     } finally { free.disabled = false; }
   });
 
+  const onDraft = async (id) => {
+    try {
+      const draft = await loadBlogDraft(ctx, ui, out, id);
+      if (!draft) { toast('카드에 초안이 아직 없습니다 — 잠시 뒤 [저장된 초안 불러오기]를 눌러 주세요', 'err'); return; }
+      toast(draft.mode === 'rewrite' ? 'AI 재작성본을 카드에서 가져왔습니다' : 'AI 초안을 카드에서 가져왔습니다', 'ok');
+    } catch (err) {
+      toast('결과를 가져오지 못했습니다 — ' + ((err && err.message) || err), 'err');
+    }
+  };
   ai.addEventListener('click', async () => {
     ai.disabled = true;
-    const label = ai.textContent;
     try {
       const id = await ensureCard(ctx, 'blog', ui);
       const req = await buildDraftRequest({ contentId: id, brand: ctx.state.brand, format: 'blog', materials: m, mode: mem.draftMode, notes: knowhowOf(m, 'blog') });
-      mem.outHost = out;
-      await sendOrder(ctx, 'draft-blog', req, ai, async (d) => {
-        // 실패한 오더 뒤에 예전 초안을 '새로 가져왔다'고 보여 주지 않는다(실패 안내는 pollOrder 가 이미 했다).
-        if (!d || String(d.status || '').toUpperCase() !== 'DONE') return;
-        try {
-          const draft = await loadBlogDraft(ctx, ui, out, id);
-          if (!draft) { toast('카드에 초안이 아직 없습니다 — 잠시 뒤 [저장된 초안 불러오기]를 눌러 주세요', 'err'); return; }
-          toast(draft.mode === 'rewrite' ? 'AI 재작성본을 카드에서 가져왔습니다' : 'AI 초안을 카드에서 가져왔습니다', 'ok');
-        } catch (err) {
-          toast('결과를 가져오지 못했습니다 — ' + ((err && err.message) || err), 'err');
-        }
-      });
+      await sendOrder(ctx, 'draft-blog', req, ai, onDraft);
     } catch (err) {
       toast(failText(err), 'err');
-    } finally {
-      ai.disabled = false;
-      ai.textContent = label;
-    }
+    } finally { ai.disabled = false; }
   });
+  watchOrder(ctx, 'draft-blog', ai, onDraft);
 
   /* 저장된 초안 불러오기(2026-12-28) — 화면을 나갔다 와도 카드에 있는 AI 초안을 다시 보여 준다. */
   const reload = h('button', { class: 'ghost-btn sm', type: 'button', text: '🔄 저장된 초안 불러오기' });
@@ -1409,23 +1423,21 @@ function paintVideo(actions, out, ctx, ui) {
   loadCardDraft(ctx, ui);
 }
 
-/** 카드에 이미 저장된 영상 대본·상품 트랙을 읽어 결과 칸에 붙인다(없으면 아무 것도 하지 않는다). */
+/** 들어올 때마다 카드의 영상 대본·상품 트랙을 읽는다 — 떠나 있는 동안 끝난 대본도 보이게. 없거나 그대로면 두고, 새것이면 결과 칸에 그린다. */
 async function loadCardDraft(ctx, ui) {
   const { api } = ctx;
   const id = mem.cardId;
-  if (!id || !api) return;
-  if (mem.draftCardId === id && mem.draft) return;
-  if (mem.draftTriedFor === id) return;
-  mem.draftTriedFor = id;
+  if (!id || !api || mem.busy['draft-video']) return;   // 맡긴 대본이 있으면 끝났을 때 그린다
   try {
     const res = await api.getContentDetail(id);
-    if (mem.cardId !== id) return;   // 읽는 사이 다른 카드로 바꿨다
+    if (mem.cardId !== id || mem.busy['draft-video']) return;   // 읽는 사이 다른 카드로 바꿨거나 새로 맡겼다
     const payload = (res && res.data && res.data.payload) || {};
     const st = readStudio(payload);
     const draft = (st.video && st.video.draft) || null;
     const product = (st.studio && st.studio.product) || null;
     if (product && product.track) mem.track = String(product.track);
     if (!draft || !Array.isArray(draft.captions) || !draft.captions.length) return;
+    if (mem.draftCardId === id && JSON.stringify(mem.draft) === JSON.stringify(draft)) return;
     mem.draft = draft;
     mem.draftCardId = id;
     if (ui && ui.repaintVideo) ui.repaintVideo();
@@ -1609,47 +1621,48 @@ function paintNormalVideo(host, out, ctx, ui) {
   paintAiClip(host, ctx);
 
   /* 대본·자막·내레이션(content_draft format:'video') */
+  const onScript = async (id) => {
+    try {
+      const res = await api.getContentDetail(id);
+      if (mem.cardId !== id) return;   // 읽는 사이 다른 카드로 바꿨다
+      const payload = (res && res.data && res.data.payload) || {};
+      const draft = (readStudio(payload).formats.video || {}).draft || null;
+      if (!draft) { toast('카드에 대본이 아직 없습니다', 'err'); return; }
+      // ④ 완제품 오더가 자막을 굽도록 production 에 넣는다(USER 대본은 그대로)
+      const production = Object.assign({}, payload.production || {}, {
+        captions: draft.captions || [], narration: draft.narration || [], script: draft.script || null,
+        // 대본 AI 가 뽑은 질문형 훅·무음 보조 글자(2026-11-21) — 제작 스텝퍼가 이어받는다.
+        hook: draft.hook || null, hook_sub: draft.hook_sub || null,
+        from: 'studio-draft', updated_at: new Date().toISOString()
+      });
+      await api.updateContent({ content_id: id, expected_version: res.data.version, patch: { production: production }, patch_mode: 'deep' }).catch(() => {});
+      // 제작 스텝퍼의 훅 칸이 비어 있으면 대본이 뽑은 훅으로 채운다(내가 쓴 값이 있으면 그게 이긴다 — 덮지 않는다).
+      try {
+        const vs = readStudio(payload).formats.video || {};
+        const preset = {};
+        if (draft.hook && !String(vs.hook || '').trim()) preset.hook = draft.hook;
+        if (draft.hook_sub && !String(vs.hook_sub || '').trim()) preset.hook_sub = draft.hook_sub;
+        if (Object.keys(preset).length) await saveMaterialsToStudio(ctx, 'video', preset);
+      } catch (e) { /* 훅 자동 채우기는 실패해도 대본 저장은 끝난 상태다 */ }
+      mem.draft = draft;
+      mem.draftCardId = id;
+      paintScriptBox(out, ctx, draft, m);
+      toast('대본·자막을 카드에 담았습니다', 'ok');
+    } catch (err) {
+      toast('결과를 가져오지 못했습니다 — ' + ((err && err.message) || err), 'err');
+    }
+  };
   scriptBtn.addEventListener('click', async () => {
     scriptBtn.disabled = true;
     try {
       const id = await ensureCard(ctx, 'video', ui);
       const req = await buildDraftRequest({ contentId: id, brand: ctx.state.brand, format: 'video', materials: m, notes: knowhowOf(m, 'video') });
-      mem.outHost = out;
-      await sendOrder(ctx, 'draft-video', req, scriptBtn, async () => {
-        try {
-          const res = await api.getContentDetail(id);
-          if (mem.cardId !== id) return;   // 읽는 사이 다른 카드로 바꿨다
-          const payload = (res && res.data && res.data.payload) || {};
-          const draft = (readStudio(payload).formats.video || {}).draft || null;
-          if (!draft) { toast('카드에 대본이 아직 없습니다', 'err'); return; }
-          // ④ 완제품 오더가 자막을 굽도록 production 에 넣는다(USER 대본은 그대로)
-          const production = Object.assign({}, payload.production || {}, {
-            captions: draft.captions || [], narration: draft.narration || [], script: draft.script || null,
-            // 대본 AI 가 뽑은 질문형 훅·무음 보조 글자(2026-11-21) — 제작 스텝퍼가 이어받는다.
-            hook: draft.hook || null, hook_sub: draft.hook_sub || null,
-            from: 'studio-draft', updated_at: new Date().toISOString()
-          });
-          await api.updateContent({ content_id: id, expected_version: res.data.version, patch: { production: production }, patch_mode: 'deep' }).catch(() => {});
-          // 제작 스텝퍼의 훅 칸이 비어 있으면 대본이 뽑은 훅으로 채운다(내가 쓴 값이 있으면 그게 이긴다 — 덮지 않는다).
-          try {
-            const vs = readStudio(payload).formats.video || {};
-            const preset = {};
-            if (draft.hook && !String(vs.hook || '').trim()) preset.hook = draft.hook;
-            if (draft.hook_sub && !String(vs.hook_sub || '').trim()) preset.hook_sub = draft.hook_sub;
-            if (Object.keys(preset).length) await saveMaterialsToStudio(ctx, 'video', preset);
-          } catch (e) { /* 훅 자동 채우기는 실패해도 대본 저장은 끝난 상태다 */ }
-          mem.draft = draft;
-          mem.draftCardId = id;
-          paintScriptBox(out, ctx, draft, m);
-          toast('대본·자막을 카드에 담았습니다', 'ok');
-        } catch (err) {
-          toast('결과를 가져오지 못했습니다 — ' + ((err && err.message) || err), 'err');
-        }
-      });
+      await sendOrder(ctx, 'draft-video', req, scriptBtn, onScript);
     } catch (err) {
       toast(failText(err), 'err');
     } finally { scriptBtn.disabled = false; }
   });
+  watchOrder(ctx, 'draft-video', scriptBtn, onScript);
 
   /* 사진만으로 완제품(content_render images[]) */
   renderBtn.addEventListener('click', async () => {
@@ -1709,20 +1722,12 @@ function paintNormalVideo(host, out, ctx, ui) {
       const warnings = notes.filter((n) => n.level === 'warn');
       /* 굽는 데 몇 분이 걸린다 — 보낸 뒤가 아니라 보내기 전에 묻는다(2026-12-29) */
       if (warnings.length && !window.confirm(warnings.map((n) => '· ' + n.text).join('\n') + '\n\n이대로 만들까요?')) return;
-      mem.outHost = out;
-      await sendOrder(ctx, 'render-video', payload, renderBtn, async () => {
-        try {
-          const asset = await api.post('asset_get', { content_id: id, kind: 'report_clean' });
-          const rep = asset && asset.data && asset.data.text ? JSON.parse(asset.data.text) : null;
-          paintRenderBox(out, ctx, rep, id);
-        } catch (e) {
-          paintRenderBox(out, ctx, null, id);
-        }
-      });
+      await sendOrder(ctx, 'render-video', payload, renderBtn, (card) => showRenderReport(out, ctx, card));
     } catch (err) {
       toast(failText(err), 'err');
     } finally { renderBtn.disabled = false; }
   });
+  watchOrder(ctx, 'render-video', renderBtn, (card) => showRenderReport(out, ctx, card));
 
   if (mem.draft) paintScriptBox(out, ctx, mem.draft, m);
   else {
@@ -2018,24 +2023,15 @@ function paintMvPanel(host, out, ctx, ui) {
     const plan = mvMediaPlan({ images: photos, clips: clipList() });
     if (!plan.ok) { toast('사진 ' + plan.missing + '장이 더 필요합니다 — 또는 영상 컷을 1개 이상 골라 주세요', 'err'); return; }
     renderBtn.disabled = true;
-    const label = renderBtn.textContent;
     try {
       const id = await ensureCard(ctx, 'video', ui);
       const payload = mvOrderPayload({ contentId: id, brand: ctx.state.brand, images: photos, mv: mv });
-      mem.outHost = out;
-      await sendOrder(ctx, 'render-mv', payload, renderBtn, async () => {
-        try {
-          const asset = await api.post('asset_get', { content_id: id, kind: 'report_clean' });
-          const rep = asset && asset.data && asset.data.text ? JSON.parse(asset.data.text) : null;
-          paintRenderBox(out, ctx, rep, id);
-        } catch (e) {
-          paintRenderBox(out, ctx, null, id);
-        }
-      });
+      await sendOrder(ctx, 'render-mv', payload, renderBtn, (card) => showRenderReport(out, ctx, card));
     } catch (err) {
       toast(failText(err), 'err');
-    } finally { renderBtn.disabled = false; renderBtn.textContent = label; }
+    } finally { renderBtn.disabled = false; }
   });
+  watchOrder(ctx, 'render-mv', renderBtn, (card) => showRenderReport(out, ctx, card));
 
   out.replaceChildren(h('div', { class: 'panel' },
     h('h3', null, '결과'),
@@ -2097,6 +2093,16 @@ function paintScriptBox(out, ctx, draft, materials) {
     box.appendChild(pinBox);
   }
   out.replaceChildren(box);
+}
+
+/** 노트북이 남긴 렌더 보고를 읽어 결과 칸에 그린다. */
+async function showRenderReport(out, ctx, id) {
+  let rep = null;
+  try {
+    const asset = await ctx.api.post('asset_get', { content_id: id, kind: 'report_clean' });
+    if (asset && asset.data && asset.data.text) rep = JSON.parse(asset.data.text);
+  } catch (e) { /* 보고를 못 읽으면 카드에서 보라고 안내한다 */ }
+  paintRenderBox(out, ctx, rep, id);
 }
 
 function paintRenderBox(out, ctx, rep, contentId) {

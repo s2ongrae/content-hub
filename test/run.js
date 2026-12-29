@@ -977,6 +977,10 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     const cards = SL.buildFeedCards({ materials: matB });
     ok('피드 카드 6장', cards.length === 6 && cards.map((c) => c.no).join(',') === '1,2,3,4,5,6');
     ok('피드 카드: 사진이 순서대로 배치된다', cards[0].photo === ordered[0].name && cards[2].photo === ordered[2].name);
+    const many = Array.from({ length: 22 }, (_, n) => ({ id: 'm' + n, name: 'IMG_' + (n + 1) + '.jpg', role: SL.PHOTO_ROLES[n % 5], order: n + 1, uploaded: true }));
+    const seat = (photos) => SL.buildFeedCards({ materials: SL.normalizeMaterials({ photos }) }).map((k) => photos.filter((x) => x.name === k.photo)[0]);
+    ok('피드 카드: 사진이 많으면 처음부터 끝까지 고르게 앉힌다', seat(many).map((x) => x.role).join() === '외관,외관,메뉴판,음식,분위기,마무리', seat(many).map((x) => x.role));
+    ok('피드 카드: 6장 이하면 올린 순서 그대로', seat(many.slice(0, 5).map((x) => Object.assign({}, x, { role: '음식' }))).map((x) => x.order).join() === '1,2,3,4,5,1');
     ok('피드 카드: 모르는 칸은 [채우기]', SL.buildFeedCards({ materials: SL.normalizeMaterials({}) })[1].body === '[채우기]');
     ok('캡션·해시태그 5개', SL.feedCaption(matB).indexOf('미미삼겹') >= 0 && SL.hashtagsOf(matB).length === 5 && SL.hashtagsOf(matB).every((t) => t.charAt(0) === '#'));
 
@@ -5957,12 +5961,13 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
   class El37 {
     constructor(tag) {
       this.tag = tag; this.attrs = {}; this.children = []; this.listeners = {}; this.className = ''; this._text = '';
-      this.value = ''; this.style = {}; this.isConnected = true;
+      this.value = ''; this.style = {}; this.parent = null; this.loose = false;
       const set = new Set();
       this.classList = { add: (x) => set.add(x), remove: (x) => set.delete(x), contains: (x) => set.has(x), toggle: () => false };
     }
-    set textContent(v) { this._text = String(v); this.children = []; }
+    set textContent(v) { this.replaceChildren(); this._text = String(v); }
     get textContent() { return this._text + this.children.map((k) => k.textContent || '').join(''); }
+    get isConnected() { let n = this; while (n.parent) n = n.parent; return !n.loose; }   // 떼어 낸 것만 false — 화면에 아직 안 붙인 것은 따지지 않는다
     get disabled() { return this.attrs.disabled !== undefined; }
     set disabled(v) { if (v) this.attrs.disabled = ''; else delete this.attrs.disabled; }
     get hidden() { return this.attrs.hidden !== undefined; }
@@ -5972,9 +5977,14 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }
     addEventListener(t, f) { (this.listeners[t] = this.listeners[t] || []).push(f); }
     removeEventListener() {}
-    append(...kids) { kids.forEach((k) => this.children.push(k !== null && typeof k === 'object' ? k : { tag: '#text', textContent: String(k), children: [] })); }
+    append(...kids) {
+      kids.forEach((k) => {
+        if (k instanceof El37) { k.remove(); k.parent = this; k.loose = false; }
+        this.children.push(k !== null && typeof k === 'object' ? k : { tag: '#text', textContent: String(k), children: [] });
+      });
+    }
     appendChild(k) { this.append(k); return k; }
-    replaceChildren(...kids) { this._text = ''; this.children = []; this.append(...kids); }
+    replaceChildren(...kids) { this.children.slice().forEach((k) => { if (k instanceof El37) k.remove(); }); this._text = ''; this.children = []; this.append(...kids); }
     get firstChild() { return this.children[0] || null; }
     removeAttribute(k) { delete this.attrs[k]; }
     hasAttribute(k) { return k in this.attrs; }
@@ -5983,7 +5993,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     closest() { return null; }
     getContext() { return null; }
     focus() {}
-    remove() {}
+    remove() { if (this.parent) this.parent.children = this.parent.children.filter((k) => k !== this); this.parent = null; this.loose = true; }
     click() { if (!this.disabled) (this.listeners.click || []).forEach((f) => f({ target: this, currentTarget: this })); }
   }
   const h37 = (tag, attrs, ...kids) => {
@@ -6147,7 +6157,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
       pageHead: (t, s) => h37('div', null, h37('h1', { text: t }), h37('p', { text: s })), BRANDS: { daejeon_youth: { name: '대전 청년' }, ppiyak_kimmary: { name: '삐약 김메리' } },
       renderRoute: () => draw(), applyBrand: (b) => { P.ctx.state.brand = b; P.ctx.state.contents = []; draw(); }
     };
-    const draw = () => { P.root = new El37('main'); P.CS.renderCreateStudio(P.root, P.ctx, { format: global.location.hash.replace(/^#\/?/, '').split('?')[0].split('/')[1] || '' }); };
+    const draw = () => { if (P.root) P.root.loose = true; P.root = new El37('main'); P.CS.renderCreateStudio(P.root, P.ctx, { format: global.location.hash.replace(/^#\/?/, '').split('?')[0].split('/')[1] || '' }); };
     P.go = async (hash) => { global.location.hash = hash; draw(); await tick37(); };
     P.field = (label) => all37(P.root, 'label').filter((l) => l.textContent.indexOf(label) >= 0).map((l) => all37(l, 'input').concat(all37(l, 'textarea'))[0])[0] || {};
     P.type = (label, v) => { const el = P.field(label); el.value = v; (el.listeners.input || []).forEach((f) => f({ target: el })); };
@@ -6625,6 +6635,64 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     } finally {
       if (P) P.close();
       Object.assign(global, keep);
+    }
+  }
+
+  /* [43] 맡긴 일 (2026-12-29) — 먼저 끝난 일이 결과 칸을 비우며 다른 일의 진행 줄까지 지웠다. 기다리던 대본은 화면에 오지 않았다. */
+  console.log('\n[43] 맡긴 일이 끝나면 결과가 온다');
+  {
+    const wait43 = global.setTimeout;
+    let P = null;
+    try {
+      const sent = []; const state = {}; const asked = [];
+      P = await studioPage('orders-test', async (action, p) => {
+        if (action === 'hub_order') { sent.push(p); return { data: { order_id: 'Q-' + sent.length, status: 'PENDING' } }; }
+        return { data: {} };
+      });
+      P.api.hubOrderStatus = async (id) => { asked.push(id); return { status: state[id] || 'PENDING' }; };
+      global.setTimeout = (f, ms, ...a) => wait43(f, ms >= 2000 ? 20 : ms, ...a);   // 15초 간격을 당긴다
+      const { cards, go, press, said } = P;
+      const until = async (f) => { for (let i = 0; i < 60 && !f(); i += 1) await tick37(); return f(); };
+      const script = (t) => { cards['DY-1'].payload.studio.formats = { video: { draft: { captions: [[0, 2, t, 'hook']], narration: [] } } }; };
+      const sees = (t) => P.root.textContent.indexOf(t) >= 0;
+      const lines = () => P.root.querySelectorAll('.st-order').map((x) => x.textContent);
+      const MAKE = '대본·자막·내레이션 만들기';
+      cards['DY-1'] = { version: 1, meta: { content_id: 'DY-1', brand: 'daejeon_youth', place_name: '미미삼겹' }, payload: { studio: { place: { name: '미미삼겹' }, media: [1, 2, 3, 4, 5, 6].map((n) => ({ name: 'p' + n + '.jpg', kind: 'photo', role: '음식', order: n, caption: '' })) } } };
+
+      await go('#/create/video?card=DY-1');
+      await press(MAKE); await press('사진으로 완제품 렌더');
+      ok('둘을 맡기면 진행 줄도 둘이고, 무엇을 맡긴 줄인지 적힌다', sent.length === 2 && lines().length === 2 && /^대본 · /.test(lines()[0]) && /^영상 · /.test(lines()[1]), lines());
+      state['Q-2'] = 'DONE';
+      ok('먼저 끝난 렌더의 결과가 나온다', await until(() => sees('렌더 결과')) && lines().length === 1, lines());
+      await press('결과 기다리는 중');
+      ok('아직 안 끝난 일은 다시 보내지지 않는다', sent.length === 2 && /기다리는 중/.test(said[said.length - 1]), said.slice(-2));
+      script('첫 대본'); state['Q-1'] = 'DONE';
+      ok('나중에 끝난 대본도 온다', await until(() => sees('첫 대본')) && lines().length === 0 && !!btn37(P.root, MAKE), lines());
+
+      const from = said.length;
+      await press(MAKE); state['Q-3'] = 'FAILED';
+      ok('실패하면 실패했다고 남기고, 예전 대본을 새로 담았다고 하지 않는다', await until(() => /실패/.test(lines().join())) && !said.slice(from).some((t) => /담았습니다/.test(t)), said.slice(from));
+
+      await press(MAKE);
+      ok('다시 보내면 실패한 줄은 치운다', lines().length === 1 && !/실패/.test(lines()[0]), lines());
+      await go('#/create');
+      await tick37(); await tick37(); await tick37();
+      const n = asked.length;
+      for (let i = 0; i < 6; i += 1) await tick37();
+      ok('화면을 떠나면 그만 묻는다', asked.length === n, [n, asked.length]);
+      await go('#/create/video');
+      ok('돌아오면 맡긴 일이 그대로 보인다', lines().length === 1 && !!btn37(P.root, '결과 기다리는 중'), lines());
+      script('떠난 사이 온 대본'); state['Q-4'] = 'DONE';
+      ok('끝나면 돌아온 화면에 결과가 온다', await until(() => sees('떠난 사이 온 대본')));
+
+      script('다른 기기에서 만든 대본');
+      await go('#/create'); await go('#/create/video');
+      ok('들어올 때마다 카드의 대본을 확인한다', await until(() => sees('다른 기기에서 만든 대본')));
+    } catch (err) {
+      ok('[43] 맡긴 일 시험', false, (err && err.stack) || err);
+    } finally {
+      global.setTimeout = wait43;
+      if (P) P.close();
     }
   }
 

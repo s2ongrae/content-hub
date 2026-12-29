@@ -894,7 +894,7 @@ export const FEED_CARDS = 6;
 export function buildFeedCards(input) {
   const i = input || {};
   const materials = normalizeMaterials(i.materials);
-  const ps = autoOrderPhotos(i.photos || materials.photos);
+  const ps = photoPlanFor('feed', { photos: i.photos || materials.photos }).photos;   // 6장보다 많으면 고르게 — 앞에서만 쓰면 외관 사진만 이어졌다(2026-12-29)
   const c = materials.content;
   const place = materials.place.name.trim();
   const dong = c.region_dong.trim();
