@@ -182,7 +182,7 @@ function loadGas() {
   const env = makeEnv();
   // Apps Script 는 모든 파일을 한 스코프로 올리지만, vm 은 파일 단위로 평가한다 →
   // Code.gs 의 M1_HANDLERS 가 핸들러를 참조하므로 Orders.gs 를 먼저 올린다.
-  const files = ['Setup.gs', 'Auth.gs', 'Backup.gs', 'Notify.gs', 'Onboarding.gs', 'Orders.gs', 'Upload.gs', 'Bgm.gs', 'Result.gs', 'Blog.gs', 'BlogSeo.gs', 'Insight.gs', 'Season.gs', 'GeminiGuard.gs', 'AiBrief.gs', 'IgCardDraft.gs', 'Analytics.gs', 'PostDetail.gs', 'Product.gs', 'Code.gs'];
+  const files = ['Setup.gs', 'Auth.gs', 'Backup.gs', 'Notify.gs', 'Onboarding.gs', 'Orders.gs', 'Upload.gs', 'Bgm.gs', 'Result.gs', 'Blog.gs', 'BlogSeo.gs', 'Insight.gs', 'Season.gs', 'GeminiGuard.gs', 'AiBrief.gs', 'AiReview.gs', 'IgCardDraft.gs', 'Analytics.gs', 'PostDetail.gs', 'Product.gs', 'Code.gs'];
   const sandbox = Object.assign({ console, Date: env.Date }, env.gas);
   vm.createContext(sandbox);
   for (const f of files) {
@@ -3684,6 +3684,49 @@ console.log('\n[BS] 오늘의 블로그 제목 10 (gas/BlogSeo.gs)');
     eq3(latest.summary_1line, '아침 브리핑 한 줄', 'summary_1line 포함');
     ok2(Array.isArray(latest.action_needed), 'action_needed 배열 포함');
     eq3(latest.action_needed[0], '검수 대기 2건 확인', 'action_needed 내용 일치');
+  }
+
+  // 15-2. 원고 AI 의견 (2026-12-29, gas/AiReview.gs)
+  {
+    const A = loadGas();
+    ok2(ev(A.ctx, 'ACTION_WHITELIST').ai_review_run.longRunning === true && typeof ev(A.ctx, 'M1_HANDLERS').ai_review_run === 'function', 'ai_review_run 이 화이트리스트·핸들러에 있다');
+    const ym = A.ctx.kstDay_(new Date()).replace(/-/g, '');
+    const doc = { title: '봉명동 삼겹살', body: '연락처 010-1234-5678 로 물어봤어요. 1인분 15,000원.', kind: 'blog' };
+    eq3(run(A.ctx, 'handleAiReviewRun_', null, { body: ' ' }).__code, 'ERR_VALIDATION_FAILED', 'AI 의견: 빈 원고 거부');
+    eq3(run(A.ctx, 'handleAiReviewRun_', null, doc).status, 'SKIPPED_NO_API_KEY', 'AI 의견: 키 없으면 안내만');
+    A.env.props.set('GEMINI_API_KEY', 'test-key-123');
+    eq3(run(A.ctx, 'handleAiReviewRun_', null, doc).status, 'SKIPPED_NO_BILLING_ACK', 'AI 의견: 당월 확인 없으면 부르지 않는다');
+    eq3(A.env.fetched.length, 0, 'AI 의견: 가드에 걸리면 fetch 0회');
+    A.env.props.set('GEMINI_BILLING_ACK_' + ym.slice(0, 6), '1');
+
+    A.env.setFetchReply({ code: 429, body: JSON.stringify({ error: { status: 'RESOURCE_EXHAUSTED', details: [{ violations: [{ quotaId: 'GenerateRequestsPerMinutePerProjectPerModel-FreeTier' }] }] } }) });
+    eq3(run(A.ctx, 'handleAiReviewRun_', null, doc).status, 'RATE_LIMITED', 'AI 의견: 잠깐 몰림');
+    ok2(!A.env.props.get('GEMINI_EXHAUSTED_' + ym), 'AI 의견: 잠깐 몰림은 하루를 잠그지 않는다');
+    eq3(String(A.env.props.get('AI_BRIEF_CNT_' + ym)), '0', 'AI 의견: 실패한 호출은 상한에서 돌려준다');
+
+    A.env.setFetchReply(sampleReply('사실이 구체적이에요', 90));
+    const before = A.env.fetched.length;
+    const res = run(A.ctx, 'handleAiReviewRun_', null, doc);
+    eq3(res.status + '|' + res.verdict + '|' + res.good[0] + '|' + res.weak[0] + '|' + res.verify[0], 'OK|사실이 구체적이에요|조회수 상승|블로그|검수 대기 2건 확인', 'AI 의견: 칸을 맞춰 돌려준다');
+    ok2(JSON.stringify(A.env.fetched[before]).indexOf('010-1234-5678') < 0, 'AI 의견: 전화번호는 보내지 않는다');
+    run(A.ctx, 'handleAiReviewRun_', null, doc);
+    eq3(A.env.fetched.length, before + 1, 'AI 의견: 같은 글은 다시 부르지 않는다');
+  }
+
+  // 15-3. 점수·검수 표시가 빠지면 통과가 아니다 (2026-12-29)
+  {
+    const A = loadGas();
+    const head = ['run_id', 'content_id', 'target_channel', 'total_score', 'passed', 'human_reviewed'];
+    const sh = makeFakeSheet('Checklist_Runs', [head]);
+    const ss = makeFakeSs({ Checklist_Runs: sh }, false);
+    const r = run(A.ctx, 'handleRecordChecklist_', ss, { content_id: 'DY-1', brand: 'daejeon_youth', reviewer: 't' });
+    eq3(r.total_score + '|' + r.passed, '0|false', '점수가 없으면 0점·미통과(88점을 지어내지 않는다)');
+    const gate = () => { try { A.ctx.assertReadyGate_(ss, 'DY-1', 'naver_blog'); return ''; } catch (e) { return e.code; } };
+    eq3(gate(), 'ERR_TOS_REVIEW_REQUIRED', '그 기록으로는 발행 준비로 못 넘어간다');
+    run(A.ctx, 'handleRecordChecklist_', ss, { content_id: 'DY-1', brand: 'daejeon_youth', reviewer: 't', total_score: 91 });
+    eq3(gate(), 'ERR_TOS_REVIEW_REQUIRED', '사람 검수 표시가 없으면 점수가 높아도 막는다');
+    run(A.ctx, 'handleRecordChecklist_', ss, { content_id: 'DY-1', brand: 'daejeon_youth', reviewer: 't', total_score: 91, human_reviewed: true });
+    eq3(gate(), '', '점수와 사람 검수가 다 있으면 통과한다');
   }
 
   // 16. ai_brief_budget 상태 조회 및 aiBriefSelfTest 키 미노출 검증

@@ -10,12 +10,12 @@ import { api, ApiError, loadConfig, saveConfig, clearToken } from './api.js';
 import { maskToken } from './tokenMask.js?v=20261206a';
 import { copyButton } from './clipboard.js?v=20261126a';
 import { friendlyError, errorPanel, withBusy } from './uiState.js?v=20261126a';
-import { QuickApproveView } from './quickApprove.js?v=20261218a';
+import { QuickApproveView } from './quickApprove.js?v=20261229a';
 import { renderSeriesView } from './seriesView.js?v=20261223a';
 import { renderPerfView, loadMetrics, kstToday } from './perfView.js?v=20261216a';
 import { renderPostView } from './postView.js?v=20261216a';
 import { trackChannelsOf } from './trackChannels.js?v=20261216a';
-import { renderLintView } from './lintView.js?v=20261127c';
+import { renderLintView } from './lintView.js?v=20261229a';
 import { loadDaangnSeed } from './daangnView.js?v=20261123k';
 import { getAnalytics } from './analyticsView.js?v=20261216a';
 import { channelRows, cardTotals, compact, daangnWarnings, daangnGoal } from './cardPerf.js?v=20261216a';
@@ -24,7 +24,10 @@ import { renderCreateStudio } from './createStudio.js?v=20261228a';
 import { mountSeasonCard } from './seasonView.js?v=20261207a';
 import { renderProductView } from './productView.js?v=20261223a';
 import { renderBlogView, loadBlogStats } from './blogView.js?v=20261216a';
-import { draftSection, draftPreview, inBatches, metaLabel } from './draftView.js?v=20261228b';
+import { draftSection, draftPreview, inBatches, metaLabel } from './draftView.js?v=20261229a';
+import { loadLintRules } from './blogLint.js?v=20261127c';
+import { VIDEO_CHECKLIST, PASS_SCORE, evaluateReview, checklistScore, reviewItems, reviewChannelOf, autoChecks, manuscriptView, aiOpinionBox } from './reviewCheck.js?v=20261229a';
+import { todayRows, briefLine } from './todayPanel.js?v=20261229a';
 import { produceSection } from './produceView.js?v=20261228a';
 import { buildThreadsDraft, THREADS_MAX } from './threadsPost.js?v=20261215a';
 import {
@@ -68,7 +71,7 @@ const CHECKLIST = [
   { id: 'fact', label: '가격 · 영업시간 등 팩트 확인(영수증/방문)', w: 12 },
   { id: 'ai', label: 'AI 문체 흔적 없음(문장 길이 균일·과장 없음)', w: 10 },
   { id: 'disclosure', label: '협찬 · 광고 표기(해당 시)', w: 8 },
-  { id: 'human', label: '내가 직접 읽고 판단했다 (human_reviewed)', w: 10 }
+  { id: 'human', label: '내가 직접 읽고 판단했다', w: 10 }
 ];
 
 const KNOWNOW_KEY = 'contenthub.knowhow.v1';
@@ -85,6 +88,7 @@ const state = {
   search: '',
   reviewId: null,
   checklist: {},
+  brief: null,
   loading: false,
   quick: null,
   metrics: [],
@@ -665,6 +669,8 @@ function renderBoard(main) {
     return;
   }
 
+  main.appendChild(todayPanel());
+
   const boardHost = h('div', { class: 'board', id: 'board' });
   main.appendChild(boardHost);
   paintBoard();
@@ -723,6 +729,49 @@ function renderBoard(main) {
   }
 }
 
+/**
+ * 오늘 할 일 (2026-12-29) — 보드에 흩어진 '내가 눌러야 넘어가는 카드'를 한 줄씩 모은다.
+ * 밤에 만든 AI 요약이 서버에 있으면 맨 아래 한 줄로 붙인다. 할 일도 요약도 없으면 자리를 차지하지 않는다.
+ */
+function todayPanel() {
+  const host = h('section', { class: 'panel today', hidden: true });
+  const paint = () => {
+    clear(host);
+    const rows = todayRows(state.contents, (item) => {
+      try { return !auditLinks(item, item.brand || state.brand).complete; } catch (e) { return false; }
+    });
+    const line = briefLine(state.brief, kstToday());
+    host.hidden = !rows.length && !line;
+    if (host.hidden) return;
+    host.appendChild(h('h3', null, '오늘 할 일'));
+    const list = h('div', { class: 'today-list' });
+    host.appendChild(list);
+    rows.forEach((r) => list.appendChild(h('button', {
+      class: 'today-row', type: 'button',
+      onclick: () => {
+        if (r.hash) { location.hash = r.hash; return; }
+        if (r.id) { openDetail(r.id); return; }
+        const col = Array.from(document.querySelectorAll('#board .col')).find((c) => {
+          const t = c.querySelector('h2');
+          return t && t.textContent === r.col;
+        });
+        if (col) col.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }, h('span', { text: r.text }), h('b', { text: r.count + '건' }))));
+    if (line) host.appendChild(h('p', { class: 'hint today-ai', text: 'AI 요약 · ' + line }));
+  };
+  paint();
+  state.paintToday = paint;   // 보드는 새로고침마다 다시 그려진다 — 요약이 늦게 와도 지금 떠 있는 칸에 적는다
+  if (state.brief == null && api.configured) {
+    state.brief = {};   // 세션에 한 번만 묻는다. 서버에 없으면 조용히 넘어간다.
+    api.aiBriefLatest().then((res) => {
+      state.brief = (res && res.data) || {};
+      state.paintToday();
+    }).catch(() => { /* 요약은 덤이다 — 실패해도 할 일은 그대로 보인다 */ });
+  }
+  return host;
+}
+
 /* ── 작성본 미리보기 캐시 ────────────────────────────────────────
    list_contents 는 제목·상태만 준다. 초안·확인 중 카드의 '무슨 내용인지'는
    get_content_detail 의 payload 에만 있어서, 그 카드들만 따로 읽어 카드에 첫 줄을 붙인다.
@@ -737,6 +786,7 @@ function draftLine(item) {
   if (c === 'loading' || c == null) return h('p', { class: 'cc-excerpt waiting', text: '작성본 확인 중…' });
   if (c.failed) return h('p', { class: 'cc-excerpt none', text: '작성본을 못 읽었어요 — 눌러서 확인' });
   if (c.empty) return h('p', { class: 'cc-excerpt none', text: c.titleOnly ? '제목만 있고 본문은 비어 있어요 — 눌러서 붙여넣기' : '본문 아직 없어요 — 눌러서 붙여넣기' });
+  if (item.status === 'EDITING' && c.reject) return h('p', { class: 'cc-excerpt', text: '고칠 점: ' + c.reject });
   return h('p', { class: 'cc-excerpt', text: c.text });
 }
 
@@ -843,7 +893,8 @@ function renderApprove(main) {
   if (state.quick) state.quick.unmount();
   state.quick = new QuickApproveView(host, {
     toast,
-    onChanged: () => { refresh().then(() => { if (state.route === 'approve') return; }); }
+    onOpenReview: (id) => { state.reviewId = id; location.hash = '#/review'; },
+    onChanged: () => { draftCache.clear(); refresh().then(() => { if (state.route === 'approve') return; }); }
   });
   state.quick.mount().then(() => {
     // 승인 후 카드 목록과 보드가 어긋나지 않게 배경 동기화
@@ -1010,9 +1061,17 @@ function reviewPanel(item) {
     h('dt', { text: '주제 묶음' }), h('dd', { text: item.cluster_id || '-' }),
     h('dt', { text: '채널' }), h('dd', { text: `블로그 ${channelLabel(item.blog_status)} · 쇼츠 ${channelLabel(item.shorts_status)} · 릴스 ${channelLabel(item.reels_status)} · 클립 ${channelLabel(item.clip_status)}` })));
 
+  const isVideo = reviewChannelOf(item) !== 'naver_blog';
+  const list = isVideo ? VIDEO_CHECKLIST : CHECKLIST;
+  const checked = state.checklist[item.content_id] || (state.checklist[item.content_id] = {});
+  let loaded = null;   // { review, version }
+
+  const manuscript = h('div', { class: 'review-text' }, h('p', { class: 'hint', text: '원고를 읽고 있어요…' }));
+  panel.appendChild(manuscript);
+
   const scoreEl = h('strong', { text: '0' });
   const bar = h('i');
-  const wrap = h('div', { style: 'margin-bottom:10px' },
+  const wrap = h('div', { style: 'margin:14px 0 10px' },
     h('div', { class: 'row', style: 'margin-bottom:6px' },
       h('span', { class: 'field-label', style: 'margin:0', text: '발행 전 체크리스트' }),
       h('span', { class: 'spacer' }),
@@ -1020,74 +1079,74 @@ function reviewPanel(item) {
     h('div', { class: 'scorebar' }, bar));
 
   const itemsHost = h('div');
-  const checked = state.checklist[item.content_id] || (state.checklist[item.content_id] = {});
-  CHECKLIST.forEach((c) => {
-    const box = h('input', { type: 'checkbox' });
-    box.checked = !!checked[c.id];
-    if (c.id === 'human') box.checked = checked[c.id] !== false;
-    box.addEventListener('change', () => {
-      checked[c.id] = box.checked;
-      recalc();
+  function paintItems(auto) {
+    clear(itemsHost);
+    list.forEach((c) => {
+      const box = h('input', { type: 'checkbox' });
+      box.checked = checked[c.id] === true;
+      box.addEventListener('change', () => { checked[c.id] = box.checked; recalc(); });
+      itemsHost.appendChild(h('label', { class: 'check-item' }, box,
+        h('span', { class: 'ci-label', text: c.label + (auto && auto[c.id] ? ' · 자동으로 확인했어요' : '') }),
+        h('span', { class: 'ci-weight', text: '+' + c.w })));
     });
-    itemsHost.appendChild(h('label', { class: 'check-item' }, box,
-      h('span', { class: 'ci-label', text: c.label }), h('span', { class: 'ci-weight', text: '+' + c.w })));
-  });
+  }
 
-  function calc() {
-    return CHECKLIST.reduce((sum, c) => {
-      if (c.id === 'human') return sum + (checked.human !== false ? c.w : 0);
-      return sum + (checked[c.id] ? c.w : 0);
-    }, 0);
+  /** 넘길 수 없는 이유. 점수 부족은 사람이 칸을 채워 풀 수 있지만 빈 본문·빈칸 [ ] 은 원고를 고쳐야 풀린다. */
+  function blockReason() {
+    if (!loaded) return '원고를 아직 읽지 못했어요';
+    if (!loaded.review.body.trim()) return loaded.review.blockers[0];
+    if (loaded.review.slots) return '채워야 할 빈칸이 ' + loaded.review.slots + '곳 남았어요';
+    if (checked.human !== true) return '직접 읽었는지 확인해 주세요';
+    if (checklistScore(list, checked) < PASS_SCORE) return PASS_SCORE + '점이 안 돼요. 체크리스트를 더 확인해 주세요';
+    return '';
   }
   function recalc() {
-    const s = calc();
+    const s = checklistScore(list, checked);
     scoreEl.textContent = String(s);
-    scoreEl.style.color = s >= 80 ? 'var(--ok)' : 'var(--warn)';
+    scoreEl.style.color = s >= PASS_SCORE ? 'var(--ok)' : 'var(--warn)';
     bar.style.width = Math.min(100, s) + '%';
   }
 
-  const approveBtn = h('button', { class: 'btn primary', type: 'button', text: '80점 통과 → 발행 준비' });
+  const APPROVE_TEXT = '80점 통과 → 발행 준비';
+  const approveBtn = h('button', { class: 'btn primary', type: 'button', text: APPROVE_TEXT });
   const rejectBtn = h('button', { class: 'ghost-btn danger', type: 'button', text: '다시 쓰기' });
 
   approveBtn.addEventListener('click', async () => {
-    const score = calc();
-    if (score < 80) { toast('80점 미만입니다. 체크리스트를 더 확인하세요.', 'err'); return; }
+    const why = blockReason();
+    if (why) { toast(why, 'err'); return; }
+    const score = checklistScore(list, checked);
     approveBtn.disabled = true;
     approveBtn.textContent = '넘기는 중…';
     try {
-      await api.recordChecklist({
-        content_id: item.content_id,
-        brand: item.brand,
-        target_channel: item.blog_status === 'SKIPPED' ? 'youtube_shorts' : 'naver_blog',
-        total_score: score,
-        human_reviewed: true,
-        reviewer: 'web-admin',
-        items: CHECKLIST.reduce((o, c) => { o[c.id] = !!checked[c.id]; return o; }, {})
-      });
-      await api.updateContent({
-        content_id: item.content_id,
-        expected_version: item.version,
-        status: 'READY',
-        target_channel: item.blog_status === 'SKIPPED' ? 'youtube_shorts' : 'naver_blog'
+      await api.quickApprove(item.content_id, {
+        channel: loaded.review.channel,
+        score,
+        items: list.reduce((o, c) => { o[c.id] = checked[c.id] === true; return o; }, {}),
+        expectedVersion: loaded.version
       });
       toast('발행 준비로 넘겼어요 · ' + score + '점', 'ok');
+      delete state.checklist[item.content_id];
       state.reviewId = null;
       await refresh();
       renderRoute();
     } catch (err) {
       toast(friendlyError(err), 'err');
+      if (err && err.code === 'ERR_VERSION_CONFLICT') load();   // 바뀐 원고를 다시 읽게 한다
     } finally {
       approveBtn.disabled = false;
-      approveBtn.textContent = '80점 통과 → 발행 준비';
+      approveBtn.textContent = APPROVE_TEXT;
     }
   });
 
   rejectBtn.addEventListener('click', async () => {
-    const reason = prompt('어떤 점을 고칠까요?') || '대표님 다시 쓰기';
+    const asked = prompt('어떤 점을 고칠까요?');
+    if (asked === null) return;
     rejectBtn.disabled = true;
     try {
-      await api.quickReject(item.content_id, reason);
-      toast('다시 쓰기로 돌렸어요', 'ok');
+      await api.quickReject(item.content_id, String(asked).trim());
+      toast('다시 쓰기로 돌렸어요. 현황의 "검수·수정" 칸에 있어요', 'ok');
+      draftCache.delete(item.content_id);
+      delete state.checklist[item.content_id];
       state.reviewId = null;
       await refresh();
       renderRoute();
@@ -1098,13 +1157,36 @@ function reviewPanel(item) {
     }
   });
 
+  async function load() {
+    try {
+      const res = await Promise.all([api.getContentDetail(item.content_id), loadLintRules()]);
+      const d = (res[0] && res[0].data) || {};
+      const review = evaluateReview(item, d.payload, res[1]);
+      if (loaded && loaded.version !== d.version) checked.human = false;   // 바뀐 글은 다시 읽어야 한다
+      loaded = { review, version: d.version };
+      const auto = autoChecks(review);
+      Object.keys(auto).forEach((k) => { if (auto[k] && checked[k] === undefined) checked[k] = true; });
+      clear(manuscript);
+      if (review.score != null) manuscript.appendChild(h('p', { class: 'hint', text: '글 점검 점수 ' + review.score + '점. 아래 체크리스트는 직접 읽고 채웁니다.' }));
+      manuscript.appendChild(manuscriptView(review, { byChecklist: true }));
+      if (review.body.trim()) manuscript.appendChild(aiOpinionBox(() => api.aiReviewRun(review), friendlyError));
+      paintItems(auto);
+      recalc();
+    } catch (err) {
+      clear(manuscript);
+      manuscript.appendChild(errorPanel(h, err, { title: '원고를 불러오지 못했어요', onRetry: load }));
+    }
+  }
+
   panel.appendChild(wrap);
   panel.appendChild(itemsHost);
   panel.appendChild(h('div', { class: 'row end', style: 'margin-top:14px' }, rejectBtn, approveBtn));
   panel.appendChild(h('p', { class: 'hint', style: 'margin-top:10px',
-    text: '넘길 수 있는 기준: 체크 80점 이상 + 내가 직접 읽고 확인. 통과하지 못하면 서버가 막습니다.' }));
+    text: '넘길 수 있는 기준: 체크 80점 이상 + 내가 직접 읽고 확인. 본문에 빈칸 [ ] 이 남아 있으면 넘어가지 않습니다.' }));
 
+  paintItems();
   recalc();
+  load();
   return panel;
 }
 
@@ -2181,7 +2263,18 @@ function detailActionButtons(contentId, d, m, dlg) {
       onclick: async (e) => {
         e.target.disabled = true;
         try {
-          await api.quickApprove(contentId, { channel: m.blog_status === 'SKIPPED' ? 'youtube_shorts' : 'naver_blog' });
+          /* 2026-12-29 — 여기서도 실제 점수로만 넘긴다. 못 넘기거나 영상이면 검수 화면에서 이유와 확인 칸을 보여 준다 */
+          const review = evaluateReview(Object.assign({}, m, { content_id: contentId }), d.payload, await loadLintRules());
+          if (review.kind === 'video' || review.blockers.length) {
+            if (review.blockers.length) toast(review.blockers[0], 'err');
+            state.reviewId = contentId;
+            dlg.close();
+            location.hash = '#/review';
+            return;
+          }
+          await api.quickApprove(contentId, {
+            channel: review.channel, score: review.score, items: reviewItems(review), expectedVersion: d.version
+          });
           toast('발행 준비로 넘겼어요', 'ok');
           state.reviewId = null;
           dlg.close();

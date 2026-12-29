@@ -97,6 +97,8 @@ const ACTION_WHITELIST = {
   ai_brief_run:         { mode: 'WRITE', allowDegraded: false, m1: true, longRunning: true },
   ai_brief_latest:      { mode: 'READ',  allowDegraded: true,  m1: true },
   ai_brief_budget:      { mode: 'READ',  allowDegraded: true,  m1: true },
+  // 원고 AI 의견 (2026-12-29, gas/AiReview.gs) — 사람이 누를 때만. 시트·드라이브에는 쓰지 않는다.
+  ai_review_run:        { mode: 'WRITE', allowDegraded: false, m1: true, longRunning: true },
   // 인스타 피드 카드뉴스 초안 (2026-11-26, gas/IgCardDraft.gs) — 초안 만들기는 Gemini 외부 호출 → 라우터 락 없음.
   //   승인·반려는 시트 두 칸 + 드라이브 메모라 라우터 락 대신 핸들러가 짧은 락을 직접 잡는다(드라이브 호출은 락 밖).
   ig_card_draft_run:    { mode: 'WRITE', allowDegraded: false, m1: true, longRunning: true },

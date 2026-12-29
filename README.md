@@ -15,7 +15,7 @@
 
 1. **브랜드 스위처** — 상단에서 🍺 대전 청년(6채널) ↔ 🐱 삐약 김메리(3채널: 쇼츠·릴스·클립) 전환. 목록 · 검수 · 승인 · 제작이 모두 그 브랜드 기준으로 바뀝니다.
 2. **보드** — `DRAFT · GENERATING → REVIEW → READY → PUBLISHING/PUBLISHED → LINKED` 칸반 + `NEEDS_HUMAN/PARTIAL_FAIL` 격리 열. 발행 전(초안·작성 중·확인·수정) 카드에는 **본문 첫 두 줄**이 붙고, 카드를 누르면 상세가 **`작성본` 탭**으로 열려 본문·대본을 글로 읽고 [본문 복사]·[붙여넣어 저장]한다. 본문이 없는 카드는 그 사실을 크게 알려 준다 — [`docs/DRAFT_CONTENT_v1.md`](docs/DRAFT_CONTENT_v1.md).
-3. **10초 승인** — 폰에서 카드 1장(브랜드 · 상호 · 품질점수 · 핵심 3줄 · 단점 1줄)을 읽고 `[반려] [스킵] [✅ 승인]`. 승인 1탭 = `record_checklist(human_reviewed=true)` → `update_content(READY)`.
+3. **10초 승인** — 폰에서 원고 전문과 실제 점수를 읽고 `[다시 쓰기] [스킵] [✅ 승인]`. 승인 1탭 = `record_checklist(human_reviewed=true)` → `update_content(READY)`.
 4. **검수** — F2 발행 전 체크리스트 10항목(100점). **80점 이상 + 사람 확인**이어야 READY 승격(서버가 `ERR_TOS_REVIEW_REQUIRED`로 재검증).
 5. **빠른 카드(초안 만들기)** — 상호 · 지역 · 키워드 · 플레이스 URL만으로 30초 안에 `DRAFT` 생성(`DY-YYYYMMDD-NNN` / `KM-…` 자동 채번).
 6. **노하우** — 잘 된 글의 비결을 적어 두고 파일로 내보내기(다음 기획의 참고 자료).
