@@ -41,3 +41,11 @@ export async function fetchPhotoUrl(api, contentId, up) {
   if (typeof Blob === 'undefined' || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') return '';
   return URL.createObjectURL(new Blob(chunks, { type: photoMimeOf(up.name) }));
 }
+
+/** 여러 장을 세 장씩 나눠 읽는다(결과는 받은 순서 그대로). 한꺼번에 부르면 폰에서 서로 늦어져 시간 초과가 난다. */
+export async function inThrees(list, read) {
+  const out = []; let next = 0;
+  const run = async () => { while (next < list.length) { const i = next; next += 1; out[i] = await read(list[i]); } };
+  await Promise.all([run(), run(), run()]);
+  return out;
+}

@@ -46,7 +46,7 @@ import { errorPanel } from './uiState.js?v=20261126a';
 /* 카드에 올린 영상 선택 · 혼합 순서 · 자막 크기 (2026-11-30, P2) */
 import { videoMediaPanel } from './videoMediaPanel.js?v=20261229a';
 import { videoMediaOrder, mediaSummary, mediaNotes } from './videoMediaPlan.js?v=20261229a';
-import { fetchPhotoUrl } from './cardPhotos.js?v=20261229a';
+import { fetchPhotoUrl, inThrees } from './cardPhotos.js?v=20261229a';
 import { readKnowhow, rankKnowhow, pickKnowhow, refreshKnowhow } from './knowhow.js?v=20261229a';
 
 const LS_MAT = 'contenthub.studio.v1.';
@@ -477,19 +477,15 @@ function previewOf(ctx, p) {
 
 /** 사진 여러 장을 세 장씩 나란히 읽는다. onEach(사진, 주소, 몇 장째). 읽은 장수를 돌려준다. */
 async function readPreviews(ctx, list, onEach) {
-  const bank = mem.photos; const rest = list.slice();
-  let n = 0; let got = 0;
-  const run = async () => {
-    while (rest.length && mem.photos === bank) {
-      const p = rest.shift();
-      const url = await previewOf(ctx, p);
-      n += 1;
-      if (url) got += 1;
-      onEach(p, url, n);
-    }
-  };
-  await Promise.all([run(), run(), run()]);
-  return got;
+  const bank = mem.photos; let n = 0;
+  const urls = await inThrees(list, async (p) => {
+    if (mem.photos !== bank) return '';
+    const url = await previewOf(ctx, p);
+    n += 1;
+    onEach(p, url, n);
+    return url;
+  });
+  return urls.filter(Boolean).length;
 }
 
 /* ────────────────────────── 재료 4칸 ────────────────────────── */
@@ -1678,7 +1674,7 @@ function paintNormalVideo(host, out, ctx, ui) {
       // 카드에 이미 저장된 글자 디자인(시리즈 포함)이 있으면 그 값을 오더에 지킨다.
       let cardPayload = {};
       try { const res = await api.getContentDetail(id); cardPayload = (res && res.data && res.data.payload) || {}; } catch (e) { cardPayload = {}; }
-      const plan = planOf((mem.materials.photos || []).filter((p) => p.uploaded));   // 고른 길이에 맞는 장수만, 처음부터 끝까지 고르게
+      const plan = planOf((mem.materials.photos || []).filter((p) => p.uploaded));   // 고른 길이에 맞는 장수만, 역할마다 한 장씩 먼저
       const draft = mem.draft || null;
       const titleText = [String(m.content.region_dong || '').trim(), String(m.place.name || '').trim()].filter(Boolean).join(' ').trim();
       const wantNarrate = vo && vo.narrate === true;

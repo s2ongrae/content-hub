@@ -980,6 +980,11 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     const many = Array.from({ length: 22 }, (_, n) => ({ id: 'm' + n, name: 'IMG_' + (n + 1) + '.jpg', role: SL.PHOTO_ROLES[n % 5], order: n + 1, uploaded: true }));
     const seat = (photos) => SL.buildFeedCards({ materials: SL.normalizeMaterials({ photos }) }).map((k) => photos.filter((x) => x.name === k.photo)[0]);
     ok('피드 카드: 사진이 많으면 처음부터 끝까지 고르게 앉힌다', seat(many).map((x) => x.role).join() === '외관,외관,메뉴판,음식,분위기,마무리', seat(many).map((x) => x.role));
+    const usual = ['외관', '메뉴판'].concat(Array(18).fill('음식'), '분위기', '마무리').map((role, n) => ({ id: 'u' + n, name: 'S_' + (n + 1) + '.jpg', role, order: n + 1, uploaded: true }));
+    ok('사진 고르기: 음식만 많이 찍어도 한 장뿐인 메뉴판·분위기가 빠지지 않는다', seat(usual).map((x) => x.role).join() === '외관,메뉴판,음식,음식,분위기,마무리', seat(usual).map((x) => x.role));
+    const cuts = SL.photoPlanFor('video', { photos: usual, lengthSec: 15 }).photos.map((x) => x.order).join();
+    ok('사진 고르기: 영상도 역할마다 한 장씩 넣고 나머지를 음식에서 고르게 고른다', cuts === '1,2,3,6,9,12,14,17,20,21,22', cuts);
+    ok('사진 고르기: 자리가 모자라면 음식·외관·메뉴판부터', SL.pickPhotos(usual, 1)[0].role === '음식' && SL.pickPhotos(usual, 3).map((x) => x.role).join() === '외관,메뉴판,음식');
     ok('피드 카드: 6장 이하면 올린 순서 그대로', seat(many.slice(0, 5).map((x) => Object.assign({}, x, { role: '음식' }))).map((x) => x.order).join() === '1,2,3,4,5,1');
     ok('피드 카드: 모르는 칸은 [채우기]', SL.buildFeedCards({ materials: SL.normalizeMaterials({}) })[1].body === '[채우기]');
     ok('캡션·해시태그 5개', SL.feedCaption(matB).indexOf('미미삼겹') >= 0 && SL.hashtagsOf(matB).length === 5 && SL.hashtagsOf(matB).every((t) => t.charAt(0) === '#'));
@@ -4702,7 +4707,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     global.Image = class { set src(v) { this._src = v; this.width = 800; this.height = 600; setTimeout(() => { if (this.onload) this.onload(); }, 0); } get src() { return this._src; } };
     try {
       const view3 = Object.create(QA3.QuickApproveView.prototype);
-      view3.igPhotos = {};
+      view3.igPhotos = {}; view3.igCache = {};
       const st3 = await view3.loadCardPhotos({ content_id: 'DY-1' });
       ok('카드 폴더에서 사진만 골라 읽는다(영상·미완성 제외)', st3.images.length === 2 && st3.images[0].width === 800, st3.images.length);
       ok('사진은 upload_video_fetch 조각으로 받는다(드라이브 링크 아님)', asked3.indexOf('upload_video_fetch') >= 0 && asked3.filter((a) => a === 'upload_video_fetch').length === 2, asked3);
@@ -6699,6 +6704,81 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     } finally {
       global.setTimeout = wait43;
       if (P) P.close();
+    }
+  }
+
+  /* [44] 승인 화면 카드뉴스 사진 (2026-12-29) — 이름순 앞 장만 써서, 22장을 올려도 외관 사진만 카드에 들어갔다. */
+  console.log('\n[44] 승인 화면 카드뉴스 사진');
+  {
+    const keep = { document: global.document, window: global.window, Blob: global.Blob, URL: global.URL, Image: global.Image };
+    const { api } = await import('file://' + path.join(ROOT, 'js', 'api.js'));   // quickApprove 와 같은 인스턴스
+    const real44 = { post: api.post, getContentDetail: api.getContentDetail };
+    try {
+      let open = () => {}; const gate = new Promise((r) => { open = r; });
+      const got = []; const saved = []; const said = []; let broken = /^$/;
+      api.post = async (action, p) => {
+        if (action === 'upload_video_list') return { data: { items: Array.from({ length: 22 }, (_, i) => ({ name: 'p' + String(i + 1).padStart(2, '0') + '.jpg', kind: 'photo', parts: 1, complete: true, size: 9 })) } };
+        if (action !== 'upload_video_fetch') return { data: {} };
+        got.push(p.name);
+        await gate;
+        if (broken.test(p.name)) throw new Error('끊김');
+        return { data: { data: Buffer.from(p.name).toString('base64') } };
+      };
+      global.document = { createTextNode: (t) => ({ tag: '#text', textContent: String(t), children: [] }), body: new El37('body') };
+      global.document.createElement = (t) => {
+        const el = new El37(t); const pics = [];
+        if (t === 'canvas') {
+          el.getContext = () => new Proxy({}, { set: () => true, get: (o, k) => (k === 'measureText' ? () => ({ width: 10 }) : k === 'createLinearGradient' ? () => ({ addColorStop() {} }) : k === 'drawImage' ? (img) => pics.push(img.url) : () => {}) });
+          el.toBlob = (cb) => cb({ pics });
+        }
+        return el;
+      };
+      global.window = { setTimeout: global.setTimeout };
+      global.Blob = class { constructor(parts) { this.text = Buffer.concat(parts.map((x) => Buffer.from(x))).toString(); } };
+      global.URL = { createObjectURL: (b) => { if (b.pics) saved.push(b.pics); return 'blob:' + b.text; }, revokeObjectURL() {} };
+      global.Image = class { set src(v) { this.url = v; this.width = 800; this.height = 600; setTimeout(() => this.onload && this.onload(), 0); } };
+
+      const QA = await import('file://' + path.join(ROOT, 'js', 'quickApprove.js') + '?v=card-photos-test');
+      const view = Object.assign(Object.create(QA.QuickApproveView.prototype), { igPhotos: {}, igCache: {}, toast: (m) => said.push(m) });
+      /* DY-1 은 제작 화면에서 역할을 정해 둔 카드, DY-2 는 역할이 없는 카드 */
+      const role44 = (i) => (i < 6 ? '외관' : i < 12 ? '메뉴판' : i < 16 ? '음식' : i < 20 ? '분위기' : '마무리');
+      api.getContentDetail = async (id) => ({ data: { meta: { content_id: id }, payload: id === 'DY-1' ? { studio: { media: Array.from({ length: 22 }, (_, i) => ({ name: 'p' + String(i + 1).padStart(2, '0') + '.jpg', kind: 'photo', role: role44(i) })) } } : {} } });
+      await view.ensureIgDetail({ content_id: 'DY-1' });
+      const until = async (f) => { for (let i = 0; i < 80 && !f(); i += 1) await tick37(); return f(); };
+      const host = new El37('div');
+      const line = () => host.querySelector('.qa-ig-photos').textContent;
+      const feed = { slides: [1, 2, 3, 4, 5].map((n) => ({ no: n, headline: '제목' + n, body: '본문' })) };
+      const show = (id, aspect) => view.paintPreview(host, { content_id: id, brand: 'daejeon_youth', place_name: '미미삼겹' }, feed, aspect || '4:5');
+
+      show('DY-1');
+      const head44 = btn37(host, '전체 저장');
+      ok('사진을 읽는 동안 올린 사진이 없다고 하지 않는다', /읽는 중/.test(line()), line());
+      all37(host, 'button').filter((b) => b.textContent === '저장')[1].click();
+      for (let i = 0; i < 5; i += 1) await tick37();
+      open();
+      ok('읽는 중에 저장을 눌러도 사진이 들어간 카드가 저장된다', await until(() => saved.length === 1) && saved[0][0] === 'blob:p07.jpg', saved);
+      ok('카드가 5장이면 5장만 받는다 — 역할마다 한 장씩이라 음식(p13)이 꼭 들어간다', await until(() => got.length >= 5) && got.join() === 'p01.jpg,p07.jpg,p13.jpg,p17.jpg,p21.jpg', got);
+      ok('몇 장 중 몇 장을 썼는지 쉬운 말로 적는다', await until(() => /22장 중 5장/.test(line())) && !/타입|레이아웃/.test(line()), line());
+      const whole = btn37(host, '전체 저장');
+      ok('사진이 온 뒤 카드만 다시 그린다 — 머리줄 버튼이 바뀌면 [전체 저장]이 취소된다', whole === head44, [!!whole, !!head44]);
+      show('DY-1', '3:4');
+      ok('비율을 바꿔도 사진을 다시 받지 않는다', got.length === 5 && /22장 중 5장/.test(line()), got.length);
+
+      broken = /./; got.length = 0;
+      show('DY-2');
+      ok('올린 사진을 못 읽었으면 못 읽었다고 말한다', await until(() => /읽지 못해/.test(line())), line());
+      ok('역할을 모르는 카드는 처음부터 끝까지 고르게 고른다', got.join() === 'p01.jpg,p06.jpg,p12.jpg,p17.jpg,p22.jpg', got);
+      broken = /p12/;
+      show('DY-2');
+      ok('한 장을 못 읽어도 나머지는 넣고, 빠졌다고 알린다', await until(() => /22장 중 4장/.test(line())) && /읽지 못한 사진/.test(line()), line());
+      broken = /^$/;
+      show('DY-2');
+      ok('미리보기를 다시 누르면 다시 읽는다', await until(() => /22장 중 5장/.test(line())) && !/읽지 못한/.test(line()), line());
+    } catch (err) {
+      ok('[44] 승인 화면 사진 시험', false, (err && err.stack) || err);
+    } finally {
+      Object.assign(api, real44);
+      Object.assign(global, keep);
     }
   }
 

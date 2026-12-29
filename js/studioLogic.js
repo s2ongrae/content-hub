@@ -597,6 +597,23 @@ export function autoOrderPhotos(photos) {
   });
 }
 
+const evenly = (list, n) => Array.from({ length: n }, (_, i) => list[n > 1 ? Math.round(i * (list.length - 1) / (n - 1)) : 0]);
+const ROLE_FIRST = ['음식', '외관', '메뉴판', '분위기', '마무리'];   // 자리가 모자랄 때 먼저 넣을 역할
+
+/**
+ * 쓸 사진 고르기 — 역할마다 한 장씩 먼저 넣고, 남는 자리는 많이 찍은 역할부터 준다. 같은 역할 안에서는 고르게.
+ * 앞에서만 자르면 음식과 마무리가 빠지고, 고르게만 고르면 한 장뿐인 메뉴판이 빠진다(2026-12-29).
+ */
+export function pickPhotos(list, count) {
+  const groups = PHOTO_ROLES.map((role) => list.filter((p) => (ROLE_ORDER[p.role] === undefined ? '음식' : p.role) === role));
+  const take = groups.map(() => 0);
+  const want = (i) => (take[i] >= groups[i].length ? -1 : take[i] ? groups[i].length / (take[i] + 1) : 1000 - ROLE_FIRST.indexOf(PHOTO_ROLES[i]));
+  for (let left = Math.min(count, list.length); left > 0; left -= 1) {
+    take[groups.reduce((best, g, i) => (want(i) > want(best) ? i : best), 0)] += 1;
+  }
+  return [].concat(...groups.map((g, i) => evenly(g, take[i])));
+}
+
 /** 이 포맷에서 쓸 사진 장수. 블로그 18~22 · 영상 11/8/15 · 피드 6. 가진 장수가 모자라면 가진 만큼.
  *  15초가 11장인 이유: 지금 기준이 화면 전환 10번 이상 · 20.5초 이하다. 12장부터는 목소리를 넣으면 넘칠 수 있다(2026-12-29). */
 export function photoCountFor(format, opts) {
@@ -623,9 +640,7 @@ export function photoPlanFor(format, opts) {
   const target = photoCountFor(format, { lengthSec: o.lengthSec });
   const count = photoCountFor(format, { available: ordered.length, lengthSec: o.lengthSec });
   const min = format === 'video' ? 5 : 1;
-  /* 앞에서 자르지 않고 처음부터 끝까지 고르게 고른다 — 앞에서만 자르면 음식과 마무리가 빠진다(2026-12-29) */
-  const step = count > 1 ? (ordered.length - 1) / (count - 1) : 0;
-  const photos = Array.from({ length: count }, (_, i) => ordered[Math.round(i * step)]);
+  const photos = pickPhotos(ordered, count);
   return {
     count: count,
     target: target,
@@ -897,7 +912,7 @@ export const FEED_CARDS = 6;
 export function buildFeedCards(input) {
   const i = input || {};
   const materials = normalizeMaterials(i.materials);
-  const ps = photoPlanFor('feed', { photos: i.photos || materials.photos }).photos;   // 6장보다 많으면 고르게 — 앞에서만 쓰면 외관 사진만 이어졌다(2026-12-29)
+  const ps = photoPlanFor('feed', { photos: i.photos || materials.photos }).photos;   // 6장보다 많으면 역할마다 한 장씩 먼저 — 앞에서만 쓰면 외관 사진만 이어졌다(2026-12-29)
   const c = materials.content;
   const place = materials.place.name.trim();
   const dong = c.region_dong.trim();
