@@ -103,10 +103,20 @@ function el(tag, cls, text) {
   return n;
 }
 
-/** 원고 전문 + 고칠 것. 길면 접어 두지 않고 상자 안에서 넘겨 읽는다. */
-export function manuscriptView(review) {
+/**
+ * 원고 전문 + 고칠 것. 길면 접어 두지 않고 상자 안에서 넘겨 읽는다.
+ * 못 넘기는 이유는 글보다 위에 둔다 — 폰에서 글 아래로 내려가야 보이면 버튼이 왜 꺼졌는지 모른다.
+ * opts.byChecklist: 체크리스트로 점수를 매기는 화면이면 글 점검 점수를 '막는 이유'로 적지 않는다.
+ */
+export function manuscriptView(review, opts = {}) {
   const box = el('section', 'rv');
   if (review.lastReject) box.appendChild(el('p', 'rv-last', '지난번 고칠 점: ' + review.lastReject));
+  const why = review.blockers.filter((b) => !(opts.byChecklist && b.indexOf('점수 ') === 0));
+  if (why.length) {
+    const list = el('ul', 'rv-block');
+    why.forEach((b) => list.appendChild(el('li', null, b)));
+    box.appendChild(list);
+  }
   if (review.body.trim()) {
     box.appendChild(el('p', 'rv-head', (review.kind === 'blog' ? '블로그 글' : '영상 대본') + ' · ' + review.chars.toLocaleString('ko-KR') + '자'));
     const text = el('div', 'rv-text');
@@ -115,11 +125,6 @@ export function manuscriptView(review) {
     text.setAttribute('aria-label', '원고 전문');
     review.body.trim().split(/\n{2,}/).forEach((para) => text.appendChild(el('p', null, para)));
     box.appendChild(text);
-  }
-  if (review.blockers.length) {
-    const list = el('ul', 'rv-block');
-    review.blockers.forEach((b) => list.appendChild(el('li', null, b)));
-    box.appendChild(list);
   }
   if (review.fixes.length) {
     const more = el('details', 'rv-fix');

@@ -744,7 +744,9 @@ function todayPanel() {
     host.hidden = !rows.length && !line;
     if (host.hidden) return;
     host.appendChild(h('h3', null, '오늘 할 일'));
-    rows.forEach((r) => host.appendChild(h('button', {
+    const list = h('div', { class: 'today-list' });
+    host.appendChild(list);
+    rows.forEach((r) => list.appendChild(h('button', {
       class: 'today-row', type: 'button',
       onclick: () => {
         if (r.hash) { location.hash = r.hash; return; }
@@ -759,11 +761,12 @@ function todayPanel() {
     if (line) host.appendChild(h('p', { class: 'hint today-ai', text: 'AI 요약 · ' + line }));
   };
   paint();
+  state.paintToday = paint;   // 보드는 새로고침마다 다시 그려진다 — 요약이 늦게 와도 지금 떠 있는 칸에 적는다
   if (state.brief == null && api.configured) {
     state.brief = {};   // 세션에 한 번만 묻는다. 서버에 없으면 조용히 넘어간다.
     api.aiBriefLatest().then((res) => {
       state.brief = (res && res.data) || {};
-      if (host.isConnected) paint();
+      state.paintToday();
     }).catch(() => { /* 요약은 덤이다 — 실패해도 할 일은 그대로 보인다 */ });
   }
   return host;
@@ -1165,7 +1168,7 @@ function reviewPanel(item) {
       Object.keys(auto).forEach((k) => { if (auto[k] && checked[k] === undefined) checked[k] = true; });
       clear(manuscript);
       if (review.score != null) manuscript.appendChild(h('p', { class: 'hint', text: '글 점검 점수 ' + review.score + '점. 아래 체크리스트는 직접 읽고 채웁니다.' }));
-      manuscript.appendChild(manuscriptView(review));
+      manuscript.appendChild(manuscriptView(review, { byChecklist: true }));
       if (review.body.trim()) manuscript.appendChild(aiOpinionBox(() => api.aiReviewRun(review), friendlyError));
       paintItems(auto);
       recalc();

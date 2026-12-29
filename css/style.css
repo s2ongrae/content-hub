@@ -1873,6 +1873,10 @@ a.cmp-card:hover { border-color: var(--accent); }
 .rv-ai b { font-size: 12.5px; }
 .rv-ai-line { margin: 0; font-size: 13.5px; }
 .today-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 0 2px; background: none; border: 0; border-top: 1px solid var(--line); color: var(--tx); font-size: 14px; text-align: left; }
-.today h3 + .today-row { border-top: 0; }
+.today-list .today-row:first-child { border-top: 0; }
 .today-row b { color: var(--accent-2); font-size: 13px; }
 .today-ai { margin: 8px 0 0; }
+@media (min-width: 900px) {
+  .today-list { display: flex; flex-wrap: wrap; gap: 0 28px; }
+  .today-list .today-row { width: auto; border-top: 0; gap: 10px; }
+}
