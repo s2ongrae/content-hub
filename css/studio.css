@@ -128,6 +128,8 @@
 
 .st-title-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px dashed var(--line-soft); }
 .st-title-row strong { flex: 1 1 auto; min-width: 0; font-size: 13.5px; overflow-wrap: anywhere; }
+.st-title-row .ghost-btn { flex: none; white-space: nowrap; }   /* 긴 제목에 밀려 '제/목'으로 쪼개지지 않게 (2026-12-29) */
+.st-title-row + h3 { margin-top: 18px; }
 
 .st-pre {
   margin: 6px 0 0; padding: 10px; border-radius: var(--radius-sm);
