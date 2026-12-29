@@ -12,7 +12,7 @@ import { copyButton } from './clipboard.js?v=20261126a';
 import { friendlyError, errorPanel, withBusy } from './uiState.js?v=20261126a';
 import { QuickApproveView, approveQueue } from './quickApprove.js?v=20261229b';
 import { renderSeriesView } from './seriesView.js?v=20261223a';
-import { renderPerfView, loadMetrics, kstToday } from './perfView.js?v=20261216a';
+import { renderPerfView, loadMetrics, kstToday } from './perfView.js?v=20261229a';
 import { renderPostView } from './postView.js?v=20261216a';
 import { trackChannelsOf } from './trackChannels.js?v=20261216a';
 import { renderLintView } from './lintView.js?v=20261229a';
@@ -20,15 +20,15 @@ import { loadDaangnSeed } from './daangnView.js?v=20261123k';
 import { getAnalytics } from './analyticsView.js?v=20261216a';
 import { channelRows, cardTotals, compact, daangnWarnings, daangnGoal } from './cardPerf.js?v=20261216a';
 import { renderCreateView } from './create-view.js?v=20261217b';
-import { renderCreateStudio } from './createStudio.js?v=20261228a';
+import { renderCreateStudio } from './createStudio.js?v=20261229a';
 import { mountSeasonCard } from './seasonView.js?v=20261207a';
-import { renderProductView } from './productView.js?v=20261223a';
-import { renderBlogView, loadBlogStats } from './blogView.js?v=20261216a';
+import { renderProductView } from './productView.js?v=20261229a';
+import { renderBlogView, loadBlogStats } from './blogView.js?v=20261229a';
 import { draftSection, draftPreview, inBatches, metaLabel } from './draftView.js?v=20261229b';
 import { loadLintRules } from './blogLint.js?v=20261127c';
 import { VIDEO_CHECKLIST, PASS_SCORE, evaluateReview, checklistScore, reviewItems, reviewChannelOf, autoChecks, manuscriptView, aiOpinionBox } from './reviewCheck.js?v=20261229b';
 import { todayRows, briefLine } from './todayPanel.js?v=20261229b';
-import { produceSection } from './produceView.js?v=20261228a';
+import { produceSection } from './produceView.js?v=20261229a';
 import { buildThreadsDraft, THREADS_MAX } from './threadsPost.js?v=20261215a';
 import {
   LINK_CHANNELS, LINK_LABEL, parseLinkText, identifyChannel, matchesChannel,
@@ -558,7 +558,7 @@ function renderRoute() {
   if (moreTab) moreTab.classList.toggle('is-active', MORE_ROUTES.indexOf(tabRoute) >= 0);
   const main = $('#main');
   clear(main);
-  const ctx = { h, state, api, toast, friendlyError, banner, pageHead, relTime, BRANDS, brandChannels, channelLabel, channelState, channelIcon, CHANNELS, statusLabel, renderRoute, openDetail };
+  const ctx = { h, state, api, toast, friendlyError, banner, pageHead, relTime, BRANDS, brandChannels, channelLabel, channelState, channelIcon, CHANNELS, statusLabel, renderRoute, applyBrand, openDetail };
   const view = {
     board: renderBoard,
     approve: renderApprove,
@@ -632,7 +632,7 @@ function renderBoard(main) {
   main.appendChild(pageHead(
     `${brand.emoji} ${brand.name}`,
     brand.channels + ' · ' + state.contents.length + '건',
-    h('button', { class: 'btn sm primary', type: 'button', title: '제작 스튜디오에서 사진·이야기로 새 콘텐츠를 만듭니다', onclick: () => { location.hash = '#/create'; }, text: '＋ 새 콘텐츠' })
+    h('button', { class: 'btn sm primary', type: 'button', title: '제작 스튜디오에서 사진·이야기로 새 콘텐츠를 만듭니다', onclick: () => { location.hash = '#/create?new=1'; }, text: '＋ 새 콘텐츠' })
   ));
 
   const search = h('input', {
@@ -667,7 +667,7 @@ function renderBoard(main) {
       h('p', { class: 'hint', text: '관리 → 초기 세팅을 한 번 돌리면 첫 문장 형식·키워드가 채워지고 2주치 초안 10건이 생깁니다.' }),
       h('div', { class: 'row', style: 'margin-top:10px' },
         h('button', { class: 'btn sm', type: 'button', text: '관리 열기', onclick: () => { location.hash = '#/ops'; } }),
-        h('button', { class: 'btn sm primary', type: 'button', text: '＋ 새 콘텐츠', onclick: () => { location.hash = '#/create'; } }))));
+        h('button', { class: 'btn sm primary', type: 'button', text: '＋ 새 콘텐츠', onclick: () => { location.hash = '#/create?new=1'; } }))));
     return;
   }
 
@@ -983,7 +983,8 @@ function renderCapture(main) {
         h('p', { class: 'hint', text: d.pipeline_mode === 'ONE_STAGE_SHORTFORM'
           ? '이 브랜드는 쇼츠·릴스만 올리면 끝입니다(블로그·클립은 건너뜀).'
           : '올리는 순서: 쇼츠·릴스·클립 → 블로그(영상 넣기) → 쇼츠·릴스 고정댓글에 블로그 링크 달기' }),
-        h('p', { class: 'hint', text: '사진과 원고는 다음 단계에서 이 카드에 붙습니다.' })));
+        h('div', { class: 'row', style: 'margin-top:10px' },
+          h('button', { class: 'btn sm primary', type: 'button', text: '이어서 제작하기', title: '이 카드에 사진·이야기를 넣습니다', onclick: () => { location.hash = '#/create?card=' + encodeURIComponent(d.content_id); } }))));
       form.reset();
       await refresh();
       toast('카드를 만들었어요 · ' + d.content_id, 'ok');

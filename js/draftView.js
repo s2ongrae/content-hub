@@ -54,6 +54,9 @@ const CHANNELS = [
   { key: 'threads', label: '스레드', st: 'threads_status' }
 ];
 
+/** 제작 화면에서 만들 수 있는 채널 → 그 화면 이름. 당근·스레드는 만드는 화면이 없다. */
+const STUDIO_FORMAT = { blog: 'blog', ig_feed: 'feed', shorts: 'video', reels: 'video', clip: 'video' };
+
 const DRAFTISH = ['DRAFT', 'DRAFTING', 'GENERATING', 'REVIEW', 'EDITING'];
 
 const STAGE_LABEL = {
@@ -387,16 +390,21 @@ export function draftSection(ctx) {
       class: 'btn sm' + (ai.can ? '' : ' primary'), type: 'button', text: '＋ ' + c.label + ' 본문 붙여넣기',
       onclick: () => openEditor(c.key)
     });
+    const studio = STUDIO_FORMAT[c.key];
+    const make = studio && onNavigate ? h('button', {
+      class: 'btn sm', type: 'button', text: '제작에서 만들기', title: '사진·이야기를 넣고 초안을 만드는 화면으로 갑니다',
+      onclick: () => onNavigate('#/create/' + studio + '?card=' + encodeURIComponent(contentId))
+    }) : null;
     if (ai.can) {
       box.appendChild(h('p', { class: 'dbe-hint', text: 'AI는 블로그 글에 적힌 내용으로만 카드 글과 캡션을 만들어요. 인스타에는 직접 올립니다.' }));
       box.appendChild(feedLine());
       box.appendChild(h('div', { class: 'da-row' },
         h('button', { class: 'btn sm primary', type: 'button', disabled: feedBusy, text: feedBusy ? '만드는 중…' : 'AI로 카드 만들기', onclick: () => makeFeedDraft(false) }),
-        paste));
+        make, paste));
       return box;
     }
     if (ai.why) box.appendChild(h('p', { class: 'dbe-hint', text: ai.why }));
-    box.appendChild(paste);
+    box.appendChild(h('div', { class: 'da-row' }, make, paste));
     return box;
   }
 

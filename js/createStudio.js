@@ -14,19 +14,20 @@
  * 렌더링은 createElement/textContent 만(h()). 폰 360px 에서 가로 스크롤이 없어야 한다(css/studio.css).
  */
 
-import { produceSection } from './produceView.js?v=20261228a';
+import { produceSection } from './produceView.js?v=20261229a';
 import { uploadPhoto, deleteUpload, isPhotoFile, PHOTO_MAX_COUNT, bytesToBase64, uploadVideo, listUploads } from './uploadVideo.js?v=20261223a';
 import {
   FORMATS, TRACK_B_NOTE, formatsFor, formatLabel, CONCEPT_KINDS, TONES, VIDEO_LENGTHS,
   normalizeMaterials, materialSummary, hasMaterial, autoOrderPhotos, photoRole,
   photoPlanFor, buildBlogKit, signKit, buildFeedCards, feedCaption, hashtagsOf, buildDraftRequest,
-  composeBlogWithDraft, fillStyleWithDraft, materialsFromStudio, readStudio, mergeFormat, mergeMaterialsIntoStudio,
+  composeBlogWithDraft, fillStyleWithDraft, materialsFromStudio, materialsFromCard, materialStamp, isAutoCardName,
+  readStudio, mergeFormat, mergeMaterialsIntoStudio,
   DRAFT_MODES, normalizeDraftMode,
   errorText, orderLine, FEED_CARDS,
   photoRenderOrder, photoRenderNotes, pickBgmName, toneLabel,
   MV_DENSITIES, MV_MOODS, MV_LYRIC_MODES, MV_LENGTHS, MV_AUDIO_MAX_BYTES, MV_CHUNK_BYTES, mvLyricLines, mvOrderPayload, mvAudioFileName,
   MV_MAX_CLIPS, MV_VIDEO_EXT_RE, mvClipNames, mvMediaPlan
-} from './studioLogic.js?v=20261228a';
+} from './studioLogic.js?v=20261229a';
 import { drawCard, canvasToPng, downloadBlob, cardFileName, FILTER_PRESETS, CARD_THEME, warmCardFonts } from './studioCanvas.js?v=20261130d';
 import { saveCardsInOrder, exportHintText, exportProgressText, exportResultText, exportGapMs, isIosLike, CARD_EXPORT_GAP_MS } from './cardExport.js?v=20261127a';
 import { photopeaPlan, photopeaHintText } from './photopeaLink.js?v=20261130d';
@@ -41,12 +42,14 @@ import { lintAiTone } from './blogAiTone.js?v=20261127c';
 import { peekSeoSeed, clearSeoSeed } from './blogSeo.js?v=20261123c';
 import { paintAiClip } from './aiClip.js?v=20261214a';
 import { copyText } from './clipboard.js?v=20261126a';
+import { errorPanel } from './uiState.js?v=20261126a';
 /* 카드에 올린 영상 선택 · 혼합 순서 · 자막 크기 (2026-11-30, P2) */
-import { videoMediaPanel } from './videoMediaPanel.js?v=20261228a';
-import { videoMediaOrder, mediaSummary, mediaNotes } from './videoMediaPlan.js?v=20261228a';
+import { videoMediaPanel } from './videoMediaPanel.js?v=20261229a';
+import { videoMediaOrder, mediaSummary, mediaNotes } from './videoMediaPlan.js?v=20261229a';
 
 const LS_MAT = 'contenthub.studio.v1.';
 const LS_CARD = 'contenthub.studio.card.';
+const LS_SAVED = 'contenthub.studio.saved.';   // 카드에 마지막으로 담은 재료의 지문 — 지금 재료와 다르면 아직 안 담은 것이 있다
 const LS_DRAFT_MODE = 'contenthub.studio.draftmode.';   // 블로그 AI 초안 방식(preserve·rewrite) — 브랜드별로 기억한다
 const LS_RECENT = 'contenthub.studio.recent.v1';
 const POLL_MS = 15000;
@@ -87,12 +90,125 @@ function loadMaterials(brand) {
   mem.brand = brand;
   // 워터마크 문구는 그 트랙 계정이 기본이다 — 브랜드가 바뀌면 새 트랙 기본값으로, 같은 브랜드면 옛 기본값(@s2ongrae)만 지금 계정으로 바꾼다.
   mem.watermark = (prevBrand !== brand || !mem.watermark) ? photoWatermarkFor(brand) : normalizePhotoWatermark(mem.watermark, brand);
-  mem.materials = normalizeMaterials(raw);
-  mem.photos = {};
+  swapWork(raw, lsGet(LS_CARD + brand));
   // 이전 방문에서 올리지 못한 사진은 브라우저에 Blob 이 남지 않는다 — 이름만 남기고 '올리기 필요'로 표시한다.
   mem.materials.photos.forEach((p) => { if (!p.uploaded) p.needs_upload = true; });
-  mem.cardId = String(lsGet(LS_CARD + brand) || '');
   return mem.materials;
+}
+
+/* ────────────────────────── 작업 한 벌 (카드 번호 + 재료) ──────────────────────────
+   2026-12-29 — 둘이 따로 놀았다. 한 번 만든 카드 번호는 지울 길이 없어 다음 글도 그 카드에 덮였고,
+   [최근 작업]은 번호만 바꿔서 앞 글의 재료가 그 카드에 저장됐다. 그래서 둘은 swapWork 로만 함께 바꾼다. */
+
+/** 하던 작업을 통째로 갈아 끼운다 — 앞 작업의 사진·대본·결과가 다음 작업에 남지 않는다(브랜드를 바꿀 때도). */
+function swapWork(materials, cardId) {
+  Object.keys(mem.photos).forEach((id) => {
+    const url = mem.photos[id] && mem.photos[id].previewUrl;
+    if (url) { try { URL.revokeObjectURL(url); } catch (e) { /* 무시 */ } }
+  });
+  Object.assign(mem, {
+    materials: normalizeMaterials(materials), cardId: String(cardId || ''), photos: {}, openMaterials: null,
+    kit: null, blogDraft: null, blogCardId: '', blogPaint: mem.blogPaint + 1,
+    draft: null, draftCardId: '', draftTriedFor: '', track: '', busy: {},
+    compliance: { paid: false, ownMoney: false, blogseTopic: '' }
+  });
+}
+
+function setWork(materials, cardId, saved) {
+  swapWork(materials, cardId);
+  lsSet(LS_CARD + mem.brand, mem.cardId);
+  lsSet(LS_SAVED + mem.brand, saved ? materialStamp(mem.materials) : '');
+  saveMaterials();
+}
+
+function hasWork() {
+  const m = mem.materials;
+  return hasMaterial(m) || !!(m.video.mv.lyrics.trim() || m.video.mv.audio.name || m.video.media.length);
+}
+
+/** 카드에 아직 안 담은 것이 있는가 */
+function unsaved() {
+  return hasWork() && (pendingPhotos().length > 0 || materialStamp(mem.materials) !== lsGet(LS_SAVED + mem.brand));
+}
+
+/** 지금 재료를 비워도 되는가 — 안 담은 것이 있으면 먼저 묻는다. */
+function canLeave(ctx, what) {
+  if (mem.saveJob) { ctx.toast('카드에 담는 중이에요. 끝나면 다시 눌러 주세요', 'err'); return false; }
+  return !unsaved() || window.confirm('아직 카드에 안 담은 재료가 있어요.\n' + what + ' 지워져요. 계속할까요?');
+}
+
+/** 한 번 쓴 주소 값(?card= · ?new=1)은 뺀다 — 남아 있으면 화면을 다시 그릴 때마다 또 실행된다. */
+function dropParams() {
+  const clean = String(location.hash || '').split('?')[0];
+  if (typeof history !== 'undefined' && history.replaceState) history.replaceState(null, '', clean);
+  else location.hash = clean;
+}
+
+function startNew(ctx) {
+  if (!canLeave(ctx, '새로 시작하면')) return;
+  setWork(null, '', false);
+  dropParams();
+  ctx.renderRoute();
+}
+
+/** 다른 화면(상품 링크)이 재료를 넘길 때. 지금 쓰던 것을 남기겠다고 하면 false. */
+export function handOffMaterials(ctx, brand, materials, cardId) {
+  loadMaterials(brand);
+  if (!canLeave(ctx, '상품을 넘기면')) return false;
+  setWork(materials, cardId, false);
+  return true;
+}
+
+/** 카드 한 장을 연다 — 그 카드의 재료를 읽은 뒤에 화면을 그린다. */
+function renderOpening(main, ctx, id) {
+  const { h } = ctx;
+  if (mem.opening && mem.opening.id === id && mem.opening.error) {
+    main.appendChild(errorPanel(h, mem.opening.error, {
+      title: '카드를 열지 못했어요',
+      onRetry: () => { mem.opening = null; ctx.renderRoute(); },
+      extra: h('button', { class: 'btn sm', type: 'button', text: '쓰던 것으로 돌아가기', onclick: () => { mem.opening = null; dropParams(); ctx.renderRoute(); } })
+    }));
+    return;
+  }
+  main.appendChild(h('div', { class: 'panel' }, h('p', { class: 'st-hint', text: '카드에 담은 재료를 불러오는 중이에요' })));
+  if (mem.opening && mem.opening.id === id) return;
+  const job = { id: id, error: null };
+  mem.opening = job;
+  ctx.api.getContentDetail(id).then((res) => {
+    if (mem.opening !== job) return;
+    mem.opening = null;
+    if (parseCardParam() !== id) return;   // 그사이 다른 화면으로 갔다
+    const d = (res && res.data) || {};
+    const brand = String(d.brand || (d.meta || {}).brand || '');
+    if (ctx.BRANDS[brand] && brand !== ctx.state.brand) {
+      ctx.toast(ctx.BRANDS[brand].name + ' 카드라 브랜드를 바꿔서 열어요');
+      ctx.applyBrand(brand);   // 주소에 ?card= 가 남아 있어, 바뀐 브랜드에서 이 카드를 다시 연다
+      return;
+    }
+    dropParams();
+    setWork(materialsFromCard(d), id, true);
+    ctx.renderRoute();
+  }).catch((err) => {
+    if (mem.opening !== job) return;
+    job.error = err;
+    if (parseCardParam() === id) ctx.renderRoute(); else mem.opening = null;
+  });
+}
+
+let paintWork = () => {};
+
+/** 무엇을 이어서 하는 중인지 한 줄 + [새로 시작]. 아무것도 없으면 숨는다. */
+function workBar(ctx) {
+  const { h } = ctx;
+  const text = h('p', { class: 'st-work-t' });
+  const bar = h('div', { class: 'st-work' }, text,
+    h('button', { class: 'ghost-btn sm', type: 'button', title: '재료를 비우고 새 카드로 시작합니다. 카드에 담은 것은 그대로 남아요', text: '새로 시작', onclick: () => startNew(ctx) }));
+  paintWork = () => {
+    bar.hidden = !(mem.cardId || hasWork());
+    text.textContent = (mem.materials.place.name.trim() || '이름 없는 작업') + (unsaved() ? ' · 아직 카드에 안 담았어요' : ' · 카드에 담았어요');
+  };
+  paintWork();
+  return bar;
 }
 
 function saveMaterials() {
@@ -101,6 +217,7 @@ function saveMaterials() {
   // 사진은 메타만 저장한다(Blob 은 localStorage 에 못 넣는다)
   const light = Object.assign({}, m, { photos: m.photos.map((p) => Object.assign({}, p, { needs_upload: !p.uploaded })) });
   lsSet(LS_MAT + mem.brand, JSON.stringify(light));
+  paintWork();
 }
 
 function recentList() {
@@ -108,8 +225,17 @@ function recentList() {
 }
 function pushRecent(item) {
   const list = recentList().filter((x) => x && x.content_id !== item.content_id);
-  list.unshift(Object.assign({ at: new Date().toISOString() }, item));
-  lsSet(LS_RECENT, JSON.stringify(list.slice(0, 8)));
+  list.unshift(Object.assign({ at: new Date().toISOString(), brand: mem.brand, name: mem.materials.place.name.trim() }, item));
+  lsSet(LS_RECENT, JSON.stringify(list.slice(0, 12)));
+}
+
+/** 이 브랜드의 최근 작업. 이름·브랜드를 안 남긴 옛 기록은 보드 목록에서 찾는다(목록은 지금 브랜드 것뿐이다). */
+function recentOf(ctx) {
+  const rows = ctx.state.contents || [];
+  return recentList().filter((x) => x && x.content_id).map((x) => {
+    const row = rows.filter((r) => String(r.content_id) === String(x.content_id))[0];
+    return Object.assign({}, x, { brand: x.brand || (row ? ctx.state.brand : ''), name: x.name || (row && row.place_name) || '' });
+  }).filter((x) => x.brand === ctx.state.brand);
 }
 
 function pendingPhotos() {
@@ -133,6 +259,20 @@ export function renderCreateStudio(main, ctx, opts) {
   }
 
   loadMaterials(brand);
+  if (/[?&]new=1(?:&|$)/.test(String(location.hash || ''))) {
+    dropParams();
+    if (canLeave(ctx, '새로 시작하면')) setWork(null, '', false);
+  }
+  const wantCard = parseCardParam();
+  if (wantCard) {
+    const waiting = mem.opening && mem.opening.id === wantCard;
+    // 같은 카드에 안 담은 재료가 있으면 그대로 이어서 하고, 다른 카드면 먼저 묻는다.
+    if (waiting || (wantCard === mem.cardId ? !unsaved() : canLeave(ctx, '다른 카드를 열면'))) {
+      renderOpening(main, ctx, wantCard);
+      return null;
+    }
+    dropParams();
+  }
   // 딥링크: #/create/video?mv=1 이면 뮤직비디오 모드로 바로 연다(점검·북마크용). 한 번만 적용한다.
   if (format === 'video' && !mem.mvLinked && /(?:^|[?#&])mv=1(?:&|$)/.test(String(location.hash || ''))) {
     mem.materials.video.mv.on = true;
@@ -148,12 +288,12 @@ function renderChooser(main, ctx) {
   const { h } = ctx;
   const brand = ctx.state.brand;
   const allowed = formatsFor(brand);
-  const m = mem.materials;
 
   main.appendChild(ctx.pageHead('＋ 제작 스튜디오',
     '무엇을 만들지 먼저 고르면 재료 넣는 칸이 그 포맷에 맞게 바뀝니다 · 재료는 한 번만 넣으면 됩니다',
     h('button', { class: 'btn sm', type: 'button', title: '가게·아이디어만 적어 초안 카드를 바로 만듭니다', onclick: () => { location.hash = '#/capture'; }, text: '⚡ 빠른 카드' })));
 
+  main.appendChild(workBar(ctx));
   const wrap = h('div', { class: 'st-formats' });
   FORMATS.filter((f) => allowed.indexOf(f.id) >= 0).forEach((f, i) => {
     wrap.appendChild(h('button', {
@@ -173,25 +313,21 @@ function renderChooser(main, ctx) {
     main.appendChild(h('p', { class: 'st-hint', text: '삐약 김메리(반려동물)는 영상만 씁니다 — 블로그·피드는 대전 청년에서 만드세요.' }));
   }
 
-  const rec = recentList().filter((x) => x && x.content_id);
+  const rec = recentOf(ctx);
   const box = h('div', { class: 'panel' },
     h('h3', null, '최근 작업'),
-    h('p', { class: 'st-hint', text: rec.length ? '누르면 그 포맷으로 이어서 합니다.' : '아직 없습니다. 위에서 하나를 고르면 시작합니다.' }));
+    h('p', { class: 'st-hint', text: rec.length ? '누르면 그 카드의 재료를 불러와 이어서 합니다.' : '아직 없습니다. 위에서 하나를 고르면 시작합니다.' }));
   rec.slice(0, 3).forEach((r) => {
     box.appendChild(h('button', {
       class: 'st-recent', type: 'button',
       onclick: () => { location.hash = '#/create/' + (r.format || 'video') + '?card=' + encodeURIComponent(r.content_id); }
     },
-    h('span', { class: 'st-recent-id', text: r.content_id }),
+    h('strong', { text: r.name || r.content_id }),
     h('span', { class: 'st-dim', text: (formatLabel(r.format) || '영상') + ' · ' + String(r.at || '').slice(0, 10) })));
   });
   main.appendChild(box);
 
-  main.appendChild(h('div', { class: 'panel' },
-    h('h3', null, '재료는 한 벌'),
-    h('p', { class: 'st-hint', text: '사진 · 장소 · 내용 · 컨셉 네 칸에 넣은 값은 포맷을 바꿔도 그대로 남습니다(이 기기 · 이 브랜드).' }),
-    h('p', { class: 'st-hint', text: '지금 재료: ' + (hasMaterial(m) ? materialSummary(m) : '아직 없음') })),
-  h('div', { class: 'row', style: 'margin-top:10px' },
+  main.appendChild(h('div', { class: 'row', style: 'margin-top:10px' },
     h('button', { class: 'btn sm', type: 'button', text: '채널 조립기 (예전 화면) 열기', onclick: () => { location.hash = '#/create/legacy'; } })));
   return null;
 }
@@ -202,17 +338,13 @@ function renderFormat(main, ctx, format) {
   const { h, api, toast } = ctx;
   const brand = ctx.state.brand;
   const m = mem.materials;
-  const cardFromHash = parseCardParam();
-  if (cardFromHash) {
-    if (mem.draftCardId && mem.draftCardId !== cardFromHash) { mem.draft = null; mem.track = ''; }
-    mem.cardId = cardFromHash;
-  }
 
   const head = h('div', { class: 'st-head' },
     h('button', { class: 'ghost-btn sm', type: 'button', text: '← 포맷', onclick: () => { location.hash = '#/create'; } }),
     h('div', { class: 'st-head-t' }, h('h1', { text: formatLabel(format) + ' 만들기' }),
-      h('p', { class: 'st-dim', text: mem.cardId ? '카드 ' + mem.cardId + ' 에 이어서 담습니다' : '재료만 넣으면 브라우저에서 바로, AI 는 필요할 때만' })));
+      h('p', { class: 'st-dim', text: '재료만 넣으면 브라우저에서 바로, AI 는 필요할 때만' })));
   main.appendChild(head);
+  main.appendChild(workBar(ctx));
 
   /* ⓪ SEO 추천 제목에서 넘어온 경우 — 제목은 이미 정해졌고, 채울 것만 알려 준다 */
   if (format === 'blog') {
@@ -220,11 +352,12 @@ function renderFormat(main, ctx, format) {
     if (seed) main.appendChild(seoSeedPanel(ctx, seed, () => saveMaterials()));
   }
 
-  /* ① 재료(접이식) */
+  /* ① 재료(접이식) — 비어 있으면 펼쳐서 시작한다 */
+  if (mem.openMaterials == null) mem.openMaterials = !hasMaterial(m);
   const summary = h('span', { class: 'st-summary', text: materialSummary(m) });
   const body = h('div', { class: 'st-mat-body' });
   const toggle = h('button', { class: 'st-mat-toggle', type: 'button', 'aria-expanded': String(!!mem.openMaterials) },
-    h('span', { text: '▸ 재료' }), summary);
+    h('span', { text: mem.openMaterials ? '▾ 재료' : '▸ 재료' }), summary);
   const openState = { open: !!mem.openMaterials };
   const panel = h('div', { class: 'st-mat' }, toggle, body);
   toggle.addEventListener('click', () => {
@@ -511,6 +644,12 @@ function paintMaterials(host, ctx, format, onDirty) {
   }
 }
 
+/** 사람이 고칠 수 있는 이유(빈 칸 등)는 그 문장만 보여 준다 — 앞에 '연결 오류'가 붙으면 엉뚱한 데를 보게 된다. */
+function failText(err) {
+  if (err && err.code === 'ERR_VALIDATION_FAILED' && err.message) return err.message;
+  return errorText(err && err.code) + (err && err.message ? ' — ' + err.message : '');
+}
+
 /* ────────────────────────── 카드 연결 줄 ────────────────────────── */
 
 function cardRow(ctx, format, ui) {
@@ -538,7 +677,7 @@ function cardRow(ctx, format, ui) {
       toast('카드 ' + id + ' 에 담았습니다', 'ok');
       refresh();
     } catch (err) {
-      toast(errorText(err && err.code) + (err && err.message ? ' — ' + err.message : ''), 'err');
+      toast(failText(err), 'err');
     } finally { btn.disabled = false; btn.textContent = label; }
   });
 
@@ -547,15 +686,30 @@ function cardRow(ctx, format, ui) {
     line);
 }
 
+/** 저장은 한 번에 하나씩 — 버튼 두 개를 잇달아 눌러도 카드가 두 장 생기지 않는다. */
+function ensureCard(ctx, format, ui, opts) {
+  const job = (mem.saveJob || Promise.resolve()).catch(() => {}).then(() => putCard(ctx, format, ui, opts));
+  mem.saveJob = job;
+  const done = () => { if (mem.saveJob === job) mem.saveJob = null; paintWork(); };
+  job.then(done, done);
+  return job;
+}
+
 /**
  * 카드 확보 → 사진 올리기 → 재료를 payload.studio 에 저장.
  *  · 카드가 없으면 create_content 로 하나 만든다(시트 칸은 늘리지 않는다 — 재료는 payload 로만).
  *  · 저장은 언제나 studio.formats.<format> 안으로. 다른 포맷·구 루트 키는 건드리지 않는다.
  */
-async function ensureCard(ctx, format, ui, opts) {
+async function putCard(ctx, format, ui, opts) {
   const { api } = ctx;
   const o = opts || {};
   const m = mem.materials;
+  const brand = mem.brand;
+  /* 담는 사이 브랜드를 바꾸면 멈춘다 — 이 재료가 다른 브랜드 카드로 가지 않게. */
+  const still = () => {
+    if (mem.materials === m) return;
+    const e = new Error('담는 사이 브랜드가 바뀌어 멈췄어요. 그 브랜드로 돌아가 다시 담아 주세요'); e.code = 'ERR_VALIDATION_FAILED'; throw e;
+  };
   /* 영상 파일만 들고 시작하는 길(2026-11-30, 카드에 올린 영상 선택)은 allowEmpty 로 통과한다 —
      올린 영상이 곷 콘텐츠다. 카드 이름은 아래처럼 날짜로 채운다. */
   if (!o.allowEmpty && !(m.video && Array.isArray(m.video.media) && m.video.media.length)
@@ -564,7 +718,7 @@ async function ensureCard(ctx, format, ui, opts) {
   }
   if (!mem.cardId) {
     const res = await api.createContent({
-      brand: ctx.state.brand,
+      brand: brand,
       place_name: m.place.name.trim() || ('제작 스튜디오 ' + new Date().toISOString().slice(0, 10)),
       region_dong: m.content.region_dong.trim(),
       category: m.content.category.trim(),
@@ -575,23 +729,27 @@ async function ensureCard(ctx, format, ui, opts) {
       receipt_verified: false,
       allow_partial_shortform: false
     });
-    mem.cardId = (res && res.data && res.data.content_id) || '';
-    if (!mem.cardId) { const e = new Error('카드 번호를 받지 못했습니다'); e.code = 'ERR_BAD_RESPONSE'; throw e; }
-    lsSet(LS_CARD + mem.brand, mem.cardId);
+    const id = (res && res.data && res.data.content_id) || '';
+    if (!id) { const e = new Error('카드 번호를 받지 못했습니다'); e.code = 'ERR_BAD_RESPONSE'; throw e; }
+    lsSet(LS_CARD + brand, id);
+    still();
+    mem.cardId = id;
     if (ui && ui.refreshCard) ui.refreshCard();
   }
-  await uploadPendingPhotos(ctx);
+  await uploadPendingPhotos(ctx, still);
   await saveMaterialsToStudio(ctx, format);
+  still();
   pushRecent({ content_id: mem.cardId, format: format });
   saveMaterials();
   return mem.cardId;
 }
 
 /** 아직 안 올라간 사진을 이 카드 폴더로 올린다(장당 1조각 · 실패하면 그 사진만 남긴다). */
-async function uploadPendingPhotos(ctx) {
+async function uploadPendingPhotos(ctx, still) {
   const { toast, api } = ctx;
   const list = pendingPhotos();
   for (const p of list) {
+    still();
     const bank = mem.photos[p.id];
     if (!bank || !bank.file) continue;
     try {
@@ -610,15 +768,17 @@ async function uploadPendingPhotos(ctx) {
       toast('사진 ' + p.name.slice(0, 20) + ' 을(를) 올리지 못했습니다: ' + errorText(err && err.code), 'err');
     }
   }
+  still();
   saveMaterials();
 }
 
 /** 재료 + 포맷 상태를 카드 payload 에 쓴다. 버전 충돌은 최신본을 다시 읽어 병합한다. */
 async function saveMaterialsToStudio(ctx, format, extra) {
   const { api } = ctx;
+  const id = mem.cardId;
   const m = mem.materials;
   for (let attempt = 0; attempt < 3; attempt++) {
-    const res = await api.getContentDetail(mem.cardId);
+    const res = await api.getContentDetail(id);
     const d = (res && res.data) || {};
     const base = (d.payload && d.payload.studio) || {};
     let next = mergeMaterialsIntoStudio(base, m);
@@ -628,8 +788,13 @@ async function saveMaterialsToStudio(ctx, format, extra) {
       concept: m.concept,
       updated_at: new Date().toISOString()
     }, extra || {}));
+    const stamp = materialStamp(m);
+    const body = { content_id: id, expected_version: d.version, patch: { studio: next } };
+    // 이름 없이 먼저 만든 카드는 이름을 적었을 때 보드 이름도 채운다(사람이 붙인 이름은 바꾸지 않는다).
+    if (m.place.name.trim() && isAutoCardName((d.meta || {}).place_name)) body.place_name = m.place.name.trim();
     try {
-      const out = await api.updateContent({ content_id: mem.cardId, expected_version: d.version, patch: { studio: next } });
+      const out = await api.updateContent(body);
+      if (mem.cardId === id) { lsSet(LS_SAVED + mem.brand, stamp); paintWork(); }
       return out;
     } catch (err) {
       if (!err || err.code !== 'ERR_VERSION_CONFLICT' || attempt === 2) throw err;
@@ -821,7 +986,7 @@ function paintBlog(actions, out, ctx, ui) {
         }
       });
     } catch (err) {
-      toast(errorText(err && err.code) + (err && err.message ? ' — ' + err.message : ''), 'err');
+      toast(failText(err), 'err');
     } finally {
       ai.disabled = false;
       ai.textContent = label;
@@ -1115,6 +1280,7 @@ async function loadCardDraft(ctx, ui) {
   mem.draftTriedFor = id;
   try {
     const res = await api.getContentDetail(id);
+    if (mem.cardId !== id) return;   // 읽는 사이 다른 카드로 바꿨다
     const payload = (res && res.data && res.data.payload) || {};
     const st = readStudio(payload);
     const draft = (st.video && st.video.draft) || null;
@@ -1173,11 +1339,7 @@ function paintNormalVideo(host, out, ctx, ui) {
   /* ── 음악·내레이션 (2026-11-28) ──
      기본값을 바꿨다: BGM 은 보관함 첫 곡을 -18dB 로 자동으로 싣고, 내레이션(TTS)은 **끄는 것이 기본**이다
      (seeds/shorts_preset.json 'AI 내레이션 금지'). 진단 §1-2① "무음 슬라이드숍 + 안당방성"의 원인을 여기서 고친다. */
-  const vo = m.video;
-  if (typeof vo.narrate !== 'boolean') vo.narrate = false;        // 옛 저장값(없음)은 끔으로 읽는다
-  if (typeof vo.bgm !== 'string') vo.bgm = '';                    // '' = 자동(보관함 첫 곡)
-  if (vo.bgm === 'none') vo.bgm = 'none';                         // 'none' = 음악 없음(사람이 고른 값)
-  if (!Number.isFinite(Number(vo.bgm_volume_db))) vo.bgm_volume_db = -18;
+  const vo = m.video;   // 빈 값은 studioLogic normalizeMaterials 가 채운다
   let bgmLibrary = null;                                           // null = 아직 읽지 않음
 
   const audioHost = h('div', { class: 'st-audio' });
@@ -1317,6 +1479,7 @@ function paintNormalVideo(host, out, ctx, ui) {
       await sendOrder(ctx, 'draft-video', req, scriptBtn, async () => {
         try {
           const res = await api.getContentDetail(id);
+          if (mem.cardId !== id) return;   // 읽는 사이 다른 카드로 바꿨다
           const payload = (res && res.data && res.data.payload) || {};
           const draft = (readStudio(payload).formats.video || {}).draft || null;
           if (!draft) { toast('카드에 대본이 아직 없습니다', 'err'); return; }
@@ -1345,7 +1508,7 @@ function paintNormalVideo(host, out, ctx, ui) {
         }
       });
     } catch (err) {
-      toast(errorText(err && err.code) + (err && err.message ? ' — ' + err.message : ''), 'err');
+      toast(failText(err), 'err');
     } finally { scriptBtn.disabled = false; }
   });
 
@@ -1412,7 +1575,7 @@ function paintNormalVideo(host, out, ctx, ui) {
         }
       });
     } catch (err) {
-      toast(errorText(err && err.code) + (err && err.message ? ' — ' + err.message : ''), 'err');
+      toast(failText(err), 'err');
     } finally { renderBtn.disabled = false; }
   });
 
@@ -1518,7 +1681,7 @@ function paintMvPanel(host, out, ctx, ui) {
         }
       }
     } catch (err) {
-      toast(errorText(err && err.code) + (err && err.message ? ' — ' + err.message : ''), 'err');
+      toast(failText(err), 'err');
     } finally { clipAdd.disabled = false; }
   });
   host.appendChild(h('div', { class: 'row' }, clipAdd, clipInput));
@@ -1725,7 +1888,7 @@ function paintMvPanel(host, out, ctx, ui) {
         }
       });
     } catch (err) {
-      toast(errorText(err && err.code) + (err && err.message ? ' — ' + err.message : ''), 'err');
+      toast(failText(err), 'err');
     } finally { renderBtn.disabled = false; renderBtn.textContent = label; }
   });
 

@@ -9,7 +9,9 @@
 
 | 라우트 | 화면 | 코드 |
 |---|---|---|
-| `#/create` | 포맷 선택(3장) + 최근 작업 3개 | `js/createStudio.js` → `renderChooser` |
+| `#/create` | 하던 작업 한 줄 + 포맷 선택(3장) + 최근 작업 3개 | `js/createStudio.js` → `renderChooser` |
+| `…?card=<카드>` | 그 카드의 재료를 서버에서 불러와 연다(어느 제작 주소에나 붙는다). 다른 브랜드 카드면 브랜드도 바꾼다 | `renderOpening` |
+| `…?new=1` | 재료를 비우고 새 카드로 시작한다 — 현황 `＋ 새 콘텐츠`, 추천 제목 `초안` | `renderCreateStudio` |
 | `#/create/blog` | 블로그 글 — 재료 → 키트 / AI 초안 | `renderFormat('blog')` |
 | `#/create/video` | 영상 — 재료 → 대본 / 사진 렌더 + 기존 7단계 마운트 | `renderFormat('video')` |
 | `#/create/feed` | 인스타 피드 — 4:5 카드 6장 | `renderFormat('feed')` |
@@ -30,6 +32,14 @@
 
 - 기기에는 브랜드별 `localStorage('contenthub.studio.v1.<brand>')` 로 메타만 남긴다(Blob 은 못 넣는다 — 새로고침하면 미리보기만 사라지고 '올리기 필요'로 표시).
 - 미리보기는 **로컬 ObjectURL** 만. 드라이브는 비공개라 `<img src>` 로 못 쓴다(CSP `img-src 'self' data: blob:`).
+
+### 카드와 재료는 한 벌 (2026-12-29)
+
+- **왜**: 카드 번호와 재료를 따로 저장해서, 한 번 만든 카드 번호를 지울 길이 없었다. 두 번째 글을 저장하면 첫 카드가 덮였고, [최근 작업]은 번호만 바꿔 앞 글의 재료가 그 카드에 들어갔다.
+- 둘은 `swapWork`(메모리)·`setWork`(저장까지) 로만 함께 바꾼다. `mem.cardId` 나 `localStorage('contenthub.studio.v1.…')` 를 따로 쓰지 않는다. 다른 화면은 `handOffMaterials()` 로 넘긴다.
+- `localStorage('contenthub.studio.saved.<brand>')` = 카드에 마지막으로 담은 재료의 지문(`materialStamp`). 지금 재료와 다르면 "아직 카드에 안 담았어요"를 보이고, 비우거나 다른 카드를 열기 전에 묻는다.
+- 재료 칸을 늘리면 `studioMaterials` 와 `materialsFromStudio` 양쪽에 넣는다. 한쪽만 넣으면 카드를 다시 열 때 그 값이 사라진다.
+- 담는 사이 브랜드를 바꾸면 저장을 멈춘다(두 트랙이 섞이지 않게). 시험은 `test/run.js [38]`.
 
 ## 3. 사진 자동 배치
 
@@ -64,7 +74,8 @@ studio
 ├ place {name, naver_url, kakao_url}
 ├ concept {kind, tone, hint}
 ├ content {memo, hours, closed_days, price_menu, parking, wait_time, tel, address, region_dong, category}
-├ media [{name, kind:'photo', role, order, caption}]
+├ media [{name, kind:'photo', role, order, caption, memo?, uploaded:false?}]   ← uploaded 는 못 올린 사진에만
+├ video_options {length_sec, narrate, bgm, media, mv, …}   ← 제작 화면이 다시 열 때 읽는 값(2026-12-29). 노트북은 읽지 않는다
 └ formats
   ├ blog {draft, kit, saved_at}
   ├ video {…기존 7단계 상태, length_sec, draft}

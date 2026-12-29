@@ -37,6 +37,8 @@ import {
 } from './productShorts.js?v=20261223a';
 import { stepProgressText, isOrderDone } from './orderProgress.js?v=20261128a';
 import { copyButton } from './clipboard.js?v=20261126a';
+import { materialsFromCard } from './studioLogic.js?v=20261229a';
+import { handOffMaterials } from './createStudio.js?v=20261229a';
 import { uploadPhoto, isPhotoFile, PHOTO_MAX_COUNT } from './uploadVideo.js?v=20261223a';
 import {
   BRAND_TRACKS, trackById, normalizeBrandTrack, brandOfTrack, channelsOfTrack, channelLabelOf,
@@ -53,7 +55,6 @@ import {
   keyPointSlots, mergeKeyPoints, basicTemplateGate, KEY_POINT_SLOTS
 } from './productFallback.js?v=20261223a';
 
-const LS_MAT = 'contenthub.studio.v1.';
 const LS_FACTS = 'contenthub.product.facts.v1';
 const LS_CARD = 'contenthub.product.card.v1';
 const LS_CARD_BRAND = 'contenthub.product.card.brand.v1';
@@ -1026,9 +1027,6 @@ export function renderProductView(main, ctx) {
     const row = h('div', { class: 'row' });
     const studioBtn = h('button', { class: 'btn primary', type: 'button', text: '영상 스튜디오 열기 →' });
     studioBtn.addEventListener('click', () => {
-      try {
-        localStorage.setItem(LS_MAT + brand, JSON.stringify({ place: { name: (prod && prod.name) || facts.name || '' } }));
-      } catch (e) { /* 저장 실패해도 이동은 한다 */ }
       location.hash = '#/create/video?card=' + encodeURIComponent(cardId);
     });
     row.appendChild(studioBtn);
@@ -1202,19 +1200,25 @@ export function renderProductView(main, ctx) {
 
   makeBtn.addEventListener('click', () => makeScript({}));
 
-  sendBtn.addEventListener('click', () => {
+  sendBtn.addEventListener('click', async () => {
     const f = collect();
     if (!f.name) { toast('상품명을 먼저 넣어 주세요', 'err'); return; }
     fill(f);
-    const materials = factsToMaterials(f, {});
-    try {
-      localStorage.setItem(LS_MAT + brand, JSON.stringify(materials));
-    } catch (e) {
-      toast('브라우저 저장이 막혀 있어 스튜디오로 넘기지 못했습니다', 'err');
-      return;
+    let base = {};
+    if (cardId) {   // 노트북이 카드에 받아 둔 사진·설정 위에 상품 사실만 얹는다
+      sendBtn.disabled = true;
+      try {
+        base = materialsFromCard((await api.getContentDetail(cardId)).data);
+        if (!base.concept.hint) delete base.concept.hint;
+      } catch (err) {
+        toast('카드를 읽지 못해 넘기지 못했어요. ' + ctx.friendlyError(err), 'err');
+        return;
+      } finally { sendBtn.disabled = false; }
     }
+    if (!handOffMaterials(ctx, brand, factsToMaterials(f, base), cardId)) return;
     saveDraftNow();
-    location.hash = cardId ? '#/create/video?card=' + encodeURIComponent(cardId) : '#/create/video';
+    if (brand !== ctx.state.brand) ctx.applyBrand(brand);
+    location.hash = '#/create/video';
     toast('상품 사실을 스튜디오에 넣었습니다 — 대본을 뽑고 사진으로 렌더하세요', 'ok');
   });
 

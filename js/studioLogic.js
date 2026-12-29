@@ -448,7 +448,7 @@ export function emptyMaterials() {
       tel: '', address: '', region_dong: '', category: ''
     },
     concept: defaultConcept(),
-    video: { length_sec: 30, mv: defaultMv(), karaoke: KARAOKE_DEFAULT, platform: 'all', platform_choice: 'all', media: [], media_caption_size: 'md', media_karaoke: false }
+    video: { length_sec: 30, mv: defaultMv(), narrate: false, bgm: '', bgm_volume_db: -18, karaoke: KARAOKE_DEFAULT, platform: 'all', platform_choice: 'all', media: [], media_caption_size: 'md', media_karaoke: false }
   };
 }
 
@@ -466,6 +466,10 @@ export function normalizeMaterials(raw) {
   const len = Number(out.video.length_sec);
   out.video.length_sec = VIDEO_LENGTHS.indexOf(len) >= 0 ? len : 30;
   out.video.mv = normalizeMv(out.video.mv);
+  // 소리 — bgm '' = 자동(보관함 첫 곡), 'none' = 음악 없음(사람이 고른 값)
+  out.video.narrate = out.video.narrate === true;
+  out.video.bgm = String(out.video.bgm || '');
+  out.video.bgm_volume_db = Number.isFinite(Number(out.video.bgm_volume_db)) ? Number(out.video.bgm_volume_db) : -18;
   /* 카드에 올린 영상 목록(2026-11-30, P2) — 값 정리는 js/videoMediaPlan.js 한 곳이 한다(여기서는 배열인지만 본다).
      창작된·모드른 저장값이 목록을 깨지 않게 배열만 보장하고, 화면이 열릴 때 normalizeMediaList 로 다시 정리한다. */
   out.video.media = Array.isArray(out.video.media) ? out.video.media : [];
@@ -1205,10 +1209,12 @@ export function studioMaterials(materials) {
     concept: Object.assign({}, m.concept),
     media: autoOrderPhotos(m.photos).map((p) => {
       const row = { name: p.name, kind: 'photo', role: p.role, order: p.order, caption: p.caption };
+      if (!p.uploaded) row.uploaded = false;   // 못 올린 사진만 표시한다 — 다시 열 때 올라간 것으로 착각하지 않게
       const memo = String(p.memo || '').trim();
       if (memo) row.memo = memo;
       return row;
-    })
+    }),
+    video_options: Object.assign({}, m.video)   // 길이·소리·고른 영상 순서 — 카드를 다시 열 때 그대로 돌아오게(2026-12-29)
   };
 }
 
@@ -1220,7 +1226,8 @@ export function mergeMaterialsIntoStudio(studio, materials) {
     place: m.place,
     concept: m.concept,
     content: m.content,
-    media: m.media
+    media: m.media,
+    video_options: m.video_options
   });
 }
 
@@ -1231,11 +1238,45 @@ export function materialsFromStudio(studio) {
   if (s.place && typeof s.place === 'object') out.place = Object.assign(out.place, s.place);
   if (s.concept && typeof s.concept === 'object') out.concept = Object.assign(out.concept, s.concept);
   if (s.content && typeof s.content === 'object') out.content = Object.assign(out.content, s.content);
-  if (Array.isArray(s.media)) out.photos = s.media.filter((x) => x && (x.kind === 'photo' || x.kind === 'PHOTO' || !x.kind)).map(normalizePhoto);
+  if (Array.isArray(s.media)) {
+    out.photos = s.media.filter((x) => x && (x.kind === 'photo' || x.kind === 'PHOTO' || !x.kind))
+      .map((x, i) => normalizePhoto(Object.assign({}, x, { id: x.id || 'card' + (i + 1), uploaded: x.uploaded !== false })));
+  }
   const v = (s.formats && s.formats.video) || null;
-  if (v && v.length_sec) out.video.length_sec = Number(v.length_sec) || 30;
-  if (v && v.mv) out.video.mv = normalizeMv(v.mv);
+  if (s.video_options && typeof s.video_options === 'object') out.video = Object.assign(out.video, s.video_options);
+  else {   // 2026-12-29 전에 저장한 카드
+    if (v && v.length_sec) out.video.length_sec = Number(v.length_sec) || 30;
+    if (v && v.mv) out.video.mv = normalizeMv(v.mv);
+  }
   return normalizeMaterials(out);
+}
+
+const AUTO_CARD_NAME = /^제작 스튜디오 \d{4}-\d{2}-\d{2}$/;
+
+/** 이름을 안 적고 만들어서 날짜로 채워 둔 카드인가 */
+export function isAutoCardName(name) {
+  return AUTO_CARD_NAME.test(String(name || '').trim());
+}
+
+/** 카드 한 장(get_content_detail) → 재료 한 벌. 제작 화면에서 저장한 적 없는 카드(빠른 카드)는 카드 칸에서 채운다. */
+export function materialsFromCard(detail) {
+  const d = detail || {};
+  const row = d.meta || {};
+  const m = materialsFromStudio((d.payload || {}).studio);
+  const fill = (box, key, value) => { if (!String(box[key] || '').trim()) box[key] = String(value || '').trim(); };
+  fill(m.place, 'name', isAutoCardName(row.place_name) ? '' : row.place_name);
+  fill(m.place, 'naver_url', row.naver_place_url);
+  fill(m.content, 'region_dong', row.region_dong);
+  fill(m.content, 'category', row.category);
+  return m;
+}
+
+/** 재료의 지문 — 카드에 담은 뒤 바뀐 것이 있는지 본다. */
+export function materialStamp(materials) {
+  const s = JSON.stringify(studioMaterials(materials));
+  let n = 5381;
+  for (let i = 0; i < s.length; i++) n = ((n * 33) ^ s.charCodeAt(i)) >>> 0;
+  return s.length + '-' + n.toString(36);
 }
 
 /* ────────────────────────── 화면 문구 ────────────────────────── */

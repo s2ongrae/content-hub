@@ -2756,10 +2756,15 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
         const radios = (prefix) => fdWalk(sec).filter((n) => n.tag === 'input' && String(n.attrs.name || '').indexOf(prefix) === 0);
         ok('④ 화면: [올릴 곳] 5 · [자막 연출] 3 라디오가 그려진다(기본 전부·단어)', radios('platform-').map((r) => r.value).join() === 'all,reels,shorts,tiktok,clip' && radios('karaoke-').map((r) => r.value).join() === 'word,sweep,off'
           && radios('platform-').filter((r) => 'checked' in r.attrs)[0].value === 'all' && radios('karaoke-').filter((r) => 'checked' in r.attrs)[0].value === 'word');
-        const tiktok = radios('platform-').filter((r) => r.value === 'tiktok')[0];
-        (tiktok.listeners.change || []).forEach((f) => f({ target: tiktok }));
-        const swing = radios('karaoke-').filter((r) => r.value === 'sweep')[0];
-        (swing.listeners.change || []).forEach((f) => f({ target: swing }));
+        /* 고르면 0.6초 뒤 자동 저장이 예약된다. 여기서는 걸지 않는다 — 빠른 컴퓨터(CI)에서 그 저장이 [37] 한가운데에 나가 섞였다(2026-12-29). */
+        const realTimer = global.setTimeout;
+        global.setTimeout = () => 0;
+        try {
+          const tiktok = radios('platform-').filter((r) => r.value === 'tiktok')[0];
+          (tiktok.listeners.change || []).forEach((f) => f({ target: tiktok }));
+          const swing = radios('karaoke-').filter((r) => r.value === 'sweep')[0];
+          (swing.listeners.change || []).forEach((f) => f({ target: swing }));
+        } finally { global.setTimeout = realTimer; }
         const hintText = fdWalk(sec).map((n) => String(n.textContent)).join('|');
         ok('④ 화면: 틱톡을 고르면 안내가 그 상자(10자 · 밑단 y1236)로 바뀐다', /밑단 y1236/.test(hintText) && /스윕/.test(hintText));
         ok('④ 화면: [카라오케 크기] 3 · [목소리 정리] 3 라디오가 그려진다(기본 112·가볍게)', radios('kscale-').map((r) => r.value).join() === '100,112,120' && radios('vclear-').map((r) => r.value).join() === 'light,strong,off'
@@ -3773,7 +3778,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('화면: 설명란 해시태그가 운영 트랙 색을 따른다', /trackTagList\(brandTrack, f\)/.test(pvSrc));
     ok('화면: 상품명·사진·특징 3칸은 트랙 패널 밖(사실 카드)에 있다 — 전환해도 지우지 않는다', /const kpEls = slotValues\.map/.test(pvSrc) && pvSrc.indexOf('switchBrand') < pvSrc.indexOf('const kpEls'));
     ok('화면: 트랙을 바꿔도 스튜디오로 넘길 브랜드가 함께 바뀐다', /let brand = brandOfTrack\(brandTrack\)/.test(pvSrc) && /brand = plan\.brand/.test(pvSrc));
-    ok('index.html: 새 화면 캐시 버전(js/app.js · studio.css c)', /js\/app\.js\?v=20261229b/.test(idxSrc) && /css\/studio\.css\?v=20261130b/.test(idxSrc));
+    ok('index.html: 새 화면 캐시 버전(js/app.js · studio.css c)', /js\/app\.js\?v=20261229b/.test(idxSrc) && /css\/studio\.css\?v=20261229a/.test(idxSrc));
 
     /* ⑩ 화면을 실제로 그려 본다(가짜 DOM) — 트랙을 바꿔도 적은 값이 남는지, 실패하면 5단계가 뜨는지 */
     {
@@ -4872,7 +4877,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('화면: 잘렸으면 누를 때 알린다(조용히 잘리지 않게)', /plan\.note/.test(qaSrc2) && /plan\.note/.test(csSrc2));
     ok('app.js 가 새 버전을 부른다(캐시): quickApprove · createStudio',
       /quickApprove\.js\?v=20261229b/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8'))
-      && /createStudio\.js\?v=20261228a/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8')));
+      && /createStudio\.js\?v=20261229a/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8')));
     ok('설계 문서가 저장소에 있다', fs.existsSync(path.join(ROOT, 'docs', 'PHOTOPEA_P1_v1.md')));
   } catch (err) {
     ok('포토피아 열기 링크 시험', false, (err && err.stack) || err);
@@ -5520,7 +5525,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
 
     /* ⑩ 캐시 버전 */
     const idxVm = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-    ok('index.html: 새 화면 캐시 버전(app.js · style.css · 빌드 라벨)을 올렸다', /js\/app\.js\?v=20261229b/.test(idxVm) && /css\/style\.css\?v=m2-47/.test(idxVm) && /v2-m98/.test(idxVm) && /css\/studio\.css\?v=20261130b/.test(idxVm));
+    ok('index.html: 새 화면 캐시 버전(app.js · style.css · 빌드 라벨)을 올렸다', /js\/app\.js\?v=20261229b/.test(idxVm) && /css\/style\.css\?v=m2-47/.test(idxVm) && /v2-m98/.test(idxVm) && /css\/studio\.css\?v=20261229a/.test(idxVm));
   } catch (err) {
     ok('카드에 올린 영상 선택 시험', false, (err && err.stack) || err);
   }
@@ -5740,8 +5745,8 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     const bv = fs.readFileSync(path.join(ROOT, 'js', 'blogView.js'), 'utf8');
     const pv = fs.readFileSync(path.join(ROOT, 'js', 'perfView.js'), 'utf8');
     ok('#/blog 맨 위(발행 대기 글 앞)에 배지', bv.indexOf('statsGapBadge(h, blog)') > 0 && bv.indexOf('statsGapBadge(h, blog)') < bv.indexOf('main.appendChild(draftPanel('));
-    ok('#/perf 에도 같은 배지(대전 청년)', /statsGapBadge\(h, state\.blog\)/.test(pv) && /from '\.\/blogView\.js\?v=20261216a'/.test(pv));
-    ok('app.js 와 perfView 가 같은 blogView 를 부른다(모듈 한 벌)', /blogView\.js\?v=20261216a/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8')));
+    ok('#/perf 에도 같은 배지(대전 청년)', /statsGapBadge\(h, state\.blog\)/.test(pv) && /from '\.\/blogView\.js\?v=20261229a'/.test(pv));
+    ok('app.js 와 perfView 가 같은 blogView 를 부른다(모듈 한 벌)', /blogView\.js\?v=20261229a/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8')));
     const badgeSrc = bv.split('export function statsGapBadge')[1] || '';
     ok('배지에 닫기 버튼이 없다', badgeSrc && !/button/.test(badgeSrc.split('\n}')[0]));
     ok('설정 패널에 최근 인제스트 결과(5건)', /최근 인제스트 결과/.test(bv) && /ingestLogRows\(blog\.stats_ingest_log\)/.test(bv));
@@ -5971,8 +5976,13 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     append(...kids) { kids.forEach((k) => this.children.push(k !== null && typeof k === 'object' ? k : { tag: '#text', textContent: String(k), children: [] })); }
     appendChild(k) { this.append(k); return k; }
     replaceChildren(...kids) { this.children = []; this.append(...kids); }
-    querySelector() { return null; }
-    querySelectorAll() { return []; }
+    get firstChild() { return this.children[0] || null; }
+    removeAttribute(k) { delete this.attrs[k]; }
+    hasAttribute(k) { return k in this.attrs; }
+    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+    querySelectorAll(sel) { const cls = (/^\.([\w-]+)/.exec(sel) || [])[1]; const out = []; const go = (n) => (n.children || []).forEach((k) => { if (cls && String(k.className || '').split(/\s+/).indexOf(cls) >= 0) out.push(k); go(k); }); go(this); return out; }
+    closest() { return null; }
+    getContext() { return null; }
     focus() {}
     remove() {}
     click() { if (!this.disabled) (this.listeners.click || []).forEach((f) => f({ target: this, currentTarget: this })); }
@@ -6101,6 +6111,174 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     } finally {
       Object.assign(global, keep);
       if (nav37) Object.defineProperty(global, 'navigator', nav37);
+    }
+  }
+
+  /* [38] 제작 화면 (2026-12-29) — 카드 번호와 재료가 따로 놀아, 두 번째 글이 첫 카드에 덮이고 [최근 작업]은 번호만 바꿨다. */
+  console.log('\n[38] 제작 화면 — 카드와 재료는 한 벌');
+  {
+    const keep = { document: global.document, window: global.window, localStorage: global.localStorage, location: global.location };
+    const nav38 = Object.getOwnPropertyDescriptor(global, 'navigator');
+    try {
+      const store = {}; const asks = []; let answer = true;
+      global.document = { createElement: (t) => new El37(t), createTextNode: (t) => ({ tag: '#text', textContent: String(t), children: [] }), body: new El37('body'), addEventListener() {}, removeEventListener() {}, hidden: false };
+      global.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
+      global.window = { localStorage: global.localStorage, confirm: (m) => { asks.push(m); return answer; } };
+      global.location = { hash: '#/create' };
+      Object.defineProperty(global, 'navigator', { value: { clipboard: null }, configurable: true, writable: true });
+
+      const cards = {}; let made = 0;
+      const api = {
+        createContent: async (d) => { const id = 'DY-' + (++made); cards[id] = { version: 1, meta: { content_id: id, brand: d.brand, place_name: d.place_name }, payload: {} }; return { data: { content_id: id } }; },
+        getContentDetail: async (id) => {
+          if (!cards[id]) { const e = new Error('없는 카드'); e.code = 'ERR_NOT_FOUND'; throw e; }
+          return { data: JSON.parse(JSON.stringify({ content_id: id, brand: cards[id].meta.brand, version: cards[id].version, meta: cards[id].meta, payload: cards[id].payload })) };
+        },
+        updateContent: async (d) => { const k = cards[d.content_id]; k.version += 1; Object.assign(k.payload, d.patch || {}); if (d.place_name) k.meta.place_name = d.place_name; return { data: { version: k.version } }; },
+        post: async () => ({ data: {} })
+      };
+      const CS = await import('file://' + path.join(ROOT, 'js', 'createStudio.js') + '?v=one-work-test');
+      const said = []; let root = null;
+      const ctx = {
+        h: h37, state: { brand: 'daejeon_youth', contents: [] }, api, toast: (m) => said.push(m), friendlyError: String, openDetail() {},
+        pageHead: (t, s) => h37('div', null, h37('h1', { text: t }), h37('p', { text: s })), BRANDS: { daejeon_youth: { name: '대전 청년' }, ppiyak_kimmary: { name: '삐약 김메리' } },
+        renderRoute: () => draw(), applyBrand: (b) => { ctx.state.brand = b; ctx.state.contents = []; draw(); }
+      };
+      const draw = () => { root = new El37('main'); CS.renderCreateStudio(root, ctx, { format: global.location.hash.replace(/^#\/?/, '').split('?')[0].split('/')[1] || '' }); };
+      const go = async (hash) => { global.location.hash = hash; draw(); await tick37(); };
+      const field = (label) => all37(root, 'label').filter((l) => l.textContent.indexOf(label) >= 0).map((l) => all37(l, 'input').concat(all37(l, 'textarea'))[0])[0] || {};
+      const type = (label, v) => { const el = field(label); el.value = v; el.listeners.input.forEach((f) => f({ target: el })); };
+      const press = async (label) => { const b = btn37(root, label); if (b) b.click(); await tick37(); return !!b; };
+      const nameOf = (id) => ((cards[id].payload.studio || {}).place || {}).name;
+
+      await go('#/create/blog');
+      ok('처음 열면 재료 칸이 펼쳐져 있다', root.querySelector('.st-mat-body').hidden === false);
+      type('가게 이름', '첫집'); type('방문 메모', '첫 글 본문');
+      await press('보드에 카드로 저장');
+      ok('처음 저장하면 카드가 생긴다', made === 1 && nameOf('DY-1') === '첫집');
+
+      ok('[새로 시작]이 있다', await press('새로 시작'));
+      ok('담아 둔 글이면 묻지 않고 빈 칸으로 시작한다', asks.length === 0 && field('가게 이름').value === '' && field('방문 메모').value === '', [asks, field('가게 이름').value]);
+      type('가게 이름', '둘째집');
+      await press('보드에 카드로 저장');
+      ok('두 번째 글은 새 카드에 담기고 첫 카드는 그대로다', made === 2 && nameOf('DY-2') === '둘째집' && nameOf('DY-1') === '첫집', [made, nameOf('DY-1')]);
+
+      await go('#/create/blog?card=DY-1');
+      ok('다른 카드를 열면 그 카드의 재료가 나온다', field('가게 이름').value === '첫집' && field('방문 메모').value === '첫 글 본문', field('가게 이름').value);
+      await press('보드에 카드로 저장');
+      ok('연 카드에 다른 글이 덮이지 않는다', nameOf('DY-1') === '첫집' && nameOf('DY-2') === '둘째집' && made === 2, nameOf('DY-1'));
+
+      type('가게 이름', '첫집 본점');
+      answer = false;
+      await press('새로 시작');
+      ok('담지 않은 재료가 있으면 먼저 묻고, 취소하면 그대로 둔다', asks.length === 1 && field('가게 이름').value === '첫집 본점', asks);
+      await go('#/create/blog?card=DY-2');
+      ok('다른 카드를 열 때도 먼저 묻는다', asks.length === 2 && field('가게 이름').value === '첫집 본점', asks);
+      await press('보드에 카드로 저장');
+      ok('취소한 뒤 저장하면 원래 카드에 담긴다', nameOf('DY-1') === '첫집 본점' && nameOf('DY-2') === '둘째집', [nameOf('DY-1'), nameOf('DY-2')]);
+
+      cards['DY-9'] = { version: 1, meta: { content_id: 'DY-9', brand: 'daejeon_youth', place_name: '빠른집', region_dong: '봉명동', category: '고기', naver_place_url: 'https://map.naver.com/p/1' }, payload: { capture: {} } };
+      await go('#/create?card=DY-9');
+      ok('빠른 카드도 열린다 — 첫 화면에 무엇을 하는 중인지 나온다', /빠른집/.test(root.textContent), root.textContent.slice(0, 200));
+      await go('#/create/blog');
+      ok('빠른 카드에 적은 이름·동네·종류·지도 링크가 재료로 들어온다', field('가게 이름').value === '빠른집' && field('동네').value === '봉명동' && field('종류').value === '고기' && field('네이버 지도 링크').value === 'https://map.naver.com/p/1');
+
+      const cue = (t) => ({ formats: { video: { draft: { captions: [[0, 2, t, 'hook']], narration: [], hook: t } } } });
+      cards['DY-9'].payload.studio = Object.assign({ place: { name: '빠른집' } }, cue('대전 대본 첫 줄'));
+      await go('#/create/video?card=DY-9');
+      ok('카드에 있던 대본이 보인다', /대전 대본 첫 줄/.test(root.textContent));
+      cards['KM-1'] = { version: 1, meta: { content_id: 'KM-1', brand: 'ppiyak_kimmary', place_name: '메리 물 마시기' }, payload: {} };
+      await go('#/create/video?card=KM-1');
+      await tick37();
+      ok('다른 브랜드 카드를 열면 브랜드도 같이 바뀐다', ctx.state.brand === 'ppiyak_kimmary' && field('가게 이름').value === '메리 물 마시기' && said.some((m) => /삐약 김메리/.test(m)), [ctx.state.brand, field('가게 이름').value, said.slice(-2)]);
+      ok('앞 브랜드의 대본이 따라오지 않는다', !/대전 대본 첫 줄/.test(root.textContent));
+      ctx.applyBrand('daejeon_youth');
+      await go('#/create/blog');
+      ok('돌아오면 쓰던 재료가 그대로 있다', field('가게 이름').value === '빠른집', field('가게 이름').value);
+      await go('#/create/blog?card=DY-404');
+      ok('카드를 못 열면 쓰던 재료를 지키고 돌아갈 길을 준다', !/ERR_/.test(root.textContent) && await press('쓰던 것으로 돌아가기') && field('가게 이름').value === '빠른집', root.textContent.slice(0, 160));
+
+      cards['DY-1'].payload.studio.media = ['1.jpg', '2.jpg', '3.jpg'].map((n, i) => ({ name: n, kind: 'photo', role: '음식', order: i + 1, caption: '' }));
+      const asked = asks.length;
+      await go('#/create/blog?card=DY-1');
+      ok('카드에 올린 사진 목록도 따라온다', /사진 3장/.test(root.textContent), root.querySelector('.st-summary').textContent);
+      all37(root, 'button').filter((b) => b.getAttribute('title') === '빼기')[0].click();
+      ok('사진 하나를 빼면 하나만 빠진다', /사진 2장/.test(root.textContent), root.querySelector('.st-summary').textContent);
+      ok('열기만 한 카드는 다시 묻지 않는다', asks.length === asked, asks.slice(asked));
+
+      answer = true;
+      await go('#/create');
+      const recent = all37(root, 'button').filter((b) => b.className === 'st-recent').map((b) => b.textContent);
+      ok('최근 작업은 카드 번호가 아니라 이름으로 보인다', recent.length >= 2 && recent.some((t) => /첫집 본점/.test(t)) && recent.some((t) => /둘째집/.test(t)), recent);
+      ctx.state.brand = 'ppiyak_kimmary';
+      await go('#/create');
+      ok('다른 브랜드의 최근 작업은 섞이지 않는다', all37(root, 'button').filter((b) => b.className === 'st-recent').length === 0);
+      ctx.state.brand = 'daejeon_youth';
+
+      await go('#/create/blog?card=DY-2');
+      await go('#/create/blog?new=1');
+      ok('추천 제목에서 오면 새 글로 시작한다', field('가게 이름').value === '' && !/new=1/.test(global.location.hash), [field('가게 이름').value, global.location.hash]);
+      ok('추천 제목 버튼이 새 글로 보낸다', /#\/create\/blog\?new=1/.test(fs.readFileSync(path.join(ROOT, 'js', 'blogView.js'), 'utf8')));
+
+      ok('상품 화면에서 넘긴 재료가 그 카드와 함께 들어온다', CS.handOffMaterials(ctx, 'daejeon_youth', { place: { name: '목걸이' }, content: { price_menu: '227,100원' } }, 'DY-2') === true);
+      await go('#/create/video');
+      ok('넘긴 재료가 앞 글의 재료를 대신한다', field('가게 이름').value === '목걸이' && field('대표메뉴·가격').value === '227,100원', field('가게 이름').value);
+
+      /* 영상 설정도 재료다 — 카드에 담기고, 열면 돌아온다 */
+      await press('보드에 카드로 저장');
+      await go('#/create/video?card=DY-2');
+      ok('영상 화면을 열어 보기만 해서는 안 담은 것으로 치지 않는다', /카드에 담았어요/.test(root.querySelector('.st-work').textContent), root.querySelector('.st-work').textContent);
+      await press('음악 없음');
+      ok('소리를 바꾸면 안 담은 것으로 본다', /아직 카드에 안 담았어요/.test(root.querySelector('.st-work').textContent), root.querySelector('.st-work').textContent);
+      await go('#/create/blog');
+      await press('보드에 카드로 저장');
+      await go('#/create/video?card=DY-1');
+      const chipOn = (label) => /\bon\b/.test((btn37(root, label) || {}).className || '');
+      ok('다른 카드에는 그 설정이 따라가지 않는다', !chipOn('음악 없음') && chipOn('음악 자동'));
+      await go('#/create/video?card=DY-2');
+      ok('다시 열면 고른 소리가 그대로다(블로그 화면에서 담았어도)', chipOn('음악 없음') && !chipOn('음악 자동'), JSON.stringify(cards['DY-2'].payload.studio.video_options));
+
+      /* 저장하는 사이 브랜드를 바꿔도 두 브랜드가 섞이지 않는다 */
+      ctx.applyBrand('ppiyak_kimmary');
+      await go('#/create/video?new=1');
+      type('가게 이름', '메리 낮잠');
+      const realCreate = api.createContent; let letGo;
+      api.createContent = (d) => new Promise((r) => { letGo = () => realCreate(d).then(r); });
+      btn37(root, '보드에 카드로 저장').click();
+      await tick37();
+      ctx.applyBrand('daejeon_youth');
+      letGo();
+      await tick37(); await tick37();
+      api.createContent = realCreate;
+      ok('저장 중에 브랜드를 바꿔도 다른 브랜드 카드로 담기지 않는다', store['contenthub.studio.card.daejeon_youth'] === 'DY-2' && nameOf('DY-2') === '목걸이' && cards['DY-' + made].meta.brand === 'ppiyak_kimmary' && !cards['DY-' + made].payload.studio,
+        [store['contenthub.studio.card.daejeon_youth'], nameOf('DY-2'), cards['DY-' + made]]);
+      ok('만들던 카드는 그 브랜드에 남아 이어서 담을 수 있다', store['contenthub.studio.card.ppiyak_kimmary'] === 'DY-' + made, store['contenthub.studio.card.ppiyak_kimmary']);
+
+      /* 들어오는 길 — 새 콘텐츠·빠른 카드·카드 상세·상품 */
+      const src38 = (f) => fs.readFileSync(path.join(ROOT, 'js', f), 'utf8');
+      ok('[＋ 새 콘텐츠]는 새 글로 시작한다', (src38('app.js').match(/location\.hash = '#\/create\?new=1'/g) || []).length === 2);
+      ok('빠른 카드를 만들면 그 카드로 이어 갈 수 있다', /'#\/create\?card=' \+ encodeURIComponent\(d\.content_id\)/.test(src38('app.js')));
+      const DV38 = await import('file://' + path.join(ROOT, 'js', 'draftView.js'));
+      const went38 = [];
+      const empty38 = DV38.draftSection({ h: h37, detail: { content_id: 'DY-9', version: 1, payload: {} }, meta: { content_id: 'DY-9', status: 'DRAFT' }, toast() {}, onNavigate: (x) => went38.push(x), allowed: ['blog', 'shorts', 'ig_feed'] });
+      btn37(empty38, '제작에서 만들기').click();
+      btn37(empty38, '쇼츠').click();
+      btn37(empty38, '제작에서 만들기').click();
+      ok('작성본이 없는 카드에서 제작 화면으로 바로 간다', went38.join() === '#/create/blog?card=DY-9,#/create/video?card=DY-9', went38);
+      store['contenthub.product.card.v1'] = 'DY-1';
+      store['contenthub.product.facts.v1'] = JSON.stringify({ name: '은반지', price: 1000 });
+      const PV38 = await import('file://' + path.join(ROOT, 'js', 'productView.js'));
+      root = new El37('main'); PV38.renderProductView(root, ctx);
+      await tick37();
+      btn37(root, '영상 스튜디오로 보내기').click();
+      await tick37();
+      const sent38 = JSON.parse(store['contenthub.studio.v1.daejeon_youth']);
+      ok('상품을 넘기면 카드에 있던 사진 위에 상품 사실만 얹는다', sent38.place.name === '은반지' && sent38.photos.length === 3 && sent38.photos.every((p) => p.uploaded) && /확인된 사실만/.test(sent38.concept.hint) && store['contenthub.studio.card.daejeon_youth'] === 'DY-1' && global.location.hash === '#/create/video', [sent38.place, sent38.photos.length, sent38.concept, global.location.hash]);
+    } catch (err) {
+      ok('[38] 제작 화면 시험', false, (err && err.stack) || err);
+    } finally {
+      Object.assign(global, keep);
+      if (nav38) Object.defineProperty(global, 'navigator', nav38);
     }
   }
 
