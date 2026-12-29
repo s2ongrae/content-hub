@@ -6540,6 +6540,8 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
       /* 값은 노트북 lib/kenburns.js planSegments 를 직접 돌려 얻었다(2026-12-29) */
       eq('목소리가 없어도 고른 길이대로 나오게 장당 시간을 정한다', [5, 8, 11].map((n) => order(n).photo_seconds + '>' + sec(n)).join(), '3.24>15,2.14>15,1.64>15');
       eq('목소리가 있으면 문장 길이가 정한다', [[11, 4], [11, 8], [5, 6]].map(([n, k]) => sec(n, { narrate: true, narration: said(k) })).join(), '20.2,17.4,16.7');
+      const keyed = (n) => said(n).map(([start, end, text]) => ({ start, end, text }));
+      ok('대본이 {start, end, text} 모양으로 와도 길이가 같다', sec(11, { narrate: true, narration: keyed(6), tone: 'plain' }) === sec(11, { narrate: true, narration: said(6) }) && sec(11, { narrate: true, captions: keyed(6) }) === 18.8, [sec(11, { narrate: true, narration: keyed(6) }), sec(11, { narrate: true, narration: said(6) })]);
       ok('목소리가 있으면 장당 시간은 싣지 않는다', order(11, { narrate: true, narration: said(6) }).photo_seconds === undefined);
 
       const warn = (o, opt) => { const p = order(11, o); return SL.photoRenderNotes(p, Object.assign({ seconds: SL.photoRenderSeconds(p) }, opt)).filter((x) => x.level === 'warn').map((x) => x.text).join('\n'); };
@@ -6558,6 +6560,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
       card('DY-1', 22); card('DY-2', 5);
       await go('#/create/video?card=DY-1');
       ok('어떤 사진을 쓰는지 번호로 보여 준다', /22장 중 11장을 고르게 씁니다\(1·3·5·7·9·12·14·16·18·20·22번\)/.test(P.root.textContent) && !/직접 켜야|3\.0초/.test(P.root.textContent), P.root.querySelector('.st-actions').textContent.slice(0, 200));
+      ok('목소리 톤을 숫자 대신 쉬운 말로 적는다', /호들갑은 빠르고 높게/.test(P.root.textContent) && !/rate|pitch|Hz/.test(P.root.textContent));
       P.answer = false;
       await press('사진으로 완제품 렌더');
       ok('기준에 어긋나면 보내기 전에 묻고, 취소하면 보내지 않는다', sent.length === 0 && asks.length === 1 && /대본이 없어/.test(asks[0]), asks);
@@ -6565,6 +6568,8 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
       await press('사진으로 완제품 렌더');
       ok('앞에서 자르지 않고 처음부터 끝까지 고르게 보낸다', sent.length === 1 && sent[0].images.join() === [1, 3, 5, 7, 9, 12, 14, 16, 18, 20, 22].map((i) => 'p' + i + '.jpg').join() && sent[0].photo_seconds === 1.64, sent[0]);
 
+      await go('#/create/blog?card=DY-1');
+      ok('목소리가 없는 블로그 화면에는 목소리 얘기를 하지 않는다', !/호들갑은 빠르고|rate|pitch/.test(P.root.textContent));
       await go('#/create/video?card=DY-2');
       all37(P.root, 'button').filter((b) => b.getAttribute('title') === '빼기')[0].click();
       ok('사진을 빼면 안내도 바로 바뀐다', /5장은 있어야/.test(P.root.querySelector('.st-actions').textContent), P.root.querySelector('.st-actions').textContent.slice(0, 200));
@@ -6667,6 +6672,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
       await press('결과 기다리는 중');
       ok('아직 안 끝난 일은 다시 보내지지 않는다', sent.length === 2 && /기다리는 중/.test(said[said.length - 1]), said.slice(-2));
       script('첫 대본'); state['Q-1'] = 'DONE';
+      ok('대본 칸에도 고른 톤의 이름만 적는다', await until(() => sees('첫 대본')) && sees('목소리 톤: 담백') && !/rate|pitch|Hz/.test(P.root.textContent));
       ok('나중에 끝난 대본도 온다', await until(() => sees('첫 대본')) && lines().length === 0 && !!btn37(P.root, MAKE), lines());
 
       const from = said.length;

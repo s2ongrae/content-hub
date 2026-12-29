@@ -707,7 +707,7 @@ function paintMaterials(host, ctx, format, onChange) {
     host.appendChild(kField('cover', '표지 한 줄', '예: 고기 먹을 때 먼저 가는 집'));
   } else {
     host.appendChild(h('div', { class: 'st-field-row' }, h('span', { class: 'field-label', text: '톤' }), toneRow));
-    host.appendChild(h('p', { class: 'st-hint', text: '톤 → 목소리: 담백 rate +6% · 호들갑 rate +18%/pitch +6Hz/vol +10% · 충청도 아저씨 rate −4%/pitch −3Hz' }));
+    if (format === 'video') host.appendChild(h('p', { class: 'st-hint', text: '목소리도 따라 바뀝니다. 담백은 조금 빠르게, 호들갑은 빠르고 높게, 충청도 아저씨는 느리고 낮게 읽어요.' }));
     host.appendChild(kField('hint', '한 줄 지시', '예: 웃긴데 정보는 정확하게'));
     host.appendChild(know.box);
   }
@@ -2078,7 +2078,7 @@ function paintScriptBox(out, ctx, draft, materials) {
     box.appendChild(list);
     if (cues.length > 60) box.appendChild(h('p', { class: 'st-hint', text: '… ' + (cues.length - 60) + '큐 더 있습니다(카드에 저장됨)' }));
   }
-  box.appendChild(h('p', { class: 'st-hint', text: '톤: ' + ((materials.concept && materials.concept.tone) || 'plain') + ' · 담백 rate +6% / 호들갑 +18%·pitch +6Hz / 충청도 아저씨 −4%·pitch −3Hz' }));
+  box.appendChild(h('p', { class: 'st-hint', text: '목소리 톤: ' + toneLabel(materials.concept && materials.concept.tone) }));
   if (mem.track) {
     box.appendChild(h('p', { class: 'st-hint', text: '트랙: ' + (mem.track === 'commerce' ? 'B · 쇼핑커넥트 수익화' : 'A · 챌린지') + (mem.track === 'commerce' ? ' — 쇼핑커넥트 태그 필수 · #오늘클립챌린지 금지' : ' — #오늘클립챌린지 · 쇼핑커넥트 태그 금지') }));
   }

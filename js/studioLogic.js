@@ -284,6 +284,9 @@ function cueListOf(raw) {
   return (Array.isArray(raw) ? raw : []).filter((c) => c && (Array.isArray(c) ? c.length >= 3 : Number.isFinite(Number(c.start !== undefined ? c.start : c.s))));
 }
 
+/** 문장 하나의 길이(초). 문장은 [시작, 끝, 글] 과 {start, end, text} 두 모양으로 온다. */
+const cueSpan = (c) => (Array.isArray(c) ? c[1] - c[0] : (c.end !== undefined ? c.end : c.e) - (c.start !== undefined ? c.start : c.s)) || 0;
+
 /**
  * 사진 숏폼 content_render 오더. 2026-11-28 선보정 — 진단 V1·V5.
  *  · bgm: 고른 곡 또는 보관함 첫 곡을 -18dB 로 자동(무음 방지). 보관함이 비면 안 싣는다.
@@ -371,7 +374,7 @@ export function photoRenderSeconds(order) {
   const per = Math.max(1, Math.ceil(cues.length / n));   // 문장은 앞 사진부터 차례로 붙는다
   let total = 0;
   for (let k = 0; k < n; k += 1) {
-    const said = cues.slice(k * per, (k + 1) * per).reduce((a, q) => a + (q[1] - q[0]), 0);
+    const said = cues.slice(k * per, (k + 1) * per).reduce((a, q) => a + cueSpan(q), 0);
     total += Math.min(15, said > 0 ? Math.max(2, said + 0.3) : (p.photo_seconds || (cues.length ? 1 : 2)));
   }
   return Math.round((total - PHOTO_XFADE * (n - 1)) * 10) / 10;
