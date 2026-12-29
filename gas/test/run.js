@@ -4333,6 +4333,40 @@ console.log('\n[IG] 인스타 카드뉴스 초안 (gas/IgCardDraft.gs) — 선�
     ok('선점 기록도 지운다(다음 실행이 또 기다리지 않게)', !S.g.env.props.get('IG_CARD_CLAIM_DY-1'), String(S.g.env.props.get('IG_CARD_CLAIM_DY-1')));
   }
 
+  /* 13. 화면 버튼으로 만들기 (2026-12-29) — 올린 글도 · 글 뒷부분까지 · 고칠 점 반영 · 앞 모델이 막히면 다음 무료 모델 */
+  {
+    const S = setUp({ rows: [{ content_id: 'DY-1', status: 'PUBLISHED' }] });
+    const long = '첫 문단입니다. '.repeat(120) + '주차는 가게 앞 두 대까지 됩니다.';
+    S.fx.payload1.setContent(JSON.stringify({ version: 1, blog: { body: long }, ig_feed: { review: { decision: 'reject', reason: '3장 가격이 틀렸어요' } } }));
+    const r = runDraft(S.g.ctx, S.fx.ss, { content_id: 'DY-1', limit: 1 });
+    ok('블로그를 올린 카드(PUBLISHED)도 카드뉴스를 만든다', r.ok && r.data.drafted.length === 1, r.ok ? r.data : r);
+    eq('올린 카드의 단계는 그대로 둔다', cellOf(S.fx, 'DY-1', 'status'), 'PUBLISHED');
+    const req = S.g.env.fetched[0];
+    const sent = req.body.contents[0].parts[0].text;
+    ok('글 뒷부분(1200자 뒤)도 근거로 보낸다', sent.indexOf('주차는 가게 앞 두 대') >= 0, sent.length);
+    ok('다시 쓰기에 적은 이유가 다음 초안에 들어간다', /지난 초안에서 고칠 점/.test(sent) && sent.indexOf('3장 가격이 틀렸어요') >= 0);
+    ok('답 하나를 60초 넘게 기다리지 않는다', req.opts.timeoutSeconds === 60, req.opts.timeoutSeconds);
+    ok('짧은 글이라 생각은 짧게, 답 길이는 넉넉히', req.body.generationConfig.thinkingConfig.thinkingLevel === 'LOW' && req.body.generationConfig.maxOutputTokens >= 4096, req.body.generationConfig.maxOutputTokens);
+  }
+  {
+    const S = setUp();
+    runDraft(S.g.ctx, S.fx.ss, { content_id: 'DY-1' });
+    ok('고칠 점이 없으면 그 칸을 붙이지 않는다', !/지난 초안에서 고칠 점/.test(S.g.env.fetched[0].body.contents[0].parts[0].text));
+  }
+  {
+    const S = setUp();
+    S.g.env.setFetchReply((url) => (/gemini-3\.8-flash:/.test(url) ? { code: 503, body: '{}' } : geminiReply(6)));
+    const r = runDraft(S.g.ctx, S.fx.ss, { content_id: 'DY-1' });
+    ok('앞 모델이 붐비면 다음 무료 모델이 만든다', r.ok && r.data.drafted.length === 1 && r.data.drafted[0].model === 'gemini-4-hydrogen' && S.g.env.fetched.length === 2, r.ok && r.data);
+  }
+  {
+    const S = setUp();
+    S.g.env.setFetchReply({ throw: '시간 초과' });
+    const r = runDraft(S.g.ctx, S.fx.ss, { content_id: 'DY-1' });
+    ok('둘 다 안 되면 두 번에서 멈추고 카드를 되돌린다', r.ok && r.data.failed.length === 1 && r.data.failed[0].code === 'ERR_GEMINI_CALL' && S.g.env.fetched.length === 2 && cellOf(S.fx, 'DY-1', 'ig_feed_status') === 'queued', r.ok && r.data);
+    eq('실패한 호출은 오늘 횟수에서 뺀다', r.ok && r.data.budget.used, 0);
+  }
+
   /* 11. 야간 트리거 등록·해제 · 자가진단(키 미노출) */
   {
     const g = loadGas();

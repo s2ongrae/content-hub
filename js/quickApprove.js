@@ -24,7 +24,7 @@ import { drawCard, canvasToPng, downloadBlob, cardFileName, cardsFromSlides, car
 import { photoWatermarkFor } from './designModel.js?v=20261130d';
 import { saveCardsInOrder, exportHintText, exportProgressText, exportResultText, exportGapMs, isIosLike, CARD_EXPORT_GAP_MS } from './cardExport.js?v=20261127a';
 import { loadLintRules } from './blogLint.js?v=20261127c';
-import { VIDEO_CHECKLIST, PASS_SCORE, evaluateReview, checklistScore, reviewItems, manuscriptView, aiOpinionBox } from './reviewCheck.js?v=20261229a';
+import { VIDEO_CHECKLIST, PASS_SCORE, evaluateReview, checklistScore, reviewItems, manuscriptView, aiOpinionBox } from './reviewCheck.js?v=20261229b';
 import { photopeaPlan, photopeaHintText } from './photopeaLink.js?v=20261130d';
 
 export const QA_CARD_PHOTO_MAX = 8;         // 카드에 자동으로 앉히는 사진 장수 상한
@@ -92,9 +92,30 @@ const IG_APPROVED = 'human_approved';
 /** 이 카드가 인스타 카드뉴스 초안인가: '' | 'ready' | 'approved' */
 function igStateOf(item) {
   const s = String((item && item.ig_feed_status) || '');
+  if (item && item.textOnly) return '';
   if (s === IG_READY) return 'ready';
   if (s === IG_APPROVED) return 'approved';
   return '';
+}
+
+/**
+ * 승인할 차례 (2026-12-29)
+ *  - 검수 대기 카드에 카드뉴스 초안이 붙어 있으면 카드뉴스와 글을 따로 한 번씩 보여 준다.
+ *    예전에는 카드뉴스만 떠서, 그 카드의 글은 여기서 승인할 길이 없었다.
+ *  - 글을 이미 올린 카드의 카드뉴스 초안(others)은 맨 뒤에 붙인다 — 검수 대기 목록에는 안 나오기 때문이다.
+ */
+export function approveQueue(reviewing, others) {
+  const out = [];
+  (reviewing || []).forEach((it) => {
+    const ready = igStateOf(it) === 'ready';
+    if (ready) out.push(it);
+    if (!ready || it.status === 'REVIEW') out.push(Object.assign({}, it, { textOnly: true }));
+  });
+  const seen = new Set((reviewing || []).map((it) => it.content_id));
+  (others || []).forEach((it) => {
+    if (it.status !== 'REVIEW' && igStateOf(it) === 'ready' && !seen.has(it.content_id)) out.push(it);
+  });
+  return out;
 }
 
 /**
@@ -127,6 +148,8 @@ export class QuickApproveView {
     this.onChanged = opts.onChanged || function () {};
     this.toast = opts.toast || function () {};
     this.onOpenReview = opts.onOpenReview || function () { location.hash = '#/review'; };
+    this.others = opts.others || function () { return []; };   // 검수 대기가 아닌 카드(현황이 이미 읽어 둔 목록)
+    this.focusId = String(opts.focusId || '');                 // 카드 상세에서 [카드 보기]로 왔을 때 먼저 띄울 카드
     this._keyHandler = null;
     this.igCache = {};              // content_id → { loading, feed, error } — 초안 요약(드라이브 payload) 캐시
     this.reviews = {};              // content_id → { loading, review, version, checked, error } — 원고 판정 캐시
@@ -196,7 +219,8 @@ export class QuickApproveView {
     this.reviews = {};
     try {
       const res = await api.listContents({ status: 'REVIEW', limit: 20 });
-      this.items = (res.data && res.data.items) || [];
+      this.items = approveQueue((res.data && res.data.items) || [], this.others());
+      await this.focusFirst();
       this.index = 0;
       this.render();
     } catch (err) {
@@ -204,6 +228,20 @@ export class QuickApproveView {
       this.countEl.textContent = '목록을 불러오지 못했어요';
       this.cardHost.appendChild(errorBox(this, err));
     }
+  }
+
+  /** 카드 상세에서 고른 카드뉴스를 맨 앞으로. 이미 승인한 초안도 그림을 다시 저장할 수 있게 연다. */
+  async focusFirst() {
+    const id = this.focusId;
+    this.focusId = '';
+    if (!id) return;
+    const at = this.items.findIndex((it) => it.content_id === id && igStateOf(it));
+    if (at >= 0) { this.items.unshift(this.items.splice(at, 1)[0]); return; }
+    try {
+      const d = (await api.getContentDetail(id)).data || {};
+      const item = Object.assign({}, d.meta, { content_id: id });
+      if (igStateOf(item)) this.items.unshift(item);
+    } catch (err) { this.toast(friendlyError(err), 'err'); }
   }
 
   current() {
@@ -384,14 +422,16 @@ export class QuickApproveView {
     card.appendChild(summary);
 
     const links = el('div', 'row qa-ig-links');
-    const driveUrl = String(item.media_drive_url || '').trim();
-    if (driveUrl) {
+    /* 목록에는 폴더 주소가 없다 — 초안을 읽을 때 같이 온 주소로 채운다(2026-12-29, 예전에는 링크가 뜬 적이 없다) */
+    const addDrive = (url) => {
+      if (!/^https:\/\/drive\.google\.com\//.test(String(url || ''))) return;
       const a = el('a', 'qa-link', '↗ 드라이브에서 초안 보기');
-      a.href = driveUrl;
+      a.href = url;
       a.target = '_blank';
       a.rel = 'noopener';
       links.appendChild(a);
-    }
+    };
+    if (item.media_drive_url) addDrive(item.media_drive_url);
     const pv45 = el('button', 'ghost-btn sm', '4:5 미리보기');
     const pv34 = el('button', 'ghost-btn sm', '3:4 미리보기');
     [pv45, pv34].forEach((b) => { b.type = 'button'; });
@@ -417,7 +457,7 @@ export class QuickApproveView {
     pv45.addEventListener('click', () => open('4:5'));
     pv34.addEventListener('click', () => open('3:4'));
 
-    this.fillIgCard(item, lineEl, tagsEl);
+    this.fillIgCard(item, lineEl, tagsEl).then((st) => { if (!item.media_drive_url && st) addDrive(st.drive); });
     return card;
   }
 
@@ -430,7 +470,7 @@ export class QuickApproveView {
     try {
       const res = await api.getContentDetail(id);
       const feed = (res && res.data && res.data.payload && res.data.payload.ig_feed) || null;
-      this.igCache[id] = { loading: false, feed: feed };
+      this.igCache[id] = { loading: false, feed: feed, drive: (res && res.data && res.data.meta && res.data.meta.media_drive_url) || '' };
     } catch (err) {
       this.igCache[id] = { loading: false, feed: null, error: err };
     }
@@ -439,13 +479,13 @@ export class QuickApproveView {
 
   async fillIgCard(item, lineEl, tagsEl) {
     const st = await this.ensureIgDetail(item);
-    if (!lineEl || lineEl.isConnected === false) return;
+    if (!lineEl || lineEl.isConnected === false) return null;
     if (!st.feed) {
       lineEl.textContent = st.error
         ? friendlyError(st.error)
         : '초안 요약을 읽지 못했어요 — 드라이브에서 확인하세요';
       lineEl.classList.add('qa-warn');
-      return;
+      return st;
     }
     const feed = st.feed;
     const first = Array.isArray(feed.slides) && feed.slides[0] ? String(feed.slides[0].headline || '') : '';
@@ -455,6 +495,7 @@ export class QuickApproveView {
     if (Array.isArray(feed.hashtags) && feed.hashtags.length) bits.push(feed.hashtags.join(' '));
     if (feed.flags && feed.flags.fact_placeholder) bits.push('확인 안 된 값은 빈칸으로 두었어요');
     if (tagsEl) tagsEl.textContent = bits.join(' · ');
+    return st;
   }
 
   /**
@@ -701,12 +742,12 @@ export class QuickApproveView {
     this.actionBar.classList.add('busy');
     try {
       if (ig) {
-        // 반려 = queued — 다음 밤 초안이 다시 만들어진다
+        // 돌려보내면 '대기'가 된다. 고칠 점은 다음 초안을 만들 때 같이 보낸다(gas/IgCardDraft.gs igCardSourceOf_)
         await api.igCardReject(item.content_id, reason);
         this.items.splice(this.index, 1);
         if (this.index >= this.items.length) this.index = Math.max(0, this.items.length - 1);
         this.render();
-        this.toast(`카드뉴스 다시 쓰기: ${reason}`, 'ok');
+        this.toast('돌려보냈어요. 카드의 작성본 → 피드에서 다시 만들 수 있어요', 'ok');
         this.onChanged();
         return;
       }

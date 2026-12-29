@@ -10,7 +10,8 @@
 
 import { lintBlog } from './blogLint.js?v=20261127c';
 import { blogBodyOf, photoCountOf } from './lintView.js?v=20261229a';
-import { draftTextOf } from './draftView.js?v=20261229a';
+import { draftTextOf } from './draftView.js?v=20261229b';
+import { aiSkipText } from './aiStatus.js?v=20261229a';
 
 export const PASS_SCORE = 80;
 
@@ -137,14 +138,6 @@ export function manuscriptView(review, opts = {}) {
   return box;
 }
 
-const AI_SKIP_TEXT = {
-  SKIPPED_NO_API_KEY: '서버에 무료 AI 열쇠가 없어서 의견을 받지 못했어요.',
-  SKIPPED_NO_BILLING_ACK: '이번 달 무료 사용 확인이 안 되어 AI를 부르지 않았어요.',
-  SKIPPED_429: '오늘 쓸 수 있는 무료 AI를 다 썼어요. 내일 다시 눌러 주세요.',
-  RATE_LIMITED: 'AI가 잠깐 바빠요. 1분 뒤에 다시 눌러 주세요.',
-  BLOCKED_PII: '원고에 개인정보로 보이는 글자가 있어 AI에 보내지 않았어요.'
-};
-
 /** [AI 의견 받기] — 누를 때만 부른다. 원고를 고치지 않고 점수에도 넣지 않는다. */
 export function aiOpinionBox(run, friendly) {
   const box = el('section', 'rv-ai');
@@ -162,7 +155,7 @@ export function aiOpinionBox(run, friendly) {
       const res = await run();
       const d = (res && res.data) || {};
       if (d.status !== 'OK') {
-        out.appendChild(el('p', 'hint', AI_SKIP_TEXT[d.status] || 'AI 의견을 받지 못했어요. 잠시 뒤 다시 눌러 주세요.'));
+        out.appendChild(el('p', 'hint', aiSkipText(d.status)));
       } else {
         if (d.verdict) out.appendChild(el('p', 'rv-ai-line', d.verdict));
         [['좋은 점', d.good], ['약한 점', d.weak], ['확인할 사실', d.verify]].forEach((pair) => {

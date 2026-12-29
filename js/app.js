@@ -10,7 +10,7 @@ import { api, ApiError, loadConfig, saveConfig, clearToken } from './api.js';
 import { maskToken } from './tokenMask.js?v=20261206a';
 import { copyButton } from './clipboard.js?v=20261126a';
 import { friendlyError, errorPanel, withBusy } from './uiState.js?v=20261126a';
-import { QuickApproveView } from './quickApprove.js?v=20261229a';
+import { QuickApproveView, approveQueue } from './quickApprove.js?v=20261229b';
 import { renderSeriesView } from './seriesView.js?v=20261223a';
 import { renderPerfView, loadMetrics, kstToday } from './perfView.js?v=20261216a';
 import { renderPostView } from './postView.js?v=20261216a';
@@ -24,10 +24,10 @@ import { renderCreateStudio } from './createStudio.js?v=20261228a';
 import { mountSeasonCard } from './seasonView.js?v=20261207a';
 import { renderProductView } from './productView.js?v=20261223a';
 import { renderBlogView, loadBlogStats } from './blogView.js?v=20261216a';
-import { draftSection, draftPreview, inBatches, metaLabel } from './draftView.js?v=20261229a';
+import { draftSection, draftPreview, inBatches, metaLabel } from './draftView.js?v=20261229b';
 import { loadLintRules } from './blogLint.js?v=20261127c';
-import { VIDEO_CHECKLIST, PASS_SCORE, evaluateReview, checklistScore, reviewItems, reviewChannelOf, autoChecks, manuscriptView, aiOpinionBox } from './reviewCheck.js?v=20261229a';
-import { todayRows, briefLine } from './todayPanel.js?v=20261229a';
+import { VIDEO_CHECKLIST, PASS_SCORE, evaluateReview, checklistScore, reviewItems, reviewChannelOf, autoChecks, manuscriptView, aiOpinionBox } from './reviewCheck.js?v=20261229b';
+import { todayRows, briefLine } from './todayPanel.js?v=20261229b';
 import { produceSection } from './produceView.js?v=20261228a';
 import { buildThreadsDraft, THREADS_MAX } from './threadsPost.js?v=20261215a';
 import {
@@ -48,7 +48,9 @@ const STATUS_LABEL = {
   REVIEW: '검수 대기', READY: '발행 준비',
   PUBLISHING: '발행 중', PUBLISHED: '일부 발행', LINKED: '발행 완료',
   NEEDS_HUMAN: '직접 확인', PARTIAL_FAIL: '일부 실패',
-  PENDING: '대기', UPLOADED: '올림', DONE: '완료', SKIPPED: '건너뜀', FAILED: '실패'
+  PENDING: '대기', UPLOADED: '올림', DONE: '완료', SKIPPED: '건너뜀', FAILED: '실패',
+  /* 피드 카드뉴스 초안(gas/IgCardDraft.gs) — 원본 자료 탭에 영어 값이 그대로 보였다(2026-12-29) */
+  queued: '대기', drafting: '만드는 중', draft_ready: '초안 완료', human_approved: '승인'
 };
 const statusLabel = (s) => STATUS_LABEL[s] || s || '-';
 
@@ -454,7 +456,7 @@ async function loadHealth() {
 }
 
 function updateApproveBadge() {
-  const n = state.contents.filter((c) => c.status === 'REVIEW').length;
+  const n = approveQueue(state.contents.filter((c) => c.status === 'REVIEW'), state.contents).length;
   const pill = $('#btn-approve-badge');
   $('#approve-count').textContent = String(n);
   pill.hidden = n === 0;
@@ -893,6 +895,8 @@ function renderApprove(main) {
   if (state.quick) state.quick.unmount();
   state.quick = new QuickApproveView(host, {
     toast,
+    focusId: (/[?&]id=([\w-]+)/.exec(location.hash) || [])[1],
+    others: () => state.contents,
     onOpenReview: (id) => { state.reviewId = id; location.hash = '#/review'; },
     onChanged: () => { draftCache.clear(); refresh().then(() => { if (state.route === 'approve') return; }); }
   });
@@ -2347,6 +2351,7 @@ async function openDetail(contentId, opts = {}) {
           meta: m,
           toast,
           allowed: brandChannels(m.brand || state.brand).map((c) => (c.key === 'feed' ? 'ig_feed' : c.key)),
+          onNavigate: (hash) => { if (dlg.open) dlg.close(); location.hash = hash; },
           onChanged: () => {
             draftCache.delete(contentId);
             refresh().then(() => { if (state.route === 'board') renderRoute(); });

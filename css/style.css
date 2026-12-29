@@ -1211,6 +1211,13 @@ dialog.sheet::backdrop { background: rgba(2, 6, 14, .66); backdrop-filter: blur(
   padding: 8px 10px; border-radius: 9px; background: color-mix(in srgb, var(--surface) 65%, transparent);
 }
 
+.db-slides { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 10px; font-size: 13.5px; line-height: 1.55; }
+.db-slides li { display: grid; gap: 1px; padding-left: 10px; border-left: 2px solid var(--line); overflow-wrap: anywhere; }
+.db-slides li > span:last-child { color: var(--tx-2); }
+.db-slides .dbs-no, .dbs-cap { font-size: 11px; color: var(--tx-3); }
+.dbs-cap { margin-bottom: 4px; }
+
+.db-empty .da-row { justify-content: center; }
 .db-empty { text-align: center; padding: 10px 4px 4px; display: grid; gap: 8px; justify-items: center; }
 .db-empty .dbe-icon { font-size: 26px; line-height: 1; }
 .db-empty .dbe-title { font-size: 14px; font-weight: 750; color: var(--tx); }

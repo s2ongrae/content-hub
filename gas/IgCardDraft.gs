@@ -40,7 +40,10 @@ const IG_CARD_HASHTAG_MAX_ = 10;
 const IG_CARD_SLIDE_HEADLINE_MAX_ = 40;
 const IG_CARD_SLIDE_BODY_MAX_ = 90;
 const IG_CARD_SUMMARY_MAX_ = 80;
-const IG_CARD_SOURCE_MAX_CHARS_ = 1600;       // 근거 글 발췌 상한(토큰·개인정보 절약)
+/* 근거 글 발췌 상한. 2026-12-29 에 1600 → 4000: 앞 1200자만 읽혀서 글 뒤쪽의 메뉴·주차·주소가 카드에 못 들어갔다. */
+const IG_CARD_SOURCE_MAX_CHARS_ = 4000;
+const IG_CARD_BODY_MAX_CHARS_ = 3500;
+const IG_CARD_TIMEOUT_SEC_ = 60;              // 답 하나를 기다리는 시간. 두 번 불러도 화면이 기다리는 180초 안에 끝난다
 
 const IG_CARD_STATUS_QUEUED_ = 'queued';
 const IG_CARD_STATUS_DRAFTING_ = 'drafting';
@@ -53,8 +56,12 @@ const IG_CARD_TRIGGER_HANDLER_ = 'igCardDraftNightly_';
 /** 이 모듈이 쓰는 Contents 열 — 없으면 새로 붙이지 않고 시끄럽게 실패한다. */
 const IG_CARD_REQUIRED_COLS_ = ['content_id', 'brand', 'status', 'ig_feed_status', 'ig_carousel_count', 'media_drive_url', 'payload_file_id'];
 
-/** 초안을 만들 수 있는 카드 단계(이미 발행됐거나 사람 손이 필요한 카드는 건드리지 않는다). */
-const IG_CARD_ELIGIBLE_STATUS_ = ['DRAFT', 'GENERATING', 'REVIEW', 'READY', 'EDITING'];
+/**
+ * 초안을 만들 수 있는 카드 단계(모두 끝났거나 사람 손이 필요한 카드는 건드리지 않는다).
+ * PUBLISHED 는 2026-12-29 추가 — 피드는 블로그를 올린 뒤 D+1~D+2 에 올리는데, 정작 올린 글로는 만들 수 없었다.
+ * 화면(js/draftView.js FEED_AI_STATUS)과 같은 목록이어야 한다 — test/run.js 가 대조한다.
+ */
+const IG_CARD_ELIGIBLE_STATUS_ = ['DRAFT', 'DRAFTING', 'GENERATING', 'REVIEW', 'READY', 'EDITING', 'PUBLISHED'];
 
 const IG_CARD_SYSTEM_PROMPT_ =
   '너는 대전 로컬 맛집·일상 계정의 인스타그램 피드 카드뉴스 편집자다. ' +
@@ -311,7 +318,8 @@ function igCardRun_(req, ss) {
     try {
       const row = igCardRowObject_(headers, cand.values);
       const source = igCardSourceOf_(row);
-      const scrubbed = igCardScrub_(source.text);
+      const sendText = source.text + (source.fix ? '\n\n[지난 초안에서 고칠 점 — 꼭 반영한다]\n' + source.fix : '');
+      const scrubbed = igCardScrub_(sendText);
       if (scrubbed.blocked) {
         throw createAppError_('ERR_BLOCKED_PII', '개인정보로 보이는 값이 있어 전송하지 않았습니다.', {
           patterns: scrubbed.remainingPatterns
@@ -342,7 +350,7 @@ function igCardRun_(req, ss) {
       draft = parsed.draft;
       draft.tokens_est = callRes.totalTokenCount || 0;
       draft.flags = draft.flags || {};
-      draft.flags.pii_masked = scrubbed.text !== source.text;
+      draft.flags.pii_masked = scrubbed.text !== sendText;
 
       const saved = igCardSaveDraft_(sheet, headers, col, cand.rowIndex, row, draft);
       draft.draft_file_id = saved.file_id;
@@ -367,7 +375,7 @@ function igCardRun_(req, ss) {
         content_id: contentId,
         carousel_count: draft.slides.length,
         summary: draft.summary,
-        model: model
+        model: callRes.model
       });
       igCardLog_(ss, {
         brand: row.brand, contentId: contentId, taskType: 'ig_card_draft', status: 'OK',
@@ -539,24 +547,31 @@ function igCardSourceOf_(row) {
   if (cleanText_(row.target_keywords, 120)) bits.push('키워드: ' + cleanText_(row.target_keywords, 120));
   if (cleanText_(row.blog_title, 80)) bits.push('블로그 제목: ' + cleanText_(row.blog_title, 80));
 
-  const bodyText = igCardPayloadBody_(row);
+  const doc = igCardPayloadDoc_(row);
+  const bodyText = igCardPayloadBody_(doc);
   if (bodyText) bits.push('본문 발췌: ' + bodyText);
 
-  return { text: bits.join('\n').slice(0, IG_CARD_SOURCE_MAX_CHARS_) };
+  /* 다시 쓰기에 적은 이유(2026-12-29) — 예전에는 파일에만 남고 다음 초안이 읽지 않아 같은 초안이 또 나왔다. */
+  const review = (doc.ig_feed && doc.ig_feed.review) || {};
+  const fix = review.decision === 'reject' ? cleanText_(review.reason, 200) : '';
+
+  return { text: bits.join('\n').slice(0, IG_CARD_SOURCE_MAX_CHARS_), fix: fix };
 }
 
-/** payload 파일에서 블로그 본문(또는 이미 있는 피드 초안 글)을 꺼낸다. 실패하면 빈 문자열. */
-function igCardPayloadBody_(row) {
+/** 카드 payload 파일. 없거나 못 읽으면 빈 객체. */
+function igCardPayloadDoc_(row) {
   const fileId = cleanText_(row.payload_file_id, 120);
-  if (!fileId) return '';
-  let doc = null;
+  if (!fileId) return {};
   try {
-    doc = JSON.parse(DriveApp.getFileById(fileId).getBlob().getDataAsString());
+    const doc = JSON.parse(DriveApp.getFileById(fileId).getBlob().getDataAsString());
+    return (doc && typeof doc === 'object') ? doc : {};
   } catch (e) {
-    return '';
+    return {};
   }
-  if (!doc || typeof doc !== 'object') return '';
+}
 
+/** 카드 payload 에서 블로그 본문을 꺼낸다. 없으면 빈 문자열. */
+function igCardPayloadBody_(doc) {
   const pickText = function (obj) {
     if (!obj || typeof obj !== 'object') return '';
     const keys = ['body', 'text', 'script', 'caption', 'description'];
@@ -568,10 +583,10 @@ function igCardPayloadBody_(row) {
   };
 
   const fromBlog = pickText(doc.blog);
-  if (fromBlog) return cleanText_(fromBlog.replace(/\s+/g, ' '), 1200);
+  if (fromBlog) return cleanText_(fromBlog.replace(/\s+/g, ' '), IG_CARD_BODY_MAX_CHARS_);
   const studio = doc.studio && doc.studio.formats && doc.studio.formats.blog && doc.studio.formats.blog.draft;
   const fromStudio = pickText(studio);
-  if (fromStudio) return cleanText_(fromStudio.replace(/\s+/g, ' '), 1200);
+  if (fromStudio) return cleanText_(fromStudio.replace(/\s+/g, ' '), IG_CARD_BODY_MAX_CHARS_);
   return '';
 }
 
@@ -590,14 +605,15 @@ function igCardPrompt_(row, sourceText) {
 /* ── Gemini 호출 ─────────────────────────────────────────────────── */
 
 function igCardGeminiCall_(model, prompt, apiKey) {
-  const url = 'https://generativelanguage.googleapis.com/v1beta/models/' +
-    encodeURIComponent(model) + ':generateContent';
+  // 첫 모델이 붐비거나 답이 늦으면 두 번째는 다른 무료 모델로 부른다(2026-12-29).
+  const models = [model].concat(IG_CARD_MODELS_.filter(function (m) { return m !== model; }));
 
   const body = {
     contents: [{ role: 'user', parts: [{ text: prompt }] }],
     generationConfig: {
       temperature: 0.5,
-      maxOutputTokens: 2048,
+      maxOutputTokens: 4096,                       // 생각 토큰도 여기서 함께 센다. 모자라면 JSON 이 중간에 끊긴다
+      thinkingConfig: { thinkingLevel: 'LOW' },
       responseMimeType: 'application/json',
       responseSchema: {
         type: 'OBJECT',
@@ -630,11 +646,14 @@ function igCardGeminiCall_(model, prompt, apiKey) {
     contentType: 'application/json',
     payload: JSON.stringify(body),
     headers: { 'x-goog-api-key': apiKey },
+    timeoutSeconds: IG_CARD_TIMEOUT_SEC_,
     muteHttpExceptions: true
   };
 
   let lastHttpCode = 0;
   for (let attempt = 1; attempt <= 2; attempt += 1) {
+    const used = models[attempt - 1];
+    const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(used) + ':generateContent';
     let res = null;
     try {
       geminiThrottle_(PropertiesService.getScriptProperties());   // 무료 티어 RPM 보호 — 호출 사이 최소 간격
@@ -663,7 +682,7 @@ function igCardGeminiCall_(model, prompt, apiKey) {
       }
       const total = parsed && parsed.usageMetadata && typeof parsed.usageMetadata.totalTokenCount === 'number'
         ? parsed.usageMetadata.totalTokenCount : 0;
-      return { ok: true, rawText: joined, totalTokenCount: total };
+      return { ok: true, rawText: joined, totalTokenCount: total, model: used };
     }
     if (code >= 500 && attempt === 1) { Utilities.sleep(2000); continue; }
     return { ok: false, status: 'ERROR', httpCode: code };
