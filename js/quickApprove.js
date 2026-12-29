@@ -236,8 +236,8 @@ export class QuickApproveView {
   render() {
     this.cardHost.replaceChildren();
     const item = this.current();
-    const left = this.items.length - this.index;
-    this.countEl.textContent = item ? `승인할 원고 ${left}건` : '승인할 원고가 없어요';
+    const left = this.items.slice(this.index).filter((it) => igStateOf(it) !== 'approved').length;   // 승인한 카드뉴스는 그림을 저장하라고 남겨 둔 것
+    this.countEl.textContent = left ? `승인할 원고 ${left}건` : '승인할 원고가 없어요';
 
     if (!item) {
       const box = el('div', 'qa-emptybox');

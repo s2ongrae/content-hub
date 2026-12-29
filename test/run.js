@@ -6099,6 +6099,14 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
       btn37(box, '다시 만들기').click();
       await tick37();
       ok('다시 만들 때는 고칠 점을 묻고 서버에 남긴다', asked === 1 && calls[0][0] === 'reject' && calls[0][1] === '3장 가격이 틀렸어요' && calls[1][0] === 'run', calls);
+      api.igCardDraftRun = async () => ({ data: { status: 'SKIPPED_429', drafted: [], failed: [] } });
+      btn37(box, '다시 만들기').click();
+      await tick37();
+      ok('다시 만들기가 실패하면 앞 초안을 그대로 승인할 수 있다', server.ig_feed_status === 'draft_ready' && !!btn37(box, '카드 보고 승인') && /다 썼어요.*앞 초안/.test(box.textContent), [server.ig_feed_status, box.textContent.slice(-200)]);
+      api.igCardDraftRun = async () => { server.ig_feed_status = 'drafting'; throw new Error('시간 초과'); };
+      btn37(box, '다시 만들기').click();
+      await tick37();
+      ok('서버가 아직 만드는 중이면 상태를 건드리지 않는다', server.ig_feed_status === 'drafting' && !/앞 초안/.test(box.textContent), [server.ig_feed_status, box.textContent.slice(-200)]);
 
       server = { ig_feed: null, ig_feed_status: '', status: 'REVIEW' };
       api.igCardDraftRun = async () => ({ data: { status: 'SKIPPED_NO_BILLING_ACK', drafted: [], failed: [] } });
@@ -6123,6 +6131,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
       await view37.mount();
       await tick37();
       ok('[카드 보기]로 오면 이미 승인한 카드뉴스도 열린다', /승인함/.test(root37.textContent) && !!btn37(root37, '4:5 미리보기'), root37.textContent.slice(0, 120));
+      ok('이미 승인한 카드는 승인할 건수에 넣지 않는다', !/승인할 원고 \d/.test(root37.textContent), root37.textContent.slice(0, 120));
       ok('승인 화면도 빈칸이 없으면 빈칸 얘기를 하지 않는다', !/빈칸/.test(root37.textContent), root37.textContent.slice(0, 300));
       ok('드라이브 링크가 실제로 붙는다', all37(root37, 'a').some((a) => a.href === 'https://drive.google.com/drive/folders/abc'));
       view37.unmount();

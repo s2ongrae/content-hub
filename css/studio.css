@@ -67,6 +67,7 @@
 
 /* ── 사진 그리드 ── */
 .st-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; margin-top: 8px; }
+.st-photos > .st-hint { grid-column: 1 / -1; }
 .st-ph { position: relative; border-radius: 10px; overflow: hidden; background: var(--surface-2); border: 1px solid var(--line-soft); aspect-ratio: 1 / 1; min-width: 0; }
 .st-ph-img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .st-ph-none { display: flex; align-items: center; justify-content: center; color: var(--tx-3); font-size: 20px; }
@@ -114,6 +115,7 @@
    카드로 두면 공개 표시·AI 초안 방식·결과가 카드 안 카드로 겹쳐 읽힌다. */
 .st-actions { margin-bottom: 12px; background: transparent; border: 0; padding: 0; }
 .st-actions > h3 { padding: 0 2px; }
+.st-actions .st-media, .st-actions h3:not(:first-child) { margin-top: 18px; }
 .st-cardline { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line-soft); }
 .st-order {
   margin: 8px 0 0; padding: 9px 11px; border-radius: var(--radius-sm); font-size: 12px;

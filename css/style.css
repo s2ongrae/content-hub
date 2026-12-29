@@ -465,6 +465,7 @@ input::placeholder, textarea::placeholder { color: var(--tx-3); }
 /* ───────────── 목록 ───────────── */
 .list { display: grid; gap: 8px; }
 .hint + .list, .hint + .st-chips { margin-top: 8px; }
+.hint + .st-track-row, .field input + textarea { margin-top: 8px; }
 /* 카드(.panel) 안의 목록은 카드가 아니라 **구분선으로 나눈 줄**이다(2026-11-30, #/knowhow nested-cards 해소).
    밖의 .lrow(#/blog·#/series 목록처럼 페이지에 바로 놓인 줄)는 지금 모양 그대로 둔다. */
 .list-plain { gap: 0; }

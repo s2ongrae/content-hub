@@ -376,10 +376,23 @@ export function draftSection(ctx) {
       if (onChanged) onChanged();
     } catch (err) {
       feedNote = friendlyError(err);
-    } finally {
-      feedBusy = false;
-      repaintFeed();
     }
+    if (feedNote && reason) await keepOldDraft();
+    feedBusy = false;
+    repaintFeed();
+  }
+
+  /** 다시 만들기가 실패하면 앞 초안을 승인 대기로 되돌린다 — 초안은 보이는데 승인할 길이 없었다(2026-12-29). */
+  async function keepOldDraft() {
+    try {
+      const fresh = (await api.getContentDetail(contentId)).data || {};
+      if (((fresh.meta || {}).ig_feed_status) !== 'queued') return;   // 응답만 늦고 서버는 아직 만드는 중일 수 있다
+      const res = await api.updateContent({ content_id: contentId, expected_version: fresh.version, ig_feed_status: 'draft_ready' });
+      detail.version = (res.data && res.data.version) || fresh.version;
+      meta.ig_feed_status = 'draft_ready';
+      feedNote += ' 앞 초안은 그대로 승인할 수 있어요.';
+      if (onChanged) onChanged();
+    } catch (err) { /* 되돌리지 못하면 실패한 이유만 보여 준다. [다시 만들기]는 그대로 눌린다 */ }
   }
 
   /** 본문이 없을 때 — 왜 없는지(임시저장 메모)까지 보여 주고 넣는 길을 준다 */
