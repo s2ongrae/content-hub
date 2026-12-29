@@ -1,8 +1,9 @@
 /**
  * frontend/js/quickApprove.js — 모바일 10초 승인 카드 스택
  *
- * 목적: 이동 중 폰에서 "읽고 → 승인/반려"까지 10초.
- *  - 카드 1장에 판단에 필요한 것만: 브랜드 · 상호/주제 · 품질점수 · 핵심 3줄 · 단점 1줄
+ * 목적: 이동 중 폰에서 "읽고 → 승인/반려"까지 한 화면에서.
+ *  - 카드 1장에 원고 전문과 실제 점수를 보여 준다(2026-12-29 — 예전에는 원고 없이 늘 88점으로 승인됐다)
+ *  - 못 넘기는 이유가 있으면 승인 버튼을 끄고 그 이유를 적는다. 판정은 js/reviewCheck.js 한 곳
  *  - 하단 고정 액션바(엄지 영역 52px): [반려] [스킵] [✅ 승인]
  *  - 승인 1탭 = record_checklist + update_content(READY) 를 api.quickApprove 가 순서대로 수행
  *  - 처리 후 카드 즉시 사라지고 남은 건수 갱신
@@ -22,6 +23,8 @@ import { friendlyError } from './uiState.js?v=20261126a';
 import { drawCard, canvasToPng, downloadBlob, cardFileName, cardsFromSlides, cardPreset, CARD_THEME, loadImage, warmCardFonts } from './studioCanvas.js?v=20261130d';
 import { photoWatermarkFor } from './designModel.js?v=20261130d';
 import { saveCardsInOrder, exportHintText, exportProgressText, exportResultText, exportGapMs, isIosLike, CARD_EXPORT_GAP_MS } from './cardExport.js?v=20261127a';
+import { loadLintRules } from './blogLint.js?v=20261127c';
+import { VIDEO_CHECKLIST, PASS_SCORE, evaluateReview, checklistScore, reviewItems, manuscriptView, aiOpinionBox } from './reviewCheck.js?v=20261229a';
 import { photopeaPlan, photopeaHintText } from './photopeaLink.js?v=20261130d';
 
 export const QA_CARD_PHOTO_MAX = 8;         // 카드에 자동으로 앉히는 사진 장수 상한
@@ -123,8 +126,10 @@ export class QuickApproveView {
     this.saving = false;            // 카드 PNG 전체 저장 중인가(중복 클릭 방지)
     this.onChanged = opts.onChanged || function () {};
     this.toast = opts.toast || function () {};
+    this.onOpenReview = opts.onOpenReview || function () { location.hash = '#/review'; };
     this._keyHandler = null;
     this.igCache = {};              // content_id → { loading, feed, error } — 초안 요약(드라이브 payload) 캐시
+    this.reviews = {};              // content_id → { loading, review, version, checked, error } — 원고 판정 캐시
     this.igPhotos = {};             // content_id → { loading, images, failed } — 승인 탭 카드 배경 사진 캐시(2026-11-28)
   }
 
@@ -188,6 +193,7 @@ export class QuickApproveView {
     this.countEl.textContent = '불러오는 중…';
     this.cardHost.replaceChildren();
     this.igCache = {};
+    this.reviews = {};
     try {
       const res = await api.listContents({ status: 'REVIEW', limit: 20 });
       this.items = (res.data && res.data.items) || [];
@@ -234,49 +240,122 @@ export class QuickApproveView {
     const ig = igStateOf(item);
     this.rejectBtn.disabled = false;
     this.approveBtn.disabled = ig === 'approved';
+    this.approveBtn.title = '';
     this.approveBtn.textContent = ig === 'approved' ? '✅ 카드뉴스 승인됨' : (ig === 'ready' ? '✅ 카드뉴스 승인' : '✅ 승인');
     if (ig) {
       this.cardHost.appendChild(this.buildIgCard(item, ig));
       return;
     }
 
+    this.cardHost.appendChild(this.buildReviewCard(item));
+  }
+
+  /** 원고 카드 — 읽기 전에는 승인할 수 없다. */
+  buildReviewCard(item) {
     const card = el('article', 'qa-card');
     const top = el('div', 'qa-top');
     top.appendChild(el('span', 'qa-brand', BRAND_EMOJI[item.brand] || item.brand));
     top.appendChild(el('strong', 'qa-title', item.place_name || item.content_id));
-    top.appendChild(el('span', 'qa-score', item.quality_score ? `${item.quality_score}점` : '미채점'));
+    const scoreEl = el('span', 'qa-score', '');
+    top.appendChild(scoreEl);
     card.appendChild(top);
-
     card.appendChild(el('p', 'qa-meta',
       [item.cluster_id, item.region_dong, item.content_id].filter(Boolean).join(' · ')));
+    card.appendChild(el('p', 'qa-line', item.blog_title || '(제목 미정)'));
 
-    const summary = el('div', 'qa-summary');
-    summary.appendChild(el('p', 'qa-line', item.blog_title || '(제목 미정)'));
-
-    const preview = item.preview || null;
-    if (preview && preview.hook) {
-      summary.appendChild(el('p', 'qa-line dim', preview.hook));
-    }
-    if (preview && Array.isArray(preview.facts) && preview.facts.length) {
-      const facts = el('div', 'qa-facts');
-      preview.facts.slice(0, 3).forEach((f) => {
-        const row = el('div', 'qa-fact');
-        row.appendChild(el('b', null, '핵심'));
-        row.appendChild(el('span', null, f));
-        facts.appendChild(row);
-      });
-      summary.appendChild(facts);
-    }
-    if (preview && preview.weak) {
-      const row = el('div', 'qa-fact');
-      row.appendChild(el('b', null, '단점'));
-      row.appendChild(el('span', null, preview.weak));
-      summary.appendChild(row);
-    }
-    card.appendChild(summary);
-
+    const host = el('div', 'qa-review');
+    host.appendChild(el('p', 'qa-line dim', '원고를 읽고 있어요…'));
+    card.appendChild(host);
     card.appendChild(el('p', 'qa-meta', channelLine(item)));
-    this.cardHost.appendChild(card);
+    this.approveBtn.disabled = true;
+
+    this.ensureReview(item).then((st) => {
+      if (this.current() !== item || card.isConnected === false) return;
+      this.paintReview(item, st, host, scoreEl);
+    });
+    return card;
+  }
+
+  /** 카드 상세를 한 번만 읽어 판정한다. */
+  ensureReview(item) {
+    const id = item.content_id;
+    if (this.reviews[id]) return this.reviews[id];
+    const job = (async () => {
+      try {
+        const res = await Promise.all([api.getContentDetail(id), loadLintRules()]);
+        const d = (res[0] && res[0].data) || {};
+        return { review: evaluateReview(item, d.payload, res[1]), version: d.version, checked: {} };
+      } catch (err) {
+        return { error: err };
+      }
+    })();
+    this.reviews[id] = job;
+    return job;
+  }
+
+  paintReview(item, st, host, scoreEl) {
+    host.replaceChildren();
+    if (st.error) {
+      delete this.reviews[item.content_id];
+      host.appendChild(el('p', 'qa-line qa-warn', friendlyError(st.error)));
+      const again = el('button', 'ghost-btn sm', '다시 시도');
+      again.type = 'button';
+      again.addEventListener('click', () => this.render());
+      host.appendChild(again);
+      return;
+    }
+    const r = st.review;
+    host.appendChild(manuscriptView(r));
+    const sync = () => {
+      const s = this.scoreOf(st);
+      scoreEl.textContent = s == null ? '' : s + '점';
+      scoreEl.classList.toggle('low', s != null && s < PASS_SCORE);
+      const why = this.blockReason(st);
+      this.approveBtn.disabled = !!why;
+      this.approveBtn.title = why;
+    };
+    if (r.kind === 'video' && r.body.trim()) {
+      const box = el('div', 'rv-checks');
+      VIDEO_CHECKLIST.forEach((c) => {
+        const label = el('label', 'check-item');
+        const input = el('input');
+        input.type = 'checkbox';
+        input.checked = st.checked[c.id] === true;
+        input.addEventListener('change', () => { st.checked[c.id] = input.checked; sync(); });
+        label.appendChild(input);
+        label.appendChild(el('span', 'ci-label', c.label));
+        label.appendChild(el('span', 'ci-weight', '+' + c.w));
+        box.appendChild(label);
+      });
+      host.appendChild(box);
+      host.appendChild(el('p', 'hint', PASS_SCORE + '점이 넘고 마지막 칸까지 확인하면 승인할 수 있어요.'));
+    }
+    if (r.blockers.length) {
+      const row = el('div', 'row');
+      const open = el('button', 'ghost-btn sm', '검수에서 자세히 보기');
+      open.type = 'button';
+      open.addEventListener('click', () => this.onOpenReview(item.content_id));
+      row.appendChild(open);
+      host.appendChild(row);
+    }
+    if (r.body.trim()) host.appendChild(aiOpinionBox(() => api.aiReviewRun(r), friendlyError));
+    sync();
+  }
+
+  scoreOf(st) {
+    if (!st || !st.review) return null;
+    return st.review.kind === 'video' ? checklistScore(VIDEO_CHECKLIST, st.checked) : st.review.score;
+  }
+
+  /** 승인할 수 없는 이유. 없으면 ''. */
+  blockReason(st) {
+    if (!st || !st.review) return '원고를 아직 읽지 못했어요';
+    if (st.review.blockers.length) return st.review.blockers[0];
+    if (st.review.kind === 'video') {
+      if (st.checked.human !== true) return '직접 읽었는지 확인해 주세요';
+      if (this.scoreOf(st) < PASS_SCORE) return '확인 칸 점수가 ' + PASS_SCORE + '점이 안 돼요';
+    }
+    return '';
   }
 
   /**
@@ -585,8 +664,14 @@ export class QuickApproveView {
         this.onChanged();
         return;
       }
+      const st = await this.ensureReview(item);
+      const why = this.blockReason(st);
+      if (why) { this.toast(why, 'err'); return; }
       await api.quickApprove(item.content_id, {
-        channel: item.blog_status === 'SKIPPED' ? 'youtube_shorts' : 'naver_blog'
+        channel: st.review.channel,
+        score: this.scoreOf(st),
+        items: reviewItems(st.review, st.checked),
+        expectedVersion: st.version
       });
       this.items.splice(this.index, 1);
       if (this.index >= this.items.length) this.index = Math.max(0, this.items.length - 1);
@@ -607,9 +692,11 @@ export class QuickApproveView {
     if (this.busy || !this.current()) return;
     const item = this.current();
     const ig = igStateOf(item);
-    const reason = prompt(ig
+    const asked = prompt(ig
       ? '카드뉴스에서 어떤 점을 고칠까요? (한 줄) — 예: 3장 가격이 사실과 달라요'
-      : '어떤 점을 고칠까요? (한 줄) — 예: 말투, 사실관계, 첫 문장이 약함') || '대표님 다시 쓰기';
+      : '어떤 점을 고칠까요? (한 줄) — 예: 말투, 사실관계, 첫 문장이 약함');
+    if (asked === null) return;   // [취소]를 눌러도 돌려보내던 것을 막는다(2026-12-29)
+    const reason = String(asked).trim() || '다시 쓰기';
     this.busy = true;
     this.actionBar.classList.add('busy');
     try {

@@ -95,13 +95,15 @@ export function draftTitleOnly(payload) {
 /** 보드 카드에 넣을 미리보기 — 두 줄 정도로 자른다. */
 export function draftPreview(payload, max = 90) {
   const text = draftTextOf(payload).replace(/\s+/g, ' ').trim();
-  if (!text) return { text: '', empty: true, chars: 0, titleOnly: draftTitleOnly(payload) };
+  const reject = String((payload && payload.reject_reason) || '').trim();
+  if (!text) return { text: '', empty: true, chars: 0, titleOnly: draftTitleOnly(payload), reject };
   const arr = Array.from(text);
   return {
     text: arr.length > max ? arr.slice(0, max).join('') + '…' : text,
     empty: false,
     chars: chars(text),
-    titleOnly: false
+    titleOnly: false,
+    reject
   };
 }
 
@@ -136,6 +138,9 @@ export function draftSection(ctx) {
   let cur = (withBody[0] || chans.find((c) => !skipped(c)) || chans[0] || CHANNELS[0]).key;
 
   const wrap = h('section', { class: 'draft' });
+  const lastReject = String(payload.reject_reason || '').trim();
+  const rejectLine = h('p', { class: 'rv-last', text: '고칠 점: ' + lastReject, hidden: !lastReject });
+  wrap.appendChild(rejectLine);
   const chips = h('div', { class: 'draft-chips', role: 'tablist', 'aria-label': '채널별 작성본' });
   const view = h('div', { class: 'draft-body' });
   const acts = h('div', { class: 'draft-acts' });
@@ -166,11 +171,16 @@ export function draftSection(ctx) {
       await save(patch || {}, { status });
       const doc = docOf(payload, cur);
       if (doc && patch && patch[cur]) payload[cur] = patch[cur];
-      paint();
+      /* 2026-12-29: 없는 함수 paint() 를 불러, 옮기기에 성공해도 '옮기지 못했어요'가 떴다 */
+      paintChips();
+      paintView();
+      paintActs();
+      return true;
     } catch (err) {
       toast(err && err.code === 'ERR_VERSION_CONFLICT'
         ? '다른 곳에서 먼저 바뀌었어요 — 창을 닫고 다시 열어 주세요'
         : '옮기지 못했어요: ' + ((err && err.message) || (err && err.code) || err), 'err');
+      return false;
     }
   };
 
@@ -357,8 +367,13 @@ export function draftSection(ctx) {
           if (memo == null) return;
           const t = String(memo).trim();
           if (!t) return;
-          const nextBlog = docOf(payload, 'blog') ? Object.assign({}, payload.blog, { note: t }) : null;
-          moveTo('EDITING', nextBlog ? { blog: nextBlog } : {});
+          /* 블로그가 없는 카드(메리)는 예전에 적은 말이 사라졌다 — 승인 탭의 '다시 쓰기'와 같은 칸에 남긴다(2026-12-29) */
+          moveTo('EDITING', { reject_reason: t, rejected_at: new Date().toISOString() }).then((ok) => {
+            if (!ok) return;
+            payload.reject_reason = t;
+            rejectLine.textContent = '고칠 점: ' + t;
+            rejectLine.hidden = false;
+          });
         }
       }));
     } else if (status === 'NEEDS_HUMAN' || status === 'PARTIAL_FAIL') {

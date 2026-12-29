@@ -289,6 +289,8 @@ const M1_HANDLERS = {
   ai_brief_run: handleAiBriefRun_,
   ai_brief_latest: handleAiBriefLatest_,
   ai_brief_budget: handleAiBriefBudget_,
+  // 원고 AI 의견 (2026-12-29) — gas/AiReview.gs
+  ai_review_run: handleAiReviewRun_,
   // 오늘의 블로그 제목 10 (2026-11-21) — gas/BlogSeo.gs
   blog_seo_titles: handleBlogSeoTitles_,
   // 인스타 피드 카드뉴스 초안 (2026-11-26) — gas/IgCardDraft.gs
@@ -631,7 +633,8 @@ function handleRecordChecklist_(ss, payload, ctx) {
   const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(String);
   const runId = 'CHK-' + Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMMddHHmmss')
     + '-' + Math.floor(100 + Math.random() * 900);
-  const score = Number(payload.total_score != null ? payload.total_score : 88);
+  // 점수·검수 표시가 빠진 요청은 통과로 치지 않는다(2026-12-29 — 예전에는 88점·검수함으로 채웠다)
+  const score = Number(payload.total_score) || 0;
   const rowObj = {
     run_id: runId,
     brand: payload.brand || ctx.brand || '',
@@ -640,7 +643,7 @@ function handleRecordChecklist_(ss, payload, ctx) {
     total_score: score,
     passed: score >= 80,
     items_result_json: JSON.stringify(payload.items || {}),
-    human_reviewed: payload.human_reviewed !== false,
+    human_reviewed: payload.human_reviewed === true,
     ai_disclosure_checked: payload.ai_disclosure_checked !== false,
     reviewer: payload.reviewer || ctx.clientId || 'user',
     checked_at: formatKstIso_(new Date())

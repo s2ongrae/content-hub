@@ -3503,6 +3503,19 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     if (retry2) retry2.click();
     await new Promise((r) => setTimeout(r, 20));
     ok('다시 시도하면 그 자리에서 목록이 채워진다', /승인할 원고 1건/.test(textOf(root)), textOf(root).slice(0, 120));
+    const realDetail0 = apimod.api.getContentDetail;
+    apimod.api.getContentDetail = async () => ({ data: { version: 1, payload: { blog: { title: '제목', body: '본문 [ ] 원' } } } });
+    await view.reload();
+    await new Promise((r) => setTimeout(r, 20));
+    toasts2.length = 0;
+    let sent0 = 0;
+    apimod.api.quickApprove = async () => { sent0 += 1; };
+    ok('승인 탭: 원고 전문이 카드에 보인다', textOf(root).indexOf('본문 [ ] 원') >= 0);
+    ok('승인 탭: 못 넘기는 원고면 승인 버튼이 꺼진다', view.approveBtn.disabled === true);
+    await view.approve();
+    ok('승인 탭: 빈칸이 남으면 서버를 부르지 않고 이유를 말한다', sent0 === 0 && /빈칸/.test(toasts2.join(' ')), toasts2.join(' / '));
+    view.blockReason = () => '';
+    apimod.api.getContentDetail = realDetail0;
     apimod.api.quickApprove = async () => { const e = new Error('검수 기록 없음'); e.code = 'ERR_TOS_REVIEW_REQUIRED'; throw e; };
     toasts2.length = 0;
     await view.approve();
@@ -3555,7 +3568,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('오프라인이면 30초를 기다리지 않고 바로 ERR_OFFLINE', /navigator\.onLine === false/.test(apiSrc) && /ERR_OFFLINE/.test(apiSrc));
     ok('서버가 준 retry_after_ms 를 먼저 존중한다(최대 8초)', /retry_after_ms/.test(apiSrc) && /retryDelayMs\(err, attempt\)/.test(apiSrc) && /Math\.min\(asked, 8000\)/.test(apiSrc));
     ok('기존 재시도 규칙(429/5xx·ERR_BUSY 3회)은 그대로', /RETRY_DELAYS = \[800, 1600, 3200\]/.test(apiSrc));
-    ok('index.html 이 app.js 새 버전을 부른다', /js\/app\.js\?v=20261228b/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
+    ok('index.html 이 app.js 새 버전을 부른다', /js\/app\.js\?v=20261229a/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
   } catch (err) {
     ok('공통 실패·기다림 안내 시험', false, (err && err.stack) || err);
   }
@@ -3760,7 +3773,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('화면: 설명란 해시태그가 운영 트랙 색을 따른다', /trackTagList\(brandTrack, f\)/.test(pvSrc));
     ok('화면: 상품명·사진·특징 3칸은 트랙 패널 밖(사실 카드)에 있다 — 전환해도 지우지 않는다', /const kpEls = slotValues\.map/.test(pvSrc) && pvSrc.indexOf('switchBrand') < pvSrc.indexOf('const kpEls'));
     ok('화면: 트랙을 바꿔도 스튜디오로 넘길 브랜드가 함께 바뀐다', /let brand = brandOfTrack\(brandTrack\)/.test(pvSrc) && /brand = plan\.brand/.test(pvSrc));
-    ok('index.html: 새 화면 캐시 버전(js/app.js · studio.css c)', /js\/app\.js\?v=20261228b/.test(idxSrc) && /css\/studio\.css\?v=20261130b/.test(idxSrc));
+    ok('index.html: 새 화면 캐시 버전(js/app.js · studio.css c)', /js\/app\.js\?v=20261229a/.test(idxSrc) && /css\/studio\.css\?v=20261130b/.test(idxSrc));
 
     /* ⑩ 화면을 실제로 그려 본다(가짜 DOM) — 트랙을 바꿔도 적은 값이 남는지, 실패하면 5단계가 뜨는지 */
     {
@@ -4166,7 +4179,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('api: ig_card_draft_run · ig_card_review 를 부른다', /ig_card_draft_run/.test(apiSrc2) && /ig_card_review/.test(apiSrc2) && /newIdempotencyKey\('igreview'\)/.test(apiSrc2));
     ok('api: 재시도 규칙은 그대로(429/5xx·ERR_BUSY 3회)', /RETRY_DELAYS = \[800, 1600, 3200\]/.test(apiSrc2));
     ok('index.html: studioCanvas 를 새 버전으로 부른다', /studioCanvas\.js\?v=20261130d/.test(fs.readFileSync(path.join(ROOT, 'js', 'createStudio.js'), 'utf8') + qaSrc2));
-    ok('index.html: 새 화면 캐시 버전(app.js · style.css m2-40 · v2-m85)', /js\/app\.js\?v=20261228b/.test(html2) && /css\/style\.css\?v=m2-45/.test(html2) && /v2-m96/.test(html2));
+    ok('index.html: 새 화면 캐시 버전(app.js · style.css m2-40 · v2-m85)', /js\/app\.js\?v=20261229a/.test(html2) && /css\/style\.css\?v=m2-46/.test(html2) && /v2-m97/.test(html2));
     ok('카드뉴스 카드도 innerHTML 을 쓰지 않는다', !/\.innerHTML\s*=|outerHTML|insertAdjacentHTML/.test(qaSrc2));
   } catch (err) {
     ok('인스타 카드뉴스 초안 화면 시험', false, (err && err.stack) || err);
@@ -4402,7 +4415,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     const cssT = fs.readFileSync(path.join(ROOT, 'css', 'style.css'), 'utf8');
     ok('폰 360px: 막대는 100% 폭 · 손가락 끌기는 브라우저 스크롤을 막는다', /\.tl-bar \{[^}]*width: 100%/.test(cssT) && /\.tl-bar \{[^}]*touch-action: none/.test(cssT));
     ok('폰 360px: 9:16 무대는 300px 까지 · 고정 px 폭을 쓰지 않는다', /\.tl-stage \{[^}]*max-width: 300px/.test(cssT) && !/\.tl-(bar|stage|lane)[^{]*\{[^}]*width: (3[7-9]\d|4\d\d)px/.test(cssT));
-    ok('index.html 캐시 버전·빌드 라벨을 올렸다(style m2-40 · v2-m85)', /css\/style\.css\?v=m2-45/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')) && /v2-m96/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
+    ok('index.html 캐시 버전·빌드 라벨을 올렸다(style m2-40 · v2-m85)', /css\/style\.css\?v=m2-46/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')) && /v2-m97/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
 
     /* ⑩ 화면을 실제로 그려 본다(가짜 DOM) — 영상 없이도 컷·자막 트랙이 그려지나 */
     {
@@ -4659,7 +4672,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     eq('자리가 숫자가 아니면 0', QA3.saveIndexOf({ _saveIndex: 'x' }, 3), 0);
     const qaSaveSrc = fs.readFileSync(path.join(ROOT, 'js', 'quickApprove.js'), 'utf8');
     ok('전체 저장이 복제본을 indexOf 로 찾지 않는다', !/cards\.indexOf\(c\)/.test(qaSaveSrc) && /saveIndexOf\(c, cards\.length\)/.test(qaSaveSrc));
-    ok('app.js 가 quickApprove 새 버전을 부른다(캐시)', /quickApprove\.js\?v=20261218a/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8')));
+    ok('app.js 가 quickApprove 새 버전을 부른다(캐시)', /quickApprove\.js\?v=20261229a/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8')));
 
     const realPost3 = apimod3.api.post;
     const asked3 = [];
@@ -4858,7 +4871,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('화면: 스튜디오 피드 카드에도 포토피아 링크가 붙는다', /photopeaCardLink\(card, ctx\)/.test(csSrc2) && /포토피아/.test(csSrc2));
     ok('화면: 잘렸으면 누를 때 알린다(조용히 잘리지 않게)', /plan\.note/.test(qaSrc2) && /plan\.note/.test(csSrc2));
     ok('app.js 가 새 버전을 부른다(캐시): quickApprove · createStudio',
-      /quickApprove\.js\?v=20261218a/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8'))
+      /quickApprove\.js\?v=20261229a/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8'))
       && /createStudio\.js\?v=20261228a/.test(fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8')));
     ok('설계 문서가 저장소에 있다', fs.existsSync(path.join(ROOT, 'docs', 'PHOTOPEA_P1_v1.md')));
   } catch (err) {
@@ -5507,7 +5520,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
 
     /* ⑩ 캐시 버전 */
     const idxVm = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-    ok('index.html: 새 화면 캐시 버전(app.js · style.css · 빌드 라벨)을 올렸다', /js\/app\.js\?v=20261228b/.test(idxVm) && /css\/style\.css\?v=m2-45/.test(idxVm) && /v2-m96/.test(idxVm) && /css\/studio\.css\?v=20261130b/.test(idxVm));
+    ok('index.html: 새 화면 캐시 버전(app.js · style.css · 빌드 라벨)을 올렸다', /js\/app\.js\?v=20261229a/.test(idxVm) && /css\/style\.css\?v=m2-46/.test(idxVm) && /v2-m97/.test(idxVm) && /css\/studio\.css\?v=20261130b/.test(idxVm));
   } catch (err) {
     ok('카드에 올린 영상 선택 시험', false, (err && err.stack) || err);
   }
@@ -5859,6 +5872,53 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('이름 없는 객체면 빈칸', catOf({ id: 3 }) === '');
   } catch (err) {
     ok('[34] 보드 미리보기·상품 분류 시험', false, (err && err.stack) || err);
+  }
+
+  console.log('\n[35] 실제 점수로 승인 · 오늘 할 일 (2026-12-29)');
+  try {
+    const RC = await import('file://' + path.join(ROOT, 'js', 'reviewCheck.js'));
+    const TP = await import('file://' + path.join(ROOT, 'js', 'todayPanel.js'));
+    const AM = await import('file://' + path.join(ROOT, 'js', 'api.js'));
+    const rules35 = JSON.parse(fs.readFileSync(path.join(ROOT, 'seeds', 'blog_lint_rules_2026w48.json'), 'utf8'));
+    const blogItem = { content_id: 'B1', brand: 'daejeon_youth', blog_title: '제목' };
+    const videoItem = { content_id: 'V1', brand: 'ppiyak_kimmary' };
+
+    ok('빈칸은 [ ] 와 [채우기] 만 센다', RC.countSlots('가격 [ ] 시간 [채우기] [참고] [1]') === 2);
+    const empty35 = RC.evaluateReview(blogItem, {}, rules35);
+    ok('본문이 비면 점수 없이 막는다', empty35.score === null && empty35.blockers.length === 1, empty35.blockers);
+    const short35 = RC.evaluateReview(blogItem, { blog: { title: '제목', body: '짧은 글 [ ]' } }, rules35);
+    ok('점수는 글 점검과 같은 값이다(88 고정 아님)', short35.score === short35.lint.score && short35.score < 80, short35.score);
+    ok('빈칸·점수 미달이 이유로 나온다', /빈칸이 1곳/.test(short35.blockers.join()) && /점수/.test(short35.blockers.join()), short35.blockers);
+    ok('영상 확인 칸 합계는 100', RC.VIDEO_CHECKLIST.reduce((n, c) => n + c.w, 0) === 100);
+    const vid35 = RC.evaluateReview(videoItem, { shorts: { script: '메리가 문을 열었다' } }, rules35);
+    ok('메리는 영상 대본을 읽고 유튜브 쇼츠로 기록한다', vid35.kind === 'video' && vid35.channel === 'youtube_shorts' && vid35.body.indexOf('메리') === 0, vid35);
+    ok('확인 칸을 안 누르면 0점', RC.checklistScore(RC.VIDEO_CHECKLIST, {}) === 0);
+
+    const api35 = new AM.ContentHubApi();
+    const posts = [];
+    api35.post = async (action, body) => { posts.push([action, body]); return { ok: true, data: {} }; };
+    api35.getContentDetail = async () => ({ data: { version: 5 } });
+    const codeOf = async (fn) => { try { await fn(); return ''; } catch (e) { return e.code; } };
+    ok('점수 없이 승인하면 보내지 않는다', await codeOf(() => api35.quickApprove('B1', {})) === 'ERR_TOS_REVIEW_REQUIRED' && posts.length === 0);
+    ok('읽은 뒤 원고가 바뀌었으면 보내지 않는다', await codeOf(() => api35.quickApprove('B1', { score: 91, expectedVersion: 4 })) === 'ERR_VERSION_CONFLICT' && posts.length === 0);
+    await api35.quickApprove('B1', { score: 91, expectedVersion: 5 });
+    ok('승인은 실제 점수를 기록하고 발행 준비로 옮긴다', posts[0][0] === 'record_checklist' && posts[0][1].total_score === 91 && posts[1][1].status === 'READY', posts);
+    posts.length = 0;
+    await api35.quickReject('B1', '첫 문장이 약해요');
+    ok('다시 쓰기는 수정 중으로 옮기고 이유를 남긴다', posts[0][1].status === 'EDITING' && posts[0][1].patch.reject_reason === '첫 문장이 약해요', posts);
+
+    const rows35 = TP.todayRows([
+      { content_id: 'a', status: 'REVIEW' }, { content_id: 'b', status: 'REVIEW' }, { content_id: 'c', status: 'READY' },
+      { content_id: 'd', status: 'PUBLISHED' }, { content_id: 'e', status: 'LINKED' }
+    ], (c) => c.content_id === 'd');
+    ok('오늘 할 일: 있는 것만 센다', rows35.map((r) => r.count).join() === '2,1,1' && rows35[0].hash === '#/approve' && rows35[1].id === 'c', rows35);
+    ok('오늘 할 일: 없으면 빈 목록', TP.todayRows([], () => true).length === 0);
+    const br = { found: true, status: 'OK', day: '2026-12-28', summary_1line: '검수 2건' };
+    ok('AI 요약은 어제·오늘 것만 보여 준다', TP.briefLine(br, '2026-12-29') === '검수 2건' && TP.briefLine(br, '2026-12-31') === '' && TP.briefLine({}, '2026-12-29') === '');
+    const app35 = fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8');
+    ok('화면 어디에도 점수 없는 승인이 없다', !/88/.test(fs.readFileSync(path.join(ROOT, 'js', 'api.js'), 'utf8').split('async quickApprove')[1].split('async quickReject')[0]) && (app35.match(/api\.quickApprove\(/g) || []).length === 2);
+  } catch (err) {
+    ok('[35] 실제 점수로 승인 시험', false, (err && err.stack) || err);
   }
 
   console.log('\n' + (failed ? '❌ 실패 ' + failed + '건' : '✅ content-hub 시험 전부 통과'));
