@@ -13,6 +13,7 @@
 .st-dim { color: var(--tx-3); font-size: 12px; display: block; }
 .st-hint { margin: 6px 0 0; font-size: 12px; line-height: 1.55; color: var(--tx-3); overflow-wrap: anywhere; }
 .st-hint.err { color: var(--danger); }
+.st-hint + .row, .st-hint + textarea { margin-top: 8px; }
 
 /* ── 지금 하는 작업 한 줄 + [새로 시작] ── */
 .st-work { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 12px; padding: 8px 8px 8px 14px; border-radius: var(--radius-sm); background: var(--surface-2); }
@@ -21,7 +22,7 @@
 .st-work > button { flex: 0 0 auto; }
 
 /* ── 첫 화면: 포맷 3개 ── */
-.st-formats { display: flex; flex-direction: column; gap: 10px; }
+.st-formats { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
 .st-format {
   display: flex; align-items: center; gap: 10px; width: 100%;
   text-align: left; padding: 14px; border-radius: var(--radius);
@@ -204,6 +205,7 @@
   .st-memo-input { grid-column: 1 / -1; }
   /* 사진 정리(‹ › ×)는 썸네일 안이라 보이는 높이만 36px, 히트 영역은 위아래로 넓힌다 */
   .st-op { min-height: 36px; font-size: 16px; }
+  .st-ph-role { bottom: 38px; }   /* 위 버튼 줄이 36px 라 26px 이면 가려진다 */
   .st-photos { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
 }
 @media (max-width: 420px) {

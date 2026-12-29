@@ -5974,7 +5974,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     removeEventListener() {}
     append(...kids) { kids.forEach((k) => this.children.push(k !== null && typeof k === 'object' ? k : { tag: '#text', textContent: String(k), children: [] })); }
     appendChild(k) { this.append(k); return k; }
-    replaceChildren(...kids) { this.children = []; this.append(...kids); }
+    replaceChildren(...kids) { this._text = ''; this.children = []; this.append(...kids); }
     get firstChild() { return this.children[0] || null; }
     removeAttribute(k) { delete this.attrs[k]; }
     hasAttribute(k) { return k in this.attrs; }
@@ -6039,7 +6039,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
       /* 실제로 눌러 보기 */
       const calls = [];
       let server = { ig_feed: null, ig_feed_status: '', status: 'PUBLISHED' };
-      const aiFeed = { kind: 'ig_card_draft', slides: slides.map((x, i) => Object.assign({ no: i + 1 }, x)), caption: '캡션입니다.', body: '캡션입니다.', hashtags: ['#봉명동맛집'], flags: {} };
+      const aiFeed = { kind: 'ig_card_draft', slides: slides.map((x, i) => Object.assign({ no: i + 1 }, x)), caption: '캡션입니다.', body: '캡션입니다.', hashtags: ['#봉명동맛집'], flags: { fact_placeholder: true } };   // 지금 서버는 '[대전 둔산동]' 같은 제목 말머리에도 이 표시를 단다
       api.updateContent = async (d) => { calls.push(['update', d]); if (d.ig_feed_status) server.ig_feed_status = d.ig_feed_status; if (d.patch && d.patch.ig_feed) server.ig_feed = d.patch.ig_feed; return { data: { version: d.expected_version + 1 } }; };
       api.igCardReject = async (id, why) => { calls.push(['reject', why]); server.ig_feed_status = 'queued'; return { data: {} }; };
       api.igCardDraftRun = async (d) => { calls.push(['run', d]); server.ig_feed = aiFeed; server.ig_feed_status = 'draft_ready'; return { data: { status: 'OK', drafted: [{ content_id: d.content_id }], failed: [] } }; };
@@ -6064,6 +6064,9 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
       await tick37();
       ok('대기로 바꾼 뒤 그 카드 한 장만 만든다', calls[0][0] === 'update' && calls[0][1].ig_feed_status === 'queued' && calls[0][1].expected_version === 3 && calls[1][0] === 'run' && calls[1][1].content_id === 'C-DY-1' && calls[1][1].limit === 1, calls);
       ok('카드 글과 캡션이 바로 보인다', /대기 30분/.test(box.textContent) && /그래도 또 간다/.test(box.textContent) && /캡션입니다/.test(box.textContent) && /3장/.test(toasts.join()), toasts);
+      ok('빈칸이 없는 글에는 빈칸 안내가 뜨지 않는다', !/빈칸이 남아/.test(box.textContent), box.textContent.slice(-200));
+      const holed = open({ blog: { title: '[대전 봉명동] 삼겹살', body: '가격은 [채우기]입니다.' }, ig_feed: aiFeed }, { status: 'REVIEW', ig_feed_status: 'draft_ready' }, 'ig_feed');
+      ok('블로그 글에 빈칸이 있으면 알린다', /빈칸이 남아/.test(holed.textContent), holed.textContent.slice(-200));
       btn37(box, '카드 보고 승인').click();
       ok('승인 탭의 그 카드로 간다', went[0] === '#/approve?id=C-DY-1', went);
 
@@ -6105,6 +6108,7 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
       await view37.mount();
       await tick37();
       ok('[카드 보기]로 오면 이미 승인한 카드뉴스도 열린다', /승인함/.test(root37.textContent) && !!btn37(root37, '4:5 미리보기'), root37.textContent.slice(0, 120));
+      ok('승인 화면도 빈칸이 없으면 빈칸 얘기를 하지 않는다', !/빈칸/.test(root37.textContent), root37.textContent.slice(0, 300));
       ok('드라이브 링크가 실제로 붙는다', all37(root37, 'a').some((a) => a.href === 'https://drive.google.com/drive/folders/abc'));
       view37.unmount();
       Object.assign(api, { updateContent: real.update, igCardDraftRun: real.run, getContentDetail: real.detail, igCardReject: real.reject, listContents: real.list });
@@ -6543,13 +6547,13 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
       const card = (id, n) => { cards[id] = { version: 1, meta: { content_id: id, brand: 'daejeon_youth', place_name: '미미삼겹' }, payload: { studio: { place: { name: '미미삼겹' }, media: shots(n).map((name, i) => ({ name, kind: 'photo', role: '음식', order: i + 1, caption: '' })) } } }; };
       card('DY-1', 22); card('DY-2', 5);
       await go('#/create/video?card=DY-1');
-      ok('사진 몇 장을 쓰는지 먼저 보여 준다', /22장 중 앞 11장/.test(P.root.textContent) && !/직접 켜야|3\.0초/.test(P.root.textContent));
+      ok('어떤 사진을 쓰는지 번호로 보여 준다', /22장 중 11장을 고르게 씁니다\(1·3·5·7·9·12·14·16·18·20·22번\)/.test(P.root.textContent) && !/직접 켜야|3\.0초/.test(P.root.textContent), P.root.querySelector('.st-actions').textContent.slice(0, 200));
       P.answer = false;
       await press('사진으로 완제품 렌더');
       ok('기준에 어긋나면 보내기 전에 묻고, 취소하면 보내지 않는다', sent.length === 0 && asks.length === 1 && /대본이 없어/.test(asks[0]), asks);
       P.answer = true;
       await press('사진으로 완제품 렌더');
-      ok('길이에 맞는 장수만 화면 순서대로 보낸다', sent.length === 1 && sent[0].images.join() === shots(11).join() && sent[0].photo_seconds === 1.64, sent[0]);
+      ok('앞에서 자르지 않고 처음부터 끝까지 고르게 보낸다', sent.length === 1 && sent[0].images.join() === [1, 3, 5, 7, 9, 12, 14, 16, 18, 20, 22].map((i) => 'p' + i + '.jpg').join() && sent[0].photo_seconds === 1.64, sent[0]);
 
       await go('#/create/video?card=DY-2');
       all37(P.root, 'button').filter((b) => b.getAttribute('title') === '빼기')[0].click();
@@ -6560,6 +6564,67 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
       ok('[41] 영상 기준 시험', false, (err && err.stack) || err);
     } finally {
       if (P) P.close();
+    }
+  }
+
+  /* [42] 다시 연 카드의 사진 (2026-12-29) — 이름만 따라와서, 폰에서 카드를 열면 사진 없는 카드가 저장됐다. */
+  console.log('\n[42] 다시 연 카드의 사진');
+  {
+    const keep = { Blob: global.Blob, URL: global.URL, Image: global.Image };
+    let P = null;
+    try {
+      let open = () => {}; let gate = new Promise((r) => { open = r; });
+      const got = []; const saved = []; let broken = '';
+      P = await studioPage('card-photos-test', async (action, p) => {
+        if (action === 'upload_video_list') return { data: { items: P.cards[p.content_id].payload.studio.media.map((x) => ({ name: x.name, kind: 'photo', parts: 2, complete: true, size: 9 })) } };
+        if (action !== 'upload_video_fetch') return { data: {} };
+        got.push(p.name + '#' + p.index);
+        await gate;
+        if (p.name === broken) throw new Error('끊김');
+        return { data: { data: Buffer.from(p.index ? '|' : p.name).toString('base64') } };
+      });
+      global.Blob = class { constructor(parts) { this.text = Buffer.concat(parts.map((x) => Buffer.from(x))).toString(); } };
+      global.URL = { createObjectURL: (b) => { if (b.pics) saved.push(b.pics); return 'blob:' + b.text; }, revokeObjectURL() {} };
+      global.Image = class { set src(v) { this.url = v; this.width = 800; this.height = 600; setTimeout(() => this.onload && this.onload(), 0); } };
+      const plain = global.document.createElement;
+      global.document.createElement = (t) => {
+        const el = plain(t); const pics = [];
+        if (t === 'canvas') {
+          el.getContext = () => new Proxy({}, { set: () => true, get: (o, k) => (k === 'measureText' ? () => ({ width: 10 }) : k === 'createLinearGradient' ? () => ({ addColorStop() {} }) : k === 'drawImage' ? (img) => pics.push(img.url) : () => {}) });
+          el.toBlob = (cb) => cb({ pics });
+        }
+        return el;
+      };
+      const { cards, go, press } = P;
+      const until = async (f) => { for (let i = 0; i < 80 && !f(); i += 1) await tick37(); return f(); };
+      const card = (id, n) => { cards[id] = { version: 1, meta: { content_id: id, brand: 'daejeon_youth', place_name: '미미삼겹' }, payload: { studio: { place: { name: '미미삼겹' }, media: Array.from({ length: n }, (_, i) => ({ name: id + '-' + (i + 1) + '.jpg', kind: 'photo', role: '음식', order: i + 1, caption: '' })) } } }; };
+      card('DY-1', 9); card('DY-2', 6);
+
+      await go('#/create/feed?card=DY-1');
+      ok('카드에 앉힐 사진을 불러온다고 알린다', await until(() => /카드에 넣을 사진을 불러오고 있어요/.test(P.root.textContent)), P.root.textContent.slice(-200));
+      await until(() => all37(P.root, 'button').some((b) => /st-card-save/.test(b.className)));
+      all37(P.root, 'button').filter((b) => /st-card-save/.test(b.className) && b.textContent === '저장')[0].click();
+      open();
+      ok('읽는 중에 저장을 눌러도 사진이 들어간 그림이 나온다', await until(() => saved.length === 1) && /^blob:DY-1-\d\.jpg\|$/.test(saved[0][0] || ''), saved);
+      ok('다 읽으면 안내가 사라진다', await until(() => !/불러오고 있어요/.test(P.root.textContent)));
+      ok('카드 6장에 쓸 사진만, 한 번씩만 받는다', got.length === 12 && new Set(got).size === 12, got);
+      const pics = () => all37(P.root, 'img').length;
+      ok('불러온 사진은 재료 칸에도 보인다', pics() === 6, pics());
+      ok('나머지는 누르면 보인다', await press('올린 사진 3장 보기') && await until(() => pics() === 9) && got.length === 18 && btn37(P.root, '장 보기').hidden, [pics(), got.length]);
+
+      broken = 'DY-2-1.jpg'; got.length = 0;
+      await go('#/create/feed?card=DY-2');
+      ok('못 불러온 사진이 있으면 그렇다고 말한다', await until(() => /1장을 못 불러와서/.test(P.root.textContent)), P.root.textContent.slice(-200));
+      const asked = got.length;
+      for (let i = 0; i < 10; i += 1) await tick37();
+      ok('못 읽은 사진을 저절로 되풀이해 부르지 않는다', got.length === asked, [asked, got.length]);
+      broken = '';
+      ok('[다시 불러오기]를 누르면 그 사진만 다시 읽는다', await press('다시 불러오기') && await until(() => !/못 불러와서/.test(P.root.textContent)) && got.length === asked + 2, [asked, got.length]);
+    } catch (err) {
+      ok('[42] 카드 사진 시험', false, (err && err.stack) || err);
+    } finally {
+      if (P) P.close();
+      Object.assign(global, keep);
     }
   }
 

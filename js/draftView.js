@@ -97,6 +97,17 @@ function slidesOf(doc) {
   return doc && doc.kind === 'ig_card_draft' && Array.isArray(doc.slides) ? doc.slides : [];
 }
 
+/** 카드뉴스의 근거가 되는 블로그 글 — 카드의 작성본, 없으면 제작 화면의 초안(서버 igCardPayloadBody_ 와 같은 순서). */
+function feedSourceText(payload) {
+  const st = payload && payload.studio && payload.studio.formats && payload.studio.formats.blog;
+  return bodyOf(docOf(payload, 'blog')) || bodyOf(docOf(st, 'draft'));
+}
+
+/** 근거 글에 빈칸이 남았으면 한 줄, 없으면 ''. 서버 표시(flags.fact_placeholder)는 '[대전 둔산동]' 같은 제목 말머리에도 붙어 있어 쓰지 않는다(2026-12-29). */
+export function feedBlankNote(payload) {
+  return /\[\s*(채우기)?\s*\]/.test(feedSourceText(payload)) ? '블로그 글에 빈칸이 남아 있어요. 가격·시간을 확인하고 쓰세요.' : '';
+}
+
 /**
  * 피드 칸에서 AI 버튼을 어떻게 낼지 정한다.
  * @returns {{can:boolean, why:string}} can=false 이고 why 가 있으면 버튼 대신 그 말을 보여 준다.
@@ -111,8 +122,7 @@ export function feedAiState(payload, meta) {
   if (feed && !slidesOf(feed).length && (bodyOf(feed) || String(feed.title || '').trim())) return none;
   if (now === 'drafting') return { can: false, why: 'AI가 카드뉴스를 만들고 있어요. 1~2분 뒤에 창을 다시 열어 주세요.' };
   if (FEED_AI_STATUS.indexOf(String(m.status || '')) < 0) return none;
-  const st = p.studio && p.studio.formats && p.studio.formats.blog;
-  if (!bodyOf(docOf(p, 'blog')) && !bodyOf(docOf(st, 'draft'))) {
+  if (!feedSourceText(p)) {
     return { can: false, why: '블로그 글을 먼저 넣으면 AI로 카드뉴스 초안을 만들 수 있어요.' };
   }
   return { can: true, why: '' };
@@ -313,9 +323,8 @@ export function draftSection(ctx) {
         view.appendChild(h('div', { class: 'db-tags', text: doc.hashtags.join(' ') }));
       }
       if (doc.note) view.appendChild(h('p', { class: 'db-note', text: '메모: ' + doc.note }));
-      if (slides.length && doc.flags && doc.flags.fact_placeholder) {
-        view.appendChild(h('p', { class: 'db-note', text: '블로그 글에 빈칸이 남아 있어요. 가격·시간을 확인하고 쓰세요.' }));
-      }
+      const blank = slides.length ? feedBlankNote(payload) : '';
+      if (blank) view.appendChild(h('p', { class: 'db-note', text: blank }));
       if (c.key === 'ig_feed') view.appendChild(feedLine());
     }
   };

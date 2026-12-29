@@ -26,29 +26,13 @@ import { saveCardsInOrder, exportHintText, exportProgressText, exportResultText,
 import { loadLintRules } from './blogLint.js?v=20261127c';
 import { VIDEO_CHECKLIST, PASS_SCORE, evaluateReview, checklistScore, reviewItems, manuscriptView, aiOpinionBox } from './reviewCheck.js?v=20261229b';
 import { photopeaPlan, photopeaHintText } from './photopeaLink.js?v=20261130d';
+import { feedBlankNote } from './draftView.js?v=20261229b';
+import { fetchPhotoUrl } from './cardPhotos.js?v=20261229a';
+
+export { photoMimeOf, base64ToBytes } from './cardPhotos.js?v=20261229a';
 
 export const QA_CARD_PHOTO_MAX = 8;         // 카드에 자동으로 앉히는 사진 장수 상한
 const QA_UPLOAD_FETCH_MAX = 4 * 1024 * 1024;   // 한 장 4MB까지(브라우저가 올리기 전에 줄여 둔 사진)
-
-/** 파일 이름 → 사진 MIME. 모르면 image/jpeg. */
-export function photoMimeOf(name) {
-  const n = String(name || '').toLowerCase();
-  if (/\.png$/.test(n)) return 'image/png';
-  if (/\.webp$/.test(n)) return 'image/webp';
-  return 'image/jpeg';
-}
-
-/** base64 → 바이트. 조각을 이어 붙일 때 글자 경계에서 깨지지 않게 조각마다 돈다. */
-export function base64ToBytes(b64) {
-  const s = String(b64 || '');
-  if (!s) return new Uint8Array(0);
-  try {
-    const bin = (typeof atob === 'function') ? atob(s) : Buffer.from(s, 'base64').toString('binary');
-    const out = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i += 1) out[i] = bin.charCodeAt(i);
-    return out;
-  } catch (e) { return new Uint8Array(0); }
-}
 
 /** 카드 사진 배정 — 사진이 모자라면 처음으로 돌아가 다시 쓴다(같은 장이 연속으로는 안 나오게). */
 export function photoForCard(index, total, count) {
@@ -469,8 +453,8 @@ export class QuickApproveView {
     this.igCache[id] = { loading: true, feed: null };
     try {
       const res = await api.getContentDetail(id);
-      const feed = (res && res.data && res.data.payload && res.data.payload.ig_feed) || null;
-      this.igCache[id] = { loading: false, feed: feed, drive: (res && res.data && res.data.meta && res.data.meta.media_drive_url) || '' };
+      const payload = (res && res.data && res.data.payload) || {};
+      this.igCache[id] = { loading: false, feed: payload.ig_feed || null, blank: feedBlankNote(payload), drive: (res && res.data && res.data.meta && res.data.meta.media_drive_url) || '' };
     } catch (err) {
       this.igCache[id] = { loading: false, feed: null, error: err };
     }
@@ -493,7 +477,7 @@ export class QuickApproveView {
     lineEl.classList.remove('qa-warn');
     const bits = [];
     if (Array.isArray(feed.hashtags) && feed.hashtags.length) bits.push(feed.hashtags.join(' '));
-    if (feed.flags && feed.flags.fact_placeholder) bits.push('확인 안 된 값은 빈칸으로 두었어요');
+    if (st.blank) bits.push(st.blank);
     if (tagsEl) tagsEl.textContent = bits.join(' · ');
     return st;
   }
@@ -532,17 +516,9 @@ export class QuickApproveView {
 
   /** 사진 한 장(조각 여러 개면 이어 붙인다) → 그릴 수 있는 Image. 실패하면 null. */
   async fetchCardPhoto(contentId, up) {
-    const parts = Math.max(1, Math.min(800, Number(up && up.parts) || 1));
-    const chunks = [];
-    for (let i = 0; i < parts; i += 1) {
-      const res = await api.post('upload_video_fetch', { content_id: contentId, name: up.name, parts: parts, index: i });
-      const bytes = base64ToBytes(res && res.data && res.data.data);
-      if (!bytes.length) return null;
-      chunks.push(bytes);
-    }
+    const url = await fetchPhotoUrl(api, contentId, up);
+    if (!url) return null;
     try {
-      if (typeof Blob === 'undefined' || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') return null;
-      const url = URL.createObjectURL(new Blob(chunks, { type: photoMimeOf(up.name) }));
       const img = await loadImage(url);
       try { URL.revokeObjectURL(url); } catch (e) { /* 이미 그렸다 */ }
       return img;
@@ -613,8 +589,10 @@ export class QuickApproveView {
       const one = el('button', 'ghost-btn sm qa-ig-save', '저장');
       one.type = 'button';
       one.addEventListener('click', () => this.saveOne(c, item, preset, theme, i, cards.length));
-      holder.appendChild(one);
-      holder.appendChild(this.photopeaLink([c], item, preset, '포토피아', 'ghost-btn sm qa-ig-save'));
+      const row = el('div', 'row');
+      row.appendChild(one);
+      row.appendChild(this.photopeaLink([c], item, preset, '포토피아', 'ghost-btn sm qa-ig-save'));
+      holder.appendChild(row);
       grid.appendChild(holder);
     });
     host.appendChild(grid);

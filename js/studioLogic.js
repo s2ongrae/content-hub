@@ -620,6 +620,9 @@ export function photoPlanFor(format, opts) {
   const target = photoCountFor(format, { lengthSec: o.lengthSec });
   const count = photoCountFor(format, { available: ordered.length, lengthSec: o.lengthSec });
   const min = format === 'video' ? 5 : 1;
+  /* 앞에서 자르지 않고 처음부터 끝까지 고르게 고른다 — 앞에서만 자르면 음식과 마무리가 빠진다(2026-12-29) */
+  const step = count > 1 ? (ordered.length - 1) / (count - 1) : 0;
+  const photos = Array.from({ length: count }, (_, i) => ordered[Math.round(i * step)]);
   return {
     count: count,
     target: target,
@@ -627,8 +630,8 @@ export function photoPlanFor(format, opts) {
     enough: count >= min,              // 렌더·제작이 가능한 최소 장수
     meets_target: count >= target,     // 이 길이에 권장하는 장수(모자라도 렌더는 된다)
     missing: Math.max(0, target - count),
-    photos: ordered.slice(0, count),
-    rest: ordered.slice(count)
+    photos: photos,
+    rest: ordered.filter((p) => photos.indexOf(p) < 0)
   };
 }
 
@@ -636,7 +639,7 @@ export function photoPlanFor(format, opts) {
 export function photoPlanLine(plan) {
   const have = plan.photos.length + plan.rest.length;
   if (!plan.enough) return '사진이 ' + plan.min + '장은 있어야 만들 수 있어요(지금 ' + have + '장). 이 길이에는 ' + plan.target + '장이 좋습니다.';
-  if (plan.rest.length) return '사진 ' + have + '장 중 앞 ' + plan.count + '장을 씁니다.';
+  if (plan.rest.length) return '사진 ' + have + '장 중 ' + plan.count + '장을 고르게 씁니다(' + plan.photos.map((p) => p.order).join('·') + '번).';
   return '사진 ' + have + '장을 씁니다.' + (plan.meets_target ? '' : ' ' + plan.target + '장이면 화면이 더 자주 바뀌어 좋습니다.');
 }
 

@@ -770,7 +770,7 @@ function igCardParseDraft_(rawText, row) {
         title: cleanText_(row.blog_title, 80)
       },
       flags: {
-        fact_placeholder: /\[[^\]]*\]|채우기/.test(sourceText),
+        fact_placeholder: /\[\s*(채우기)?\s*\]/.test(sourceText),   // '[대전 둔산동]' 같은 제목 말머리는 빈칸이 아니다(2026-12-29)
         slides_trimmed: Math.max(0, rawSlides.length - slides.length) > 0
       }
     }

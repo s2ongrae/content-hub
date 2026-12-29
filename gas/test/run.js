@@ -4164,6 +4164,18 @@ console.log('\n[IG] 인스타 카드뉴스 초안 (gas/IgCardDraft.gs) — 선�
     eq('Contents 는 43칸(41칸 + 스레드 2칸)을 넘기지 않는다(카드뉴스가 열을 붙이지 않음)', S.fx.contents._values.every((r) => r.length <= 43), true);
   }
 
+  /* 3-1. 빈칸 표시(2026-12-29) — '[대전 둔산동]' 같은 제목 말머리는 빈칸이 아니다 */
+  {
+    const flagOf = (title, body) => {
+      const S = setUp({ rows: [{ content_id: 'DY-1', blog_title: title }] });
+      S.world.files.get(S.fx.payload1.id).setContent(JSON.stringify({ version: 1, blog: { body: body } }));
+      runDraft(S.g.ctx, S.fx.ss, { content_id: 'DY-1' });
+      return JSON.parse(S.world.files.get(S.fx.payload1.id).text).ig_feed.flags.fact_placeholder;
+    };
+    eq('제목의 [동네]는 빈칸으로 세지 않는다', flagOf('[대전 봉명동] 미미삼겹 다녀온 기록', '삼겹살은 16,000원이었다.'), false);
+    eq('본문의 [채우기]·[ ]는 빈칸이다', [flagOf('봉명동 삼겹살', '가격은 [채우기]'), flagOf('봉명동 삼겹살', '가격은 [ ]')].join(), 'true,true');
+  }
+
   /* 4. 개인정보는 전송 전에 가린다 */
   {
     const S = setUp();

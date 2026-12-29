@@ -1,7 +1,7 @@
 /**
  * js/aiStatus.js — 무료 AI 가 답을 못 준 이유를 화면 말로 바꾼다 (2026-12-29)
  *
- * 서버(gas/AiReview.gs · gas/IgCardDraft.gs · gas/Knowhow.gs)는 부르지 못해도 오류를 던지지 않고
+ * 서버(gas/AiReview.gs · gas/IgCardDraft.gs)는 부르지 못해도 오류를 던지지 않고
  * status·code 만 돌려준다. AI 를 쓰는 화면이 늘어도 같은 이유는 같은 말로 보이게 여기 한 곳에 둔다.
  */
 const BUSY = 'AI가 잠깐 바빠요. 1분 뒤에 다시 눌러 주세요.';
