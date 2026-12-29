@@ -5921,6 +5921,34 @@ if (!globalThis.crypto || !globalThis.crypto.subtle) {
     ok('[35] 실제 점수로 승인 시험', false, (err && err.stack) || err);
   }
 
+  /* [36] daejeon-content 스킬 = 지금 기준 (2026-12-29)
+     v3(12/26)·블로그 v4·v5 가 확정된 뒤에도 스킬이 v2 문장을 들고 있어, 스킬대로 만들면 우리 검수에서 반려됐다. */
+  console.log('\n[36] daejeon-content 스킬이 지금 기준과 같다');
+  try {
+    const skillA = fs.readFileSync(path.join(ROOT, '.claude', 'skills', 'daejeon-content', 'SKILL.md'), 'utf8').replace(/\r/g, '');
+    const skillB = fs.readFileSync(path.join(ROOT, '.agents', 'skills', 'daejeon-content', 'SKILL.md'), 'utf8').replace(/\r/g, '');
+    ok('.claude 와 .agents 두 벌이 같다', skillA === skillB);
+    const stale = ['무자막·무내레이션 우선', '15~22초', 'AI 영상 생성 금지', '본문 1.5~2.5초', '3초 이상 정지 금지', '5~7회', 'y ≤ 1420', '카라오케·단어별 색 이동 금지']
+      .filter((t) => skillA.indexOf(t) >= 0);
+    ok('v3 이전 규칙이 남아 있지 않다', stale.length === 0, stale);
+    const zone = JSON.parse(fs.readFileSync(path.join(ROOT, 'seeds', 'safezone.json'), 'utf8'));
+    const all = zone.profiles.filter((z) => z.id === 'all')[0];
+    ok('자막 자리가 safezone.json 의 all 과 같다', skillA.indexOf('x ' + all.x0 + '~' + all.x1 + ' · y ' + all.y0 + '~' + all.y1) >= 0
+      && skillA.indexOf('밑단 y ' + (all.y1 - zone.caption_pad_bottom) + ' · 가운데 x ' + all.posX) >= 0, all);
+    const v3 = fs.readFileSync(path.join(ROOT, 'docs', 'VIDEO_V3_TREND_STANDARD_v1.md'), 'utf8');
+    ok('길이·컷이 v3 문서와 같다', ['15~20초', '1.0~1.6초'].every((t) => v3.indexOf(t) >= 0 && skillA.indexOf(t) >= 0));
+    const linked = Array.from(new Set(Array.from(skillA.matchAll(/`((?:docs|seeds)\/[^`\s*]+\.(?:md|json))`/g)).map((m) => m[1])));
+    const gone = linked.filter((f) => !fs.existsSync(path.join(ROOT, f)));
+    ok('스킬이 가리키는 문서·시드가 모두 있다', linked.length >= 8 && gone.length === 0, gone);
+    const { lintBlog } = await import('file://' + path.join(ROOT, 'js', 'blogLint.js'));
+    const rules36 = JSON.parse(fs.readFileSync(path.join(ROOT, 'seeds', 'blog_lint_rules_2026w48.json'), 'utf8'));
+    const sample = (skillA.match(/^예\) `(.+)` \(/m) || [])[1] || '';
+    const title36 = lintBlog({ title: sample, body: '' }, rules36).items.filter((x) => /^title_/.test(x.id));
+    ok('스킬 예시 제목이 글 점검을 통과한다', title36.length === 2 && title36.every((x) => x.state === 'pass'), [sample, title36]);
+  } catch (err) {
+    ok('[36] 스킬 기준 시험', false, (err && err.stack) || err);
+  }
+
   console.log('\n' + (failed ? '❌ 실패 ' + failed + '건' : '✅ content-hub 시험 전부 통과'));
   process.exit(failed ? 1 : 0);
 })();
