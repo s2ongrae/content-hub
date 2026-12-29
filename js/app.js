@@ -2223,7 +2223,7 @@ async function openDetail(contentId, opts = {}) {
     if (m.place_name || m.blog_title) paintDetailTitle(m.place_name || m.blog_title, contentId);
     /* 발행 전 카드는 '작성본'이 먼저 보여야 한다 — 이 카드가 무슨 내용인지가 첫 질문이니까 */
     const wantDraft = DRAFTISH.indexOf(String(d.status || m.status || '')) >= 0;
-    let tab = opts === 'src' ? 'src' : opts === 'ana' ? 'ana' : opts === 'produce' ? 'produce' : (wantDraft ? 'draft' : 'ana');
+    let tab = opts === 'src' ? 'src' : opts === 'ana' ? 'ana' : opts === 'produce' ? 'produce' : (wantDraft || opts === 'ig_feed' ? 'draft' : 'ana');
 
     const paintTabs = () => {
       if (!tabBar) return;
@@ -2247,6 +2247,7 @@ async function openDetail(contentId, opts = {}) {
           detail: d,
           meta: m,
           toast,
+          channel: opts,   // 제작의 피드 화면에서 오면 피드 칸부터 연다
           allowed: brandChannels(m.brand || state.brand).map((c) => (c.key === 'feed' ? 'ig_feed' : c.key)),
           onNavigate: (hash) => { if (dlg.open) dlg.close(); location.hash = hash; },
           onChanged: () => {

@@ -446,8 +446,9 @@ export function applyToneToCues(cues, toneId) {
   });
 }
 
+/** hint 는 AI 에게만 가는 말, cover 는 피드 첫 장과 캡션에 그대로 찍히는 말이다(2026-12-29 분리). */
 export function defaultConcept() {
-  return { kind: 'review', tone: 'plain', hint: '' };
+  return { kind: 'review', tone: 'plain', hint: '', cover: '' };
 }
 
 /* ────────────────────────── 재료 ────────────────────────── */
@@ -865,7 +866,7 @@ export function buildFeedCards(input) {
   const cards = [
     {
       no: 1, type: 'cover', kicker: [dong, cat].filter(Boolean).join(' · ') || FILL, headline: place || FILL,
-      body: materials.concept.hint.trim() || '직접 가서 확인한 것만 적었습니다', photo: pick(0), role: '외관'
+      body: String(materials.concept.cover || '').trim() || '확인한 것만 적었습니다', photo: pick(0), role: '외관'
     },
     {
       no: 2, type: 'body', kicker: '가는 길 · 영업', headline: c.hours.trim() || FILL,
@@ -882,7 +883,7 @@ export function buildFeedCards(input) {
     },
     {
       no: 5, type: 'quote', kicker: '알아두면', headline: c.wait_time.trim() || FILL,
-      body: [c.wait_time.trim() ? '대기 ' + c.wait_time.trim() : '', materials.concept.hint.trim()].filter(Boolean).join(' · ') || FILL,
+      body: c.wait_time.trim() ? '대기 시간' : FILL,
       photo: pick(4), role: '분위기'
     },
     {
@@ -897,9 +898,8 @@ export function feedCaption(materials) {
   const m = normalizeMaterials(materials);
   const place = m.place.name.trim();
   const dong = m.content.region_dong.trim();
-  const kind = conceptKindLabel(m.concept.kind);
   const bits = [place ? '[' + (dong || '대전') + '] ' + place : FILL];
-  bits.push(m.concept.hint.trim() || kind + ' 다녀왔습니다. 확인한 것만 적었어요.');
+  bits.push(String(m.concept.cover || '').trim() || '확인한 것만 적었어요.');
   if (m.content.price_menu.trim()) bits.push('가격은 ' + (firstPrice(m.content.price_menu) || FILL) + '부터.');
   bits.push('자세한 건 사진 순서대로 보세요.');
   return bits.join(' ');

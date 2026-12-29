@@ -371,15 +371,14 @@ function renderFormat(main, ctx, format) {
   body.hidden = !openState.open;
   main.appendChild(panel);
 
-  paintMaterials(body, ctx, format, () => { summary.textContent = materialSummary(m); saveMaterials(); });
-
   /* ② 만들기 · 결과 */
   const out = h('div', { class: 'st-out' });
   const actions = h('div', { class: 'panel st-actions' }, h('h3', null, '만들기'));
   main.appendChild(actions);
   main.appendChild(out);
 
-  const ui = { out: out, actions: actions, refreshSummary: () => { summary.textContent = materialSummary(m); } };
+  const ui = { out: out, actions: actions, onMaterials: null, refreshSummary: () => { summary.textContent = materialSummary(m); } };
+  paintMaterials(body, ctx, format, () => { ui.refreshSummary(); saveMaterials(); if (ui.onMaterials) ui.onMaterials(); });
 
   if (format === 'blog') paintBlog(actions, out, ctx, ui);
   else if (format === 'feed') paintFeed(actions, out, ctx, ui);
@@ -603,7 +602,7 @@ function paintMaterials(host, ctx, format, onChange) {
   host.appendChild(cField('address', '주소', '대전 유성구 …'));
 
   /* ④ 컨셉 */
-  host.appendChild(sec('④', '컨셉', '톤 · 한 줄 지시 · 노하우가 AI 에게 갑니다'));
+  host.appendChild(sec('④', '컨셉', format === 'feed' ? '표지 한 줄은 첫 장과 캡션에, 유형은 해시태그에 들어갑니다' : '톤 · 한 줄 지시 · 노하우가 AI 에게 갑니다'));
   const kindRow = h('div', { class: 'st-chips' });
   CONCEPT_KINDS.forEach((k) => {
     const b = h('button', { class: 'st-chip' + (m.concept.kind === k.id ? ' on' : ''), type: 'button', text: k.label });
@@ -624,13 +623,20 @@ function paintMaterials(host, ctx, format, onChange) {
     });
     toneRow.appendChild(b);
   });
-  const hint = h('input', { class: 'input', placeholder: '예: 웃긴데 정보는 정확하게', value: m.concept.hint || '', autocomplete: 'off' });
-  hint.addEventListener('input', () => { m.concept.hint = hint.value; onDirty(); });
+  const kField = (key, label, ph) => {
+    const el = h('input', { class: 'input', placeholder: ph, value: m.concept[key] || '', autocomplete: 'off' });
+    el.addEventListener('input', () => { m.concept[key] = el.value; onDirty(); });
+    return h('label', { class: 'field' }, h('span', { class: 'field-label', text: label }), el);
+  };
   host.appendChild(h('div', { class: 'st-field-row' }, h('span', { class: 'field-label', text: '유형' }), kindRow));
-  host.appendChild(h('div', { class: 'st-field-row' }, h('span', { class: 'field-label', text: '톤' }), toneRow));
-  host.appendChild(h('p', { class: 'st-hint', text: '톤 → 목소리: 담백 rate +6% · 호들갑 rate +18%/pitch +6Hz/vol +10% · 충청도 아저씨 rate −4%/pitch −3Hz' }));
-  host.appendChild(h('label', { class: 'field' }, h('span', { class: 'field-label', text: '한 줄 지시' }), hint));
-  if (know.box) host.appendChild(know.box);
+  if (format === 'feed') {   // 피드 카드는 AI 없이 재료로만 그린다 — AI 에게 가는 칸을 보이면 카드에 찍힐 말로 읽힌다
+    host.appendChild(kField('cover', '표지 한 줄', '예: 고기 먹을 때 먼저 가는 집'));
+  } else {
+    host.appendChild(h('div', { class: 'st-field-row' }, h('span', { class: 'field-label', text: '톤' }), toneRow));
+    host.appendChild(h('p', { class: 'st-hint', text: '톤 → 목소리: 담백 rate +6% · 호들갑 rate +18%/pitch +6Hz/vol +10% · 충청도 아저씨 rate −4%/pitch −3Hz' }));
+    host.appendChild(kField('hint', '한 줄 지시', '예: 웃긴데 정보는 정확하게'));
+    host.appendChild(know.box);
+  }
 
   if (format === 'video') {
     const lenRow = h('div', { class: 'st-chips' });
@@ -1298,7 +1304,7 @@ function paintKit(out, ctx, kit, ui, draft) {
 }
 
 function copyTextBtn(h, text, toast, label) {
-  return h('button', { class: 'ghost-btn sm', type: 'button', text: '⧉ ' + (label || '복사'), onclick: () => copyText(text, toast, label) });
+  return h('button', { class: 'ghost-btn sm', type: 'button', text: '⧉ ' + (label || '복사'), onclick: () => copyText(typeof text === 'function' ? text() : text, toast, label) });
 }
 
 function downloadBtn(h, filename, text, toast) {
@@ -2049,16 +2055,21 @@ function paintRenderBox(out, ctx, rep, contentId) {
 function paintFeed(actions, out, ctx, ui) {
   const { h, toast } = ctx;
   const m = mem.materials;
-  const cards = buildFeedCards({ materials: m });
-  const caption = feedCaption(m) + '\n\n' + hashtagsOf(m).join(' ');
+  /* 재료는 이 화면에서도 바뀐다. 화면을 열 때 한 번만 만들어 두면 [채우기]가 찍힌 카드가 저장된다(2026-12-29) */
+  const cardsNow = () => buildFeedCards({ materials: m });
+  const captionNow = () => feedCaption(m) + '\n\n' + hashtagsOf(m).join(' ');
 
   actions.appendChild(h('p', { class: 'st-hint', text: '사진 → 1080×1350 카드 6장. 보정은 캔버스 필터로만(원본 파일은 그대로). PNG 로 내려받아 인스타에 직접 올립니다.' }));
   const saveAllBtn = h('button', { class: 'btn primary', type: 'button', text: '⬇ 카드 6장 PNG 저장', onclick: () => saveCards() });
   actions.appendChild(h('div', { class: 'row' },
     saveAllBtn,
-    copyTextBtn(h, caption, toast, '캡션·해시태그 복사')));
+    copyTextBtn(h, captionNow, toast, '캡션·해시태그 복사'),
+    h('button', {
+      class: 'ghost-btn sm', type: 'button', text: 'AI로 카드 글 쓰기',
+      onclick: () => { if (mem.cardId) ctx.openDetail(mem.cardId, 'ig_feed'); else toast('먼저 카드로 저장하세요', 'err'); }
+    })));
   // 5~8장을 순서대로 저장한다 — 아이폰·사파리가 여러 장을 막을 수 있어 폴백(카드마다 저장)을 함께 알린다.
-  actions.appendChild(h('p', { class: 'st-hint', id: 'st-card-save-hint', text: exportHintText(cards.length, { ios: isIosLike(uaText()) }) }));
+  actions.appendChild(h('p', { class: 'st-hint', id: 'st-card-save-hint', text: exportHintText(FEED_CARDS, { ios: isIosLike(uaText()) }) }));
 
   const filters = h('div', { class: 'st-chips' });
   FILTER_PRESETS.forEach((f) => {
@@ -2091,43 +2102,45 @@ function paintFeed(actions, out, ctx, ui) {
   const grid = h('div', { class: 'st-cards' });
   out.replaceChildren(h('div', { class: 'panel' }, h('h3', null, '카드 미리보기'), grid));
 
-  async function paintCards() {
-    grid.replaceChildren();
-    const theme = CARD_THEME[ctx.state.brand] || CARD_THEME.daejeon_youth;
-    await warmCardFonts();          // 폰트가 오기 전에 그리면 콜백 글꼴로 곱는다(2026-11-28)
-    for (let ci = 0; ci < cards.length; ci += 1) {
-      const card = cards[ci];
-      const photo = (m.photos || []).find((p) => p.name === card.photo);
-      const bank = photo ? mem.photos[photo.id] : null;
-      const url = bank && bank.previewUrl ? bank.previewUrl : '';
-      const img = url ? await loadImageSafe(url) : null;
-      const canvas = drawCard(card, img, cardDrawOpts(ctx, ci, cards.length));
-      const holder = h('div', { class: 'st-card' },
-        canvas || h('div', { class: 'st-card-fallback', text: '카드를 그리지 못했습니다' }),
-        h('span', { class: 'st-card-cap', text: '0' + card.no + ' ' + card.kicker + ' — ' + card.headline }),
-        h('button', { class: 'ghost-btn sm st-card-save', type: 'button', text: '저장', onclick: () => saveOneCard(card, ci) }),
-        photopeaCardLink(card, ctx));
-      grid.appendChild(holder);
-    }
-  }
-  /** 카드 그리기 공통 옵션 — 타입·번호·전체 장수를 함께 넘겨 4타입 배치와 '01/06' 카운터를 맞춘다. */
-  function cardDrawOpts(ctx2, ci, total) {
-    return {
-      theme: CARD_THEME[ctx2.state.brand] || CARD_THEME.daejeon_youth,
-      filter: mem.feedFilter, brandName: ctx2.BRANDS[ctx2.state.brand].name,
-      watermark: mem.watermark, brand: ctx2.state.brand, index: ci, total: total, type: (cards[ci] && cards[ci].type) || ''
-    };
-  }
-  paintCards();
-
-  /** 카드 한 장만 저장 — 여러 장 저장이 막힐 때 쓰는 폴백. */
-  async function saveOneCard(card, ci) {
+  const photoOf = async (card) => {
     const photo = (m.photos || []).find((p) => p.name === card.photo);
     const bank = photo ? mem.photos[photo.id] : null;
-    const img = bank && bank.previewUrl ? await loadImageSafe(bank.previewUrl) : null;
-    const canvas = drawCard(card, img, cardDrawOpts(ctx, cards.indexOf(card) >= 0 ? cards.indexOf(card) : (ci || 0), cards.length));
+    return bank && bank.previewUrl ? loadImageSafe(bank.previewUrl) : null;
+  };
+  const cardDrawOpts = (ci, total) => ({
+    theme: CARD_THEME[ctx.state.brand] || CARD_THEME.daejeon_youth,
+    filter: mem.feedFilter, brandName: ctx.BRANDS[ctx.state.brand].name,
+    watermark: mem.watermark, brand: ctx.state.brand, index: ci, total: total
+  });
+
+  let paintNo = 0;
+  async function paintCards() {
+    const no = ++paintNo;
+    const cards = cardsNow();
+    const made = [];
+    await warmCardFonts();          // 폰트가 오기 전에 그리면 폴백 글꼴로 굽는다(2026-11-28)
+    for (let ci = 0; ci < cards.length; ci += 1) {
+      const card = cards[ci];
+      const img = await photoOf(card);
+      if (no !== paintNo) return;   // 그 사이 재료나 보정이 또 바뀌었다 — 새로 그리는 쪽에 맡긴다
+      made.push(h('div', { class: 'st-card' },
+        drawCard(card, img, cardDrawOpts(ci, cards.length)) || h('div', { class: 'st-card-fallback', text: '카드를 그리지 못했습니다' }),
+        h('span', { class: 'st-card-cap', text: '0' + card.no + ' ' + card.kicker + ' — ' + card.headline }),
+        h('button', { class: 'ghost-btn sm st-card-save', type: 'button', text: '저장', onclick: () => saveOneCard(ci) }),
+        photopeaCardLink(card, ctx)));
+    }
+    if (no === paintNo) grid.replaceChildren(...made);
+  }
+  paintCards();
+  let paintTimer = 0;
+  ui.onMaterials = () => { clearTimeout(paintTimer); paintTimer = setTimeout(paintCards, 250); };   // 글자마다 6장을 그리지 않게
+
+  /** 카드 한 장만 저장 — 여러 장 저장이 막힐 때 쓰는 폴백. */
+  async function saveOneCard(ci) {
+    const cards = cardsNow();
+    const canvas = drawCard(cards[ci], await photoOf(cards[ci]), cardDrawOpts(ci, cards.length));
     const blob = canvas ? await canvasToPng(canvas) : null;
-    const name = cardFileName(m.place.name, card.no);
+    const name = cardFileName(m.place.name, cards[ci].no);
     if (blob && downloadBlob(blob, name)) toast(name + ' 저장을 시작했습니다', 'ok');
     else toast('카드를 내려받지 못했습니다 — 브라우저를 확인하세요', 'err');
   }
@@ -2137,19 +2150,15 @@ function paintFeed(actions, out, ctx, ui) {
   async function saveCards() {
     if (savingCards) return;
     savingCards = true;
+    const cards = cardsNow();
     const label = saveAllBtn ? saveAllBtn.textContent : '';
     if (saveAllBtn) { saveAllBtn.disabled = true; saveAllBtn.textContent = exportProgressText(1, cards.length); }
     let res = null;
     try {
-      const theme = CARD_THEME[ctx.state.brand] || CARD_THEME.daejeon_youth;
       res = await saveCardsInOrder({
         cards: cards.map((card) => Object.assign({}, card, { name: cardFileName(m.place.name, card.no) })),
-        render: async (card) => {
-          const photo = (m.photos || []).find((p) => p.name === card.photo);
-          const bank = photo ? mem.photos[photo.id] : null;
-          const img = bank && bank.previewUrl ? await loadImageSafe(bank.previewUrl) : null;
-          const ci = Math.max(0, cards.indexOf(card));
-          const canvas = drawCard(card, img, cardDrawOpts(ctx, ci, cards.length));
+        render: async (card, ci) => {
+          const canvas = drawCard(card, await photoOf(card), cardDrawOpts(ci, cards.length));
           return canvas ? canvasToPng(canvas) : null;
         },
         save: (blob, name) => downloadBlob(blob, name),

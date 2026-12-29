@@ -28,7 +28,7 @@
 | 사진 | `payload.studio.media[]` + 드라이브 `ContentHubOS_Uploads/<content_id>/` | jpg·jpeg·png·webp · 장당 10MB · 카드당 25장 · 올리기 전 장변 2048px·JPEG 0.85 (`js/uploadVideo.js preparePhoto`) |
 | 장소 | `payload.studio.place` | 링크는 저장만(크롤링 없음) |
 | 내용 | `payload.studio.content` | 메모는 **원문**(AI 가 고치지 않음) |
-| 컨셉 | `payload.studio.concept` · `payload.studio.knowhow` | 유형 3 · 톤 3 · 한 줄 지시 · 노하우(블로그·영상, `docs/KNOWHOW_v1.md`) |
+| 컨셉 | `payload.studio.concept` · `payload.studio.knowhow` | 유형 3 · 톤 3 · 한 줄 지시 · 노하우(블로그·영상, `docs/KNOWHOW_v1.md`) · 표지 한 줄(피드) |
 
 - 기기에는 브랜드별 `localStorage('contenthub.studio.v1.<brand>')` 로 메타만 남긴다(Blob 은 못 넣는다 — 새로고침하면 미리보기만 사라지고 '올리기 필요'로 표시).
 - 미리보기는 **로컬 ObjectURL** 만. 드라이브는 비공개라 `<img src>` 로 못 쓴다(CSP `img-src 'self' data: blob:`).
@@ -40,6 +40,13 @@
 - `localStorage('contenthub.studio.saved.<brand>')` = 카드에 마지막으로 담은 재료의 지문(`materialStamp`). 지금 재료와 다르면 "아직 카드에 안 담았어요"를 보이고, 비우거나 다른 카드를 열기 전에 묻는다.
 - 재료 칸을 늘리면 `studioMaterials` 와 `materialsFromStudio` 양쪽에 넣는다. 한쪽만 넣으면 카드를 다시 열 때 그 값이 사라진다.
 - 담는 사이 브랜드를 바꾸면 저장을 멈춘다(두 트랙이 섞이지 않게). 시험은 `test/run.js [38]`.
+
+### 피드 카드에 찍히는 말 (2026-12-29)
+
+- **왜**: AI 에게 주는 한 줄 지시가 첫 장·다섯째 장·캡션에 그대로 찍혔다. 상품 화면이 자동으로 넣는 지시문("상품 링크 숏폼 — 확인된 사실만")도 표지에 나왔다.
+- 피드 화면은 AI 를 부르지 않는다. 그래서 톤·한 줄 지시·노하우 칸을 감추고 `concept.cover`(표지 한 줄)만 받아 첫 장과 캡션에 넣는다. 비어 있으면 "확인한 것만 적었습니다"로 채운다. 다녀왔는지는 우리가 모르므로 쓰지 않는다.
+- 미리보기·PNG·캡션 복사는 그 순간의 재료로 만든다. 전에는 화면을 열 때 한 번만 만들어서, 재료를 적고 바로 저장하면 `[채우기]`가 찍힌 카드가 나왔다.
+- 글까지 AI 에게 맡기려면 [AI로 카드 글 쓰기]로 카드 상세의 피드 칸을 연다(`docs/IG_CARD_NEWS_v1.md`). 시험은 `test/run.js [40]`.
 
 ## 3. 사진 자동 배치
 
@@ -72,7 +79,7 @@
 studio
 ├ meta {format, updated_at}
 ├ place {name, naver_url, kakao_url}
-├ concept {kind, tone, hint, hint_user}   ← hint 는 AI 에게 갈 말(한 줄 지시 / 노하우 / 톤), hint_user 는 내가 쓴 한 줄(2026-12-29)
+├ concept {kind, tone, hint, hint_user, cover}   ← hint 는 AI 에게 갈 말(한 줄 지시 / 노하우 / 톤), hint_user 는 내가 쓴 한 줄, cover 는 피드 표지 한 줄(2026-12-29)
 ├ knowhow {blog:[번호], video:[번호]}   ← 사람이 고른 것만. 없으면 자동으로 고른다
 ├ content {memo, hours, closed_days, price_menu, parking, wait_time, tel, address, region_dong, category}
 ├ media [{name, kind:'photo', role, order, caption, memo?, uploaded:false?}]   ← uploaded 는 못 올린 사진에만

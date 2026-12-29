@@ -210,12 +210,12 @@ export function draftSection(ctx) {
   const chans = CHANNELS.filter((c) => !allowed || allowed.indexOf(c.key) >= 0);
   const skipped = (c) => meta[c.st] === 'SKIPPED';
 
-  /* 기본 채널: 내용이 있는 첫 채널 → 없으면 열려 있는 첫 채널 */
+  /* 기본 채널: 부른 화면이 정한 채널 → 내용이 있는 첫 채널 → 열려 있는 첫 채널 */
   const withBody = chans.filter((c) => {
     const doc = docOf(payload, c.key);
     return doc && (bodyOf(doc) || String(doc.title || '').trim());
   });
-  let cur = (withBody[0] || chans.find((c) => !skipped(c)) || chans[0] || CHANNELS[0]).key;
+  let cur = (chans.find((c) => c.key === ctx.channel) || withBody[0] || chans.find((c) => !skipped(c)) || chans[0] || CHANNELS[0]).key;
 
   const wrap = h('section', { class: 'draft' });
   const lastReject = String(payload.reject_reason || '').trim();
