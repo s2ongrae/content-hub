@@ -90,7 +90,7 @@ function aiTonePanel(h, r) {
 }
 
 /** 블로그 본문 후보 — 채널마다 부르는 이름이 다르다(body·script·caption·text). */
-function blogBodyOf(doc) {
+export function blogBodyOf(doc) {
   if (!doc || typeof doc !== 'object') return '';
   for (const k of ['body', 'script', 'caption', 'text', 'description']) {
     if (typeof doc[k] === 'string' && doc[k].trim()) return doc[k];
@@ -99,7 +99,7 @@ function blogBodyOf(doc) {
 }
 
 /** 카드 payload 에 남은 사진 수 — studio.media → media → photos 순. 배열이 아예 없으면 null(모르는 값은 비워 둔다). */
-function photoCountOf(payload) {
+export function photoCountOf(payload) {
   const p = payload || {};
   const blog = (p.blog && typeof p.blog === 'object') ? p.blog : {};
   const lists = [p.studio && p.studio.media, p.media, p.photos, blog.photos];
