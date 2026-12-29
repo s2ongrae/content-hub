@@ -9,7 +9,7 @@
 |---|---|---|---|---|
 | `gas/AiBrief.gs` | 시트 원문을 120자씩 압축해 **하루 1줄 요약**(`AI_Brief` 시트) | `gemini-4-hydrogen`, `gemini-3.8-flash` | 80콜 | 야간 |
 | `gas/IgCardDraft.gs` | `ig_feed_status='queued'` 카드의 **카드뉴스 초안**(슬라이드·캡션·해시태그) | 같음(기본 `gemini-3.8-flash`) | 12콜 | 02:30 |
-| `gas/AiReview.gs` | 승인·검수 화면의 **원고 의견**(2026-12-29, 사람이 누를 때만) | `gemini-4-hydrogen` | 위 80콜에 포함 | 없음 |
+| `gas/AiReview.gs` | 승인·검수 화면의 **원고 의견**(2026-12-29, 사람이 누를 때만) | `gemini-4-hydrogen`, 늦거나 붐비면 `gemini-3.8-flash` | 위 80콜에 포함 | 없음 |
 | `hub-agent` | **없음** — Gemini API 를 부르지 않습니다. `GEMINI_CONTEXT.md` 는 노트북 규칙 파일 이름일 뿐입니다. 단 노트북의 **`agy` 엔진**(제미나이 작업)은 **계정 OAuth(구독)** 로 붙고 API 키를 쓰지 않습니다 — `GEMINI_API_KEY` 를 노트북 환경에 두면 안 됩니다(hub-agent `AGENTS.md`). | — | — | — |
 
 두 GAS 모듈 모두 `UrlFetchApp` 으로 `generativelanguage.googleapis.com/v1beta/models/<model>:generateContent` 를 직접 부르고,

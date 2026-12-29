@@ -10,6 +10,9 @@
  */
 
 const AI_REVIEW_MODEL_ = 'gemini-4-hydrogen';
+/** 앞 모델이 붐비거나 답이 늦으면 다음 모델로 한 번 더. 둘 다 무료 티어. 화면은 90초를 기다리므로 합쳐서 그 안에 끝낸다. */
+const AI_REVIEW_MODELS_ = [AI_REVIEW_MODEL_, 'gemini-3.8-flash'];
+const AI_REVIEW_TIMEOUT_SEC_ = 32;
 const AI_REVIEW_MAX_CHARS_ = 6000;
 const AI_REVIEW_CACHE_TTL_SEC_ = 21600;   // 같은 글을 다시 누르면 6시간 동안 호출 없이 같은 답
 
@@ -47,10 +50,18 @@ function handleAiReviewRun_(ss, payload) {
 
   if (props.getProperty('GEMINI_EXHAUSTED_' + dayCompact) === '1') return empty('SKIPPED_429');
 
-  aiBriefConsumeBudget_(dayCompact);
-  const res = geminiCall_(AI_REVIEW_MODEL_, prompt, apiKey);
-  if (!res.ok) {
+  let res = null;
+  for (let i = 0; i < AI_REVIEW_MODELS_.length; i += 1) {
+    const startedMs = nowMs_();
+    aiBriefConsumeBudget_(dayCompact);
+    res = geminiCall_(AI_REVIEW_MODELS_[i], prompt, apiKey, { timeoutSeconds: AI_REVIEW_TIMEOUT_SEC_, maxAttempts: 1 });
+    if (res.ok) break;
     aiBriefRefundBudget_(dayCompact);
+    // 원고·키는 남기지 않는다. 왜 실패했는지 '실행' 화면에서 볼 수 있게 숫자만 적는다.
+    console.log('ai_review ' + AI_REVIEW_MODELS_[i] + ' ' + res.status + ' http=' + res.httpCode + ' ' + (nowMs_() - startedMs) + 'ms');
+    if (res.status === 'SKIPPED_429') break;   // 한도는 모델을 바꿔 돌아가지 않는다
+  }
+  if (!res.ok) {
     if (res.status !== 'SKIPPED_429') return empty('ERROR');
     if (res.quota === 'RATE') return empty('RATE_LIMITED');   // 잠깐 몰린 것이면 하루를 잠그지 않는다
     props.setProperty('GEMINI_EXHAUSTED_' + dayCompact, '1');
