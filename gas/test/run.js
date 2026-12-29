@@ -3704,6 +3704,21 @@ console.log('\n[BS] 오늘의 블로그 제목 10 (gas/BlogSeo.gs)');
     ok2(!A.env.props.get('GEMINI_EXHAUSTED_' + ym), 'AI 의견: 잠깐 몰림은 하루를 잠그지 않는다');
     eq3(String(A.env.props.get('AI_BRIEF_CNT_' + ym)), '0', 'AI 의견: 실패한 호출은 상한에서 돌려준다');
 
+    // 앞 모델이 늦거나 붐비면 다음 무료 모델로 한 번만 더 (2026-12-29 화면 90초 초과)
+    [{ throw: 'Timeout' }, { code: 503, body: '{}' }].forEach((bad) => {
+      const at = A.env.fetched.length;
+      const slow = Object.assign({}, doc, { body: doc.body + ' 늦음 ' + at });
+      A.env.setFetchReply((url) => (url.indexOf('gemini-4-hydrogen') >= 0 ? bad : sampleReply('두 번째 모델 답', 90)));
+      eq3(run(A.ctx, 'handleAiReviewRun_', null, slow).verdict, '두 번째 모델 답', 'AI 의견: 앞 모델이 실패하면 다음 모델이 답한다');
+      eq3(A.env.fetched.length - at, 2, 'AI 의견: 모델마다 한 번씩만 부른다');
+      const sent = A.env.fetched[at];
+      eq3(sent.opts.timeoutSeconds + '|' + sent.body.generationConfig.thinkingConfig.thinkingLevel, '32|LOW', 'AI 의견: 기다리는 시간과 생각 수준을 정해 보낸다');
+    });
+    const cntBefore = String(A.env.props.get('AI_BRIEF_CNT_' + ym));
+    A.env.setFetchReply({ throw: 'Timeout' });
+    eq3(run(A.ctx, 'handleAiReviewRun_', null, doc).status, 'ERROR', 'AI 의견: 둘 다 늦으면 기다리게 두지 않고 알린다');
+    eq3(String(A.env.props.get('AI_BRIEF_CNT_' + ym)), cntBefore, 'AI 의견: 둘 다 실패하면 상한을 모두 돌려준다');
+
     A.env.setFetchReply(sampleReply('사실이 구체적이에요', 90));
     const before = A.env.fetched.length;
     const res = run(A.ctx, 'handleAiReviewRun_', null, doc);
