@@ -67,6 +67,7 @@
 - 계정 비밀번호·쿠키·2FA 코드는 앱도 서버도 저장하지 않는다(서버가 `ERR_SENSITIVE_FIELD`로 거부). 캡차·2FA·로그인 만료는 `NEEDS_HUMAN`으로 격리해 사람이 처리.
 - 토큰 유출 의심 시 운영 패널의 **토큰 회전** 1회(이전 토큰 즉시 무효).
 - 광고·협찬 표기와 AI 활용 표시는 끄지 않는다(네이버 클립 챌린지 정산 조건).
+- 흩어진 금지선 한 장 요약: [`docs/GUARDRAILS_v1.md`](docs/GUARDRAILS_v1.md) (0원·유료 API 차단 · 비밀 금지 · 외부 계정 로그인 금지 · ffmpeg-skill 3.14.1 핀).
 
 ## 5. 시리즈·시드 (상세 `docs/rules/series.md`)
 
@@ -84,6 +85,11 @@
 ## 8. 검증 (상세 `docs/rules/verify.md`)
 
 - 푸시 전에 `node test/run.js` · `node gas/test/run.js` · `node tools/analytics/test/run.js` 세 개가 전부 통과해야 한다(CI 와 같음).
+- **한 줄 verify(2026-12-31)** — 저장소 루트에서 이 한 줄을 돌려 종료 코드 0을 확인한다:
+  ```
+  node test/run.js && node gas/test/run.js && node tools/analytics/test/run.js && python3 tools/render_series_pack.py --out /tmp/check.md && python3 -m json.tool seeds/series_pack_2026w47.json >/dev/null
+  ```
+  보고에는 돌린 명령과 결과를 첨부하고, 못 돌린 것은 못 돌렸다고 적는다. PowerShell 5.1 은 `&&` 가 없으니 명령을 하나씩 돌린다.
 - 확인하지 못한 것은 보고에 그대로 적는다.
 
 ## 9. 코드를 고칠 때 자주 나는 사고
