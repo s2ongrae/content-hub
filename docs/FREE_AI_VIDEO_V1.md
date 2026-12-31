@@ -96,3 +96,4 @@ unsharp=3:3:0.5:3:3:0.0,fps=30
 - 정적 호스팅에서 Flow 를 자동 조작하는 것 — Flow 는 로그인·브라우저 세션 기반이고 이용약관상 자동화 대상이 아니다.
 - 한 번에 긴 영상 — 무료 한도는 짧은 컷 전용이다. 긴 영상은 지금처럼 촬영본으로 만든다.
 - AI 클립에 소리·자막을 직접 넣기 — 한글이 깨진다. 자막·내레이션은 렌더가 붙인다.
+- **ffmpeg-skill 업그레이드(2026-12-31 실측)** — v5.6.6 은 `scripts/` 계층이 없고 `probe` 가 `src/probe.rs` 로 바뀌어 `hub-agent` `render.js`·`render-smoke.js` 와 비호환이다. `tools/video/install_video_skills.sh` 는 **3.14.1 핀 유지**, 업그레이드는 hub-agent 동시 수정 PR 로만([`GUARDRAILS_v1.md`](GUARDRAILS_v1.md) §4).

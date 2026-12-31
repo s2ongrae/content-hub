@@ -7,6 +7,12 @@
 # 이미 있는 스킬은 덮어쓰기 전에 ~/.claude/skills-backup-<시각>/ 으로 옮긴다(스킬 폴더 밖이라 목록에 중복으로 안 잡힌다).
 #
 # 검증 이력(2026-11-19, 회사 PC): 설치 전 npm 패키지·저장소 스크립트에서 설치 훅·네트워크 호출 없음 확인.
+#
+# 버전 핀 유지 (2026-12-31 실측) — kajisho5/ffmpeg-skill v5.x(v5.6.6)는 Python `scripts/` 계층(probe.py·_contract.py·fit.py 등)을
+#   제거하고 probe 를 `src/probe.rs` 로 바꿔서, hub-agent `notebook-agent/lib/render.js`·`render-smoke.js` 와 비호환이다
+#   (스크립트만 올리면 노트북 렌더가 통째로 실패하고 아래 [3] `_contract.py doctor` 스모크도 없다).
+#   → FFMPEG_SKILL_VERSION="3.14.1" 핀을 유지한다. 업그레이드는 hub-agent `render.js`·`render-smoke.js` 를 함께 고치는
+#     동시 수정 PR 로만 한다. 이 파일의 핀 값만 혼자 올리지 않는다 (docs/GUARDRAILS_v1.md §4).
 set -euo pipefail
 
 FFMPEG_SKILL_VERSION="3.14.1"          # kajisho5/ffmpeg-skill (MIT)
