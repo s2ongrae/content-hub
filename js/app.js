@@ -10,22 +10,26 @@ import { api, ApiError, loadConfig, saveConfig, clearToken } from './api.js';
 import { maskToken } from './tokenMask.js?v=20261206a';
 import { copyButton } from './clipboard.js?v=20261126a';
 import { friendlyError, errorPanel, withBusy } from './uiState.js?v=20261126a';
-import { QuickApproveView } from './quickApprove.js?v=20261218a';
+import { QuickApproveView, approveQueue } from './quickApprove.js?v=20261229b';
 import { renderSeriesView } from './seriesView.js?v=20261223a';
-import { renderPerfView, loadMetrics, kstToday } from './perfView.js?v=20261216a';
+import { renderPerfView, loadMetrics, kstToday } from './perfView.js?v=20261229a';
 import { renderPostView } from './postView.js?v=20261216a';
 import { trackChannelsOf } from './trackChannels.js?v=20261216a';
-import { renderLintView } from './lintView.js?v=20261127c';
+import { renderLintView } from './lintView.js?v=20261229a';
 import { loadDaangnSeed } from './daangnView.js?v=20261123k';
 import { getAnalytics } from './analyticsView.js?v=20261216a';
 import { channelRows, cardTotals, compact, daangnWarnings, daangnGoal } from './cardPerf.js?v=20261216a';
 import { renderCreateView } from './create-view.js?v=20261217b';
-import { renderCreateStudio } from './createStudio.js?v=20261223a';
+import { renderCreateStudio } from './createStudio.js?v=20261229a';
+import { renderKnowhow } from './knowhowView.js?v=20261229a';
 import { mountSeasonCard } from './seasonView.js?v=20261207a';
-import { renderProductView } from './productView.js?v=20261223a';
-import { renderBlogView, loadBlogStats } from './blogView.js?v=20261216a';
-import { draftSection, draftPreview } from './draftView.js?v=20261216a';
-import { produceSection } from './produceView.js?v=20261223a';
+import { renderProductView } from './productView.js?v=20261229a';
+import { renderBlogView, loadBlogStats } from './blogView.js?v=20261229a';
+import { draftSection, draftPreview, inBatches, metaLabel } from './draftView.js?v=20261229b';
+import { loadLintRules } from './blogLint.js?v=20261127c';
+import { VIDEO_CHECKLIST, PASS_SCORE, evaluateReview, checklistScore, reviewItems, reviewChannelOf, autoChecks, manuscriptView, aiOpinionBox } from './reviewCheck.js?v=20261229b';
+import { todayRows, briefLine } from './todayPanel.js?v=20261229b';
+import { produceSection } from './produceView.js?v=20261229a';
 import { buildThreadsDraft, THREADS_MAX } from './threadsPost.js?v=20261215a';
 import {
   LINK_CHANNELS, LINK_LABEL, parseLinkText, identifyChannel, matchesChannel,
@@ -45,7 +49,9 @@ const STATUS_LABEL = {
   REVIEW: '검수 대기', READY: '발행 준비',
   PUBLISHING: '발행 중', PUBLISHED: '일부 발행', LINKED: '발행 완료',
   NEEDS_HUMAN: '직접 확인', PARTIAL_FAIL: '일부 실패',
-  PENDING: '대기', UPLOADED: '올림', DONE: '완료', SKIPPED: '건너뜀', FAILED: '실패'
+  PENDING: '대기', UPLOADED: '올림', DONE: '완료', SKIPPED: '건너뜀', FAILED: '실패',
+  /* 피드 카드뉴스 초안(gas/IgCardDraft.gs) — 원본 자료 탭에 영어 값이 그대로 보였다(2026-12-29) */
+  queued: '대기', drafting: '만드는 중', draft_ready: '초안 완료', human_approved: '승인'
 };
 const statusLabel = (s) => STATUS_LABEL[s] || s || '-';
 
@@ -68,10 +74,9 @@ const CHECKLIST = [
   { id: 'fact', label: '가격 · 영업시간 등 팩트 확인(영수증/방문)', w: 12 },
   { id: 'ai', label: 'AI 문체 흔적 없음(문장 길이 균일·과장 없음)', w: 10 },
   { id: 'disclosure', label: '협찬 · 광고 표기(해당 시)', w: 8 },
-  { id: 'human', label: '내가 직접 읽고 판단했다 (human_reviewed)', w: 10 }
+  { id: 'human', label: '내가 직접 읽고 판단했다', w: 10 }
 ];
 
-const KNOWNOW_KEY = 'contenthub.knowhow.v1';
 
 /* ────────────────────────── 상태 ────────────────────────── */
 
@@ -85,6 +90,7 @@ const state = {
   search: '',
   reviewId: null,
   checklist: {},
+  brief: null,
   loading: false,
   quick: null,
   metrics: [],
@@ -450,7 +456,7 @@ async function loadHealth() {
 }
 
 function updateApproveBadge() {
-  const n = state.contents.filter((c) => c.status === 'REVIEW').length;
+  const n = approveQueue(state.contents.filter((c) => c.status === 'REVIEW'), state.contents).length;
   const pill = $('#btn-approve-badge');
   $('#approve-count').textContent = String(n);
   pill.hidden = n === 0;
@@ -552,7 +558,7 @@ function renderRoute() {
   if (moreTab) moreTab.classList.toggle('is-active', MORE_ROUTES.indexOf(tabRoute) >= 0);
   const main = $('#main');
   clear(main);
-  const ctx = { h, state, api, toast, friendlyError, banner, pageHead, relTime, BRANDS, brandChannels, channelLabel, channelState, channelIcon, CHANNELS, statusLabel, renderRoute, openDetail };
+  const ctx = { h, state, api, toast, friendlyError, banner, pageHead, relTime, BRANDS, brandChannels, channelLabel, channelState, channelIcon, CHANNELS, statusLabel, renderRoute, applyBrand, openDetail };
   const view = {
     board: renderBoard,
     approve: renderApprove,
@@ -567,7 +573,7 @@ function renderRoute() {
     blog: (main) => renderBlogView(main, ctx),
     lint: (main) => renderLintView(main, ctx) || null,
     series: (main) => renderSeriesView(main, { h, state, toast, friendlyError }),
-    knowhow: renderKnowHow,
+    knowhow: (main) => renderKnowhow(main, ctx),
     ops: renderOps
   }[routeRoot] || renderBoard;
   const maybe = view(main);
@@ -626,7 +632,7 @@ function renderBoard(main) {
   main.appendChild(pageHead(
     `${brand.emoji} ${brand.name}`,
     brand.channels + ' · ' + state.contents.length + '건',
-    h('button', { class: 'btn sm primary', type: 'button', title: '제작 스튜디오에서 사진·이야기로 새 콘텐츠를 만듭니다', onclick: () => { location.hash = '#/create'; }, text: '＋ 새 콘텐츠' })
+    h('button', { class: 'btn sm primary', type: 'button', title: '제작 스튜디오에서 사진·이야기로 새 콘텐츠를 만듭니다', onclick: () => { location.hash = '#/create?new=1'; }, text: '＋ 새 콘텐츠' })
   ));
 
   const search = h('input', {
@@ -661,15 +667,18 @@ function renderBoard(main) {
       h('p', { class: 'hint', text: '관리 → 초기 세팅을 한 번 돌리면 첫 문장 형식·키워드가 채워지고 2주치 초안 10건이 생깁니다.' }),
       h('div', { class: 'row', style: 'margin-top:10px' },
         h('button', { class: 'btn sm', type: 'button', text: '관리 열기', onclick: () => { location.hash = '#/ops'; } }),
-        h('button', { class: 'btn sm primary', type: 'button', text: '＋ 새 콘텐츠', onclick: () => { location.hash = '#/create'; } }))));
+        h('button', { class: 'btn sm primary', type: 'button', text: '＋ 새 콘텐츠', onclick: () => { location.hash = '#/create?new=1'; } }))));
     return;
   }
+
+  main.appendChild(todayPanel());
 
   const boardHost = h('div', { class: 'board', id: 'board' });
   main.appendChild(boardHost);
   paintBoard();
   /* 초안류 카드의 본문 첫 줄은 상세(payload)에만 있다 — 읽어 오면 그 카드만 다시 그린다 */
-  loadDrafts(state.contents).then((n) => { if (n) paintBoard(); });
+  repaintDrafts = paintBoard;   // 읽는 도중 보드가 다시 그려지면 새 보드를 갱신한다
+  loadDrafts(state.contents);
 
   function paintBoard() {
     const q = state.search.trim().toLowerCase();
@@ -722,40 +731,85 @@ function renderBoard(main) {
   }
 }
 
+/**
+ * 오늘 할 일 (2026-12-29) — 보드에 흩어진 '내가 눌러야 넘어가는 카드'를 한 줄씩 모은다.
+ * 밤에 만든 AI 요약이 서버에 있으면 맨 아래 한 줄로 붙인다. 할 일도 요약도 없으면 자리를 차지하지 않는다.
+ */
+function todayPanel() {
+  const host = h('section', { class: 'panel today', hidden: true });
+  const paint = () => {
+    clear(host);
+    const rows = todayRows(state.contents, (item) => {
+      try { return !auditLinks(item, item.brand || state.brand).complete; } catch (e) { return false; }
+    });
+    const line = briefLine(state.brief, kstToday());
+    host.hidden = !rows.length && !line;
+    if (host.hidden) return;
+    host.appendChild(h('h3', null, '오늘 할 일'));
+    const list = h('div', { class: 'today-list' });
+    host.appendChild(list);
+    rows.forEach((r) => list.appendChild(h('button', {
+      class: 'today-row', type: 'button',
+      onclick: () => {
+        if (r.hash) { location.hash = r.hash; return; }
+        if (r.id) { openDetail(r.id); return; }
+        const col = Array.from(document.querySelectorAll('#board .col')).find((c) => {
+          const t = c.querySelector('h2');
+          return t && t.textContent === r.col;
+        });
+        if (col) col.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }, h('span', { text: r.text }), h('b', { text: r.count + '건' }))));
+    if (line) host.appendChild(h('p', { class: 'hint today-ai', text: 'AI 요약 · ' + line }));
+  };
+  paint();
+  state.paintToday = paint;   // 보드는 새로고침마다 다시 그려진다 — 요약이 늦게 와도 지금 떠 있는 칸에 적는다
+  if (state.brief == null && api.configured) {
+    state.brief = {};   // 세션에 한 번만 묻는다. 서버에 없으면 조용히 넘어간다.
+    api.aiBriefLatest().then((res) => {
+      state.brief = (res && res.data) || {};
+      state.paintToday();
+    }).catch(() => { /* 요약은 덤이다 — 실패해도 할 일은 그대로 보인다 */ });
+  }
+  return host;
+}
+
 /* ── 작성본 미리보기 캐시 ────────────────────────────────────────
    list_contents 는 제목·상태만 준다. 초안·확인 중 카드의 '무슨 내용인지'는
    get_content_detail 의 payload 에만 있어서, 그 카드들만 따로 읽어 카드에 첫 줄을 붙인다.
-   (초안 칸이 3~4장이라 호출도 3~4번 — 목록 전체를 읽지는 않는다.) */
+   (서버가 몰리지 않게 몇 장씩 나눠 읽고, 읽는 대로 화면에 채운다.) */
 const DRAFTISH = ['DRAFT', 'DRAFTING', 'GENERATING', 'REVIEW', 'EDITING'];
-const draftCache = new Map();   // content_id → {text, empty, chars} | 'loading'
+const draftCache = new Map();   // content_id → {text, empty, chars} | {failed:true} | 'loading'
+let repaintDrafts = null;
 
 function draftLine(item) {
   if (DRAFTISH.indexOf(item.status) < 0) return null;
   const c = draftCache.get(item.content_id);
   if (c === 'loading' || c == null) return h('p', { class: 'cc-excerpt waiting', text: '작성본 확인 중…' });
+  if (c.failed) return h('p', { class: 'cc-excerpt none', text: '작성본을 못 읽었어요 — 눌러서 확인' });
   if (c.empty) return h('p', { class: 'cc-excerpt none', text: c.titleOnly ? '제목만 있고 본문은 비어 있어요 — 눌러서 붙여넣기' : '본문 아직 없어요 — 눌러서 붙여넣기' });
+  if (item.status === 'EDITING' && c.reject) return h('p', { class: 'cc-excerpt', text: '고칠 점: ' + c.reject });
   return h('p', { class: 'cc-excerpt', text: c.text });
 }
 
-/** 초안류 카드의 본문을 읽어 캐시에 넣는다. 새로 읽은 장수를 돌려준다. */
+/** 초안류 카드의 본문을 전부 읽어 캐시에 넣는다. 못 읽은 카드는 다음에 다시 시도한다. */
 async function loadDrafts(items) {
-  const targets = items
-    .filter((it) => DRAFTISH.indexOf(it.status) >= 0 && !draftCache.has(it.content_id))
-    .slice(0, 8);
-  if (!targets.length) return 0;
+  const targets = items.filter((it) => {
+    if (DRAFTISH.indexOf(it.status) < 0) return false;
+    const c = draftCache.get(it.content_id);
+    return !c || c.failed === true;
+  });
+  if (!targets.length) return;
   targets.forEach((it) => draftCache.set(it.content_id, 'loading'));
-  let got = 0;
-  await Promise.all(targets.map(async (it) => {
+  await inBatches(targets, 5, async (it) => {
     try {
       const res = await api.getContentDetail(it.content_id);
       const d = res.data || {};
       draftCache.set(it.content_id, draftPreview(d.payload));
-      got++;
     } catch (e) {
-      draftCache.delete(it.content_id);   // 실패한 카드는 다음 새로고침에 다시 시도
+      draftCache.set(it.content_id, { failed: true });
     }
-  }));
-  return got;
+  }, () => { if (repaintDrafts) repaintDrafts(); });
 }
 
 function contentCard(item) {
@@ -772,8 +826,8 @@ function contentCard(item) {
     cardLinkBadge(item),
     perfBadge(item),
     h('div', { class: 'cc-meta3' },
-      item.region_dong ? h('span', { text: item.region_dong }) : null,
-      item.category ? h('span', { text: item.category }) : null,
+      metaLabel(item.region_dong) ? h('span', { text: metaLabel(item.region_dong) }) : null,
+      metaLabel(item.category) ? h('span', { text: metaLabel(item.category) }) : null,
       h('span', { text: 'v' + (item.version || 1) }),
       h('span', { text: '수정 ' + relTime(item.updated_at) })));
 }
@@ -841,7 +895,10 @@ function renderApprove(main) {
   if (state.quick) state.quick.unmount();
   state.quick = new QuickApproveView(host, {
     toast,
-    onChanged: () => { refresh().then(() => { if (state.route === 'approve') return; }); }
+    focusId: (/[?&]id=([\w-]+)/.exec(location.hash) || [])[1],
+    others: () => state.contents,
+    onOpenReview: (id) => { state.reviewId = id; location.hash = '#/review'; },
+    onChanged: () => { draftCache.clear(); refresh().then(() => { if (state.route === 'approve') return; }); }
   });
   state.quick.mount().then(() => {
     // 승인 후 카드 목록과 보드가 어긋나지 않게 배경 동기화
@@ -926,7 +983,8 @@ function renderCapture(main) {
         h('p', { class: 'hint', text: d.pipeline_mode === 'ONE_STAGE_SHORTFORM'
           ? '이 브랜드는 쇼츠·릴스만 올리면 끝입니다(블로그·클립은 건너뜀).'
           : '올리는 순서: 쇼츠·릴스·클립 → 블로그(영상 넣기) → 쇼츠·릴스 고정댓글에 블로그 링크 달기' }),
-        h('p', { class: 'hint', text: '사진과 원고는 다음 단계에서 이 카드에 붙습니다.' })));
+        h('div', { class: 'row', style: 'margin-top:10px' },
+          h('button', { class: 'btn sm primary', type: 'button', text: '이어서 제작하기', title: '이 카드에 사진·이야기를 넣습니다', onclick: () => { location.hash = '#/create?card=' + encodeURIComponent(d.content_id); } }))));
       form.reset();
       await refresh();
       toast('카드를 만들었어요 · ' + d.content_id, 'ok');
@@ -1008,9 +1066,17 @@ function reviewPanel(item) {
     h('dt', { text: '주제 묶음' }), h('dd', { text: item.cluster_id || '-' }),
     h('dt', { text: '채널' }), h('dd', { text: `블로그 ${channelLabel(item.blog_status)} · 쇼츠 ${channelLabel(item.shorts_status)} · 릴스 ${channelLabel(item.reels_status)} · 클립 ${channelLabel(item.clip_status)}` })));
 
+  const isVideo = reviewChannelOf(item) !== 'naver_blog';
+  const list = isVideo ? VIDEO_CHECKLIST : CHECKLIST;
+  const checked = state.checklist[item.content_id] || (state.checklist[item.content_id] = {});
+  let loaded = null;   // { review, version }
+
+  const manuscript = h('div', { class: 'review-text' }, h('p', { class: 'hint', text: '원고를 읽고 있어요…' }));
+  panel.appendChild(manuscript);
+
   const scoreEl = h('strong', { text: '0' });
   const bar = h('i');
-  const wrap = h('div', { style: 'margin-bottom:10px' },
+  const wrap = h('div', { style: 'margin:14px 0 10px' },
     h('div', { class: 'row', style: 'margin-bottom:6px' },
       h('span', { class: 'field-label', style: 'margin:0', text: '발행 전 체크리스트' }),
       h('span', { class: 'spacer' }),
@@ -1018,74 +1084,74 @@ function reviewPanel(item) {
     h('div', { class: 'scorebar' }, bar));
 
   const itemsHost = h('div');
-  const checked = state.checklist[item.content_id] || (state.checklist[item.content_id] = {});
-  CHECKLIST.forEach((c) => {
-    const box = h('input', { type: 'checkbox' });
-    box.checked = !!checked[c.id];
-    if (c.id === 'human') box.checked = checked[c.id] !== false;
-    box.addEventListener('change', () => {
-      checked[c.id] = box.checked;
-      recalc();
+  function paintItems(auto) {
+    clear(itemsHost);
+    list.forEach((c) => {
+      const box = h('input', { type: 'checkbox' });
+      box.checked = checked[c.id] === true;
+      box.addEventListener('change', () => { checked[c.id] = box.checked; recalc(); });
+      itemsHost.appendChild(h('label', { class: 'check-item' }, box,
+        h('span', { class: 'ci-label', text: c.label + (auto && auto[c.id] ? ' · 자동으로 확인했어요' : '') }),
+        h('span', { class: 'ci-weight', text: '+' + c.w })));
     });
-    itemsHost.appendChild(h('label', { class: 'check-item' }, box,
-      h('span', { class: 'ci-label', text: c.label }), h('span', { class: 'ci-weight', text: '+' + c.w })));
-  });
+  }
 
-  function calc() {
-    return CHECKLIST.reduce((sum, c) => {
-      if (c.id === 'human') return sum + (checked.human !== false ? c.w : 0);
-      return sum + (checked[c.id] ? c.w : 0);
-    }, 0);
+  /** 넘길 수 없는 이유. 점수 부족은 사람이 칸을 채워 풀 수 있지만 빈 본문·빈칸 [ ] 은 원고를 고쳐야 풀린다. */
+  function blockReason() {
+    if (!loaded) return '원고를 아직 읽지 못했어요';
+    if (!loaded.review.body.trim()) return loaded.review.blockers[0];
+    if (loaded.review.slots) return '채워야 할 빈칸이 ' + loaded.review.slots + '곳 남았어요';
+    if (checked.human !== true) return '직접 읽었는지 확인해 주세요';
+    if (checklistScore(list, checked) < PASS_SCORE) return PASS_SCORE + '점이 안 돼요. 체크리스트를 더 확인해 주세요';
+    return '';
   }
   function recalc() {
-    const s = calc();
+    const s = checklistScore(list, checked);
     scoreEl.textContent = String(s);
-    scoreEl.style.color = s >= 80 ? 'var(--ok)' : 'var(--warn)';
+    scoreEl.style.color = s >= PASS_SCORE ? 'var(--ok)' : 'var(--warn)';
     bar.style.width = Math.min(100, s) + '%';
   }
 
-  const approveBtn = h('button', { class: 'btn primary', type: 'button', text: '80점 통과 → 발행 준비' });
+  const APPROVE_TEXT = '80점 통과 → 발행 준비';
+  const approveBtn = h('button', { class: 'btn primary', type: 'button', text: APPROVE_TEXT });
   const rejectBtn = h('button', { class: 'ghost-btn danger', type: 'button', text: '다시 쓰기' });
 
   approveBtn.addEventListener('click', async () => {
-    const score = calc();
-    if (score < 80) { toast('80점 미만입니다. 체크리스트를 더 확인하세요.', 'err'); return; }
+    const why = blockReason();
+    if (why) { toast(why, 'err'); return; }
+    const score = checklistScore(list, checked);
     approveBtn.disabled = true;
     approveBtn.textContent = '넘기는 중…';
     try {
-      await api.recordChecklist({
-        content_id: item.content_id,
-        brand: item.brand,
-        target_channel: item.blog_status === 'SKIPPED' ? 'youtube_shorts' : 'naver_blog',
-        total_score: score,
-        human_reviewed: true,
-        reviewer: 'web-admin',
-        items: CHECKLIST.reduce((o, c) => { o[c.id] = !!checked[c.id]; return o; }, {})
-      });
-      await api.updateContent({
-        content_id: item.content_id,
-        expected_version: item.version,
-        status: 'READY',
-        target_channel: item.blog_status === 'SKIPPED' ? 'youtube_shorts' : 'naver_blog'
+      await api.quickApprove(item.content_id, {
+        channel: loaded.review.channel,
+        score,
+        items: list.reduce((o, c) => { o[c.id] = checked[c.id] === true; return o; }, {}),
+        expectedVersion: loaded.version
       });
       toast('발행 준비로 넘겼어요 · ' + score + '점', 'ok');
+      delete state.checklist[item.content_id];
       state.reviewId = null;
       await refresh();
       renderRoute();
     } catch (err) {
       toast(friendlyError(err), 'err');
+      if (err && err.code === 'ERR_VERSION_CONFLICT') load();   // 바뀐 원고를 다시 읽게 한다
     } finally {
       approveBtn.disabled = false;
-      approveBtn.textContent = '80점 통과 → 발행 준비';
+      approveBtn.textContent = APPROVE_TEXT;
     }
   });
 
   rejectBtn.addEventListener('click', async () => {
-    const reason = prompt('어떤 점을 고칠까요?') || '대표님 다시 쓰기';
+    const asked = prompt('어떤 점을 고칠까요?');
+    if (asked === null) return;
     rejectBtn.disabled = true;
     try {
-      await api.quickReject(item.content_id, reason);
-      toast('다시 쓰기로 돌렸어요', 'ok');
+      await api.quickReject(item.content_id, String(asked).trim());
+      toast('다시 쓰기로 돌렸어요. 현황의 "검수·수정" 칸에 있어요', 'ok');
+      draftCache.delete(item.content_id);
+      delete state.checklist[item.content_id];
       state.reviewId = null;
       await refresh();
       renderRoute();
@@ -1096,118 +1162,37 @@ function reviewPanel(item) {
     }
   });
 
+  async function load() {
+    try {
+      const res = await Promise.all([api.getContentDetail(item.content_id), loadLintRules()]);
+      const d = (res[0] && res[0].data) || {};
+      const review = evaluateReview(item, d.payload, res[1]);
+      if (loaded && loaded.version !== d.version) checked.human = false;   // 바뀐 글은 다시 읽어야 한다
+      loaded = { review, version: d.version };
+      const auto = autoChecks(review);
+      Object.keys(auto).forEach((k) => { if (auto[k] && checked[k] === undefined) checked[k] = true; });
+      clear(manuscript);
+      if (review.score != null) manuscript.appendChild(h('p', { class: 'hint', text: '글 점검 점수 ' + review.score + '점. 아래 체크리스트는 직접 읽고 채웁니다.' }));
+      manuscript.appendChild(manuscriptView(review, { byChecklist: true }));
+      if (review.body.trim()) manuscript.appendChild(aiOpinionBox(() => api.aiReviewRun(review), friendlyError));
+      paintItems(auto);
+      recalc();
+    } catch (err) {
+      clear(manuscript);
+      manuscript.appendChild(errorPanel(h, err, { title: '원고를 불러오지 못했어요', onRetry: load }));
+    }
+  }
+
   panel.appendChild(wrap);
   panel.appendChild(itemsHost);
   panel.appendChild(h('div', { class: 'row end', style: 'margin-top:14px' }, rejectBtn, approveBtn));
   panel.appendChild(h('p', { class: 'hint', style: 'margin-top:10px',
-    text: '넘길 수 있는 기준: 체크 80점 이상 + 내가 직접 읽고 확인. 통과하지 못하면 서버가 막습니다.' }));
+    text: '넘길 수 있는 기준: 체크 80점 이상 + 내가 직접 읽고 확인. 본문에 빈칸 [ ] 이 남아 있으면 넘어가지 않습니다.' }));
 
+  paintItems();
   recalc();
+  load();
   return panel;
-}
-
-/* ────────────────────────── 노하우 · 벤치마크 ────────────────────────── */
-
-function readKnowhow() {
-  try { return JSON.parse(localStorage.getItem(KNOWNOW_KEY)) || []; } catch (e) { return []; }
-}
-function writeKnowhow(list) {
-  localStorage.setItem(KNOWNOW_KEY, JSON.stringify(list.slice(0, 200)));
-}
-
-function renderKnowHow(main) {
-  main.appendChild(pageHead('노하우', '잘 된 글·영상의 비결을 적어 두면 다음 원고에 씁니다'));
-
-  const form = h('form', { class: 'panel' });
-  const title = h('input', { type: 'text', placeholder: '예: 첫 3초에 결론부터', autocomplete: 'off' });
-  const url = h('input', { type: 'url', placeholder: 'https:// (원문 링크, 선택)', autocomplete: 'off' });
-  const tags = h('input', { type: 'text', placeholder: '태그: 첫 문장, 자막, 썸네일', autocomplete: 'off' });
-  const memo = h('textarea', { placeholder: '왜 먹혔는지 / 무엇을 따라 할지 한두 줄' });
-
-  form.appendChild(h('h3', null, '노하우 적기'));
-  form.appendChild(h('label', { class: 'field' }, h('span', { class: 'field-label', text: '제목 *' }), title));
-  const g = h('div', { class: 'form-grid two' });
-  g.appendChild(h('label', { class: 'field' }, h('span', { class: 'field-label', text: '원문 링크' }), url));
-  g.appendChild(h('label', { class: 'field' }, h('span', { class: 'field-label', text: '태그' }), tags));
-  form.appendChild(g);
-  form.appendChild(h('label', { class: 'field' }, h('span', { class: 'field-label', text: '메모' }), memo));
-  form.appendChild(h('button', { class: 'btn primary', type: 'submit', text: '노하우에 추가' }));
-
-  form.addEventListener('submit', (ev) => {
-    ev.preventDefault();
-    const t = title.value.trim();
-    if (!t) { title.focus(); return; }
-    const list = readKnowhow();
-    list.unshift({
-      id: 'KH-' + Date.now(),
-      brand: state.brand,
-      title: t,
-      url: url.value.trim(),
-      tags: tags.value.split(',').map((s) => s.trim()).filter(Boolean),
-      memo: memo.value.trim(),
-      at: new Date().toISOString()
-    });
-    writeKnowhow(list);
-    form.reset();
-    renderRoute();
-    toast('노하우에 추가했어요', 'ok');
-  });
-  main.appendChild(form);
-
-  const list = readKnowhow();
-  const panel = h('div', { class: 'panel' },
-    h('h3', null, '적어 둔 노하우', h('span', { class: 'tag', text: String(list.length) })),
-    h('p', { class: 'hint', text: '지금은 이 브라우저에만 저장됩니다. 아래 "내보내기"로 파일을 받아 두면 기획 자료로 따로 보관할 수 있어요.' }));
-
-  if (!list.length) {
-    /* 카드 안의 점선 박스(중첩 카드) 대신 한 줄 안내 — 2026-11-30 nested-cards 해소 */
-    panel.appendChild(h('p', { class: 'empty-line', text: '아직 없습니다. 잘 된 글 하나를 골라 "왜 먹혔는지"부터 적어 보세요.' }));
-  } else {
-    /* 카드 안 목록은 구분선 줄로 — 카드가 아니라 같은 카드의 줄들이다(nested-cards 해소) */
-    const wrap = h('div', { class: 'list list-plain' });
-    list.forEach((k) => {
-      wrap.appendChild(h('div', { class: 'lrow' },
-        h('div', { class: 'l-main' },
-          h('div', { class: 'l-title', text: k.title }),
-          h('div', { class: 'l-sub', text: [BRANDS[k.brand] ? BRANDS[k.brand].name : k.brand, k.tags.join(' · '), relTime(k.at)].filter(Boolean).join(' · ') }),
-          k.memo ? h('div', { class: 'l-sub', style: 'white-space:normal;color:var(--tx-2)', text: k.memo }) : null),
-        h('div', { class: 'l-side' },
-          h('button', { class: 'ghost-btn sm', type: 'button', text: '삭제', onclick: () => {
-            writeKnowhow(readKnowhow().filter((x) => x.id !== k.id));
-            renderRoute();
-          } }))));
-    });
-    panel.appendChild(wrap);
-  }
-
-  panel.appendChild(h('div', { class: 'row', style: 'margin-top:12px' },
-    h('button', { class: 'ghost-btn', type: 'button', text: '⬇ 파일로 내보내기', onclick: () => exportKnowhow() })));
-  main.appendChild(panel);
-}
-
-function exportKnowhow() {
-  const list = readKnowhow();
-  if (!list.length) { toast('내보낼 노하우가 없습니다', 'err'); return; }
-  const payload = {
-    exported_at: new Date().toISOString(),
-    brand: state.brand,
-    note: '이 브랜드에서 적어 둔 노하우 목록입니다.',
-    items: list.filter((k) => k.brand === state.brand).map((k) => ({
-      brand: k.brand,
-      source_type: 'MANUAL_NOTE',
-      source_url: k.url,
-      source_title: k.title,
-      raw_content: k.memo,
-      tags: k.tags,
-      collected_at: k.at
-    }))
-  };
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-  const a = h('a', { href: URL.createObjectURL(blob), download: `knowhow_${state.brand}_${new Date().toISOString().slice(0, 10)}.json` });
-  document.body.appendChild(a);
-  a.click();
-  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-  toast('JSON 파일로 내보냈습니다', 'ok');
 }
 
 /* ────────────────────────── 운영 ────────────────────────── */
@@ -2179,7 +2164,18 @@ function detailActionButtons(contentId, d, m, dlg) {
       onclick: async (e) => {
         e.target.disabled = true;
         try {
-          await api.quickApprove(contentId, { channel: m.blog_status === 'SKIPPED' ? 'youtube_shorts' : 'naver_blog' });
+          /* 2026-12-29 — 여기서도 실제 점수로만 넘긴다. 못 넘기거나 영상이면 검수 화면에서 이유와 확인 칸을 보여 준다 */
+          const review = evaluateReview(Object.assign({}, m, { content_id: contentId }), d.payload, await loadLintRules());
+          if (review.kind === 'video' || review.blockers.length) {
+            if (review.blockers.length) toast(review.blockers[0], 'err');
+            state.reviewId = contentId;
+            dlg.close();
+            location.hash = '#/review';
+            return;
+          }
+          await api.quickApprove(contentId, {
+            channel: review.channel, score: review.score, items: reviewItems(review), expectedVersion: d.version
+          });
           toast('발행 준비로 넘겼어요', 'ok');
           state.reviewId = null;
           dlg.close();
@@ -2227,7 +2223,7 @@ async function openDetail(contentId, opts = {}) {
     if (m.place_name || m.blog_title) paintDetailTitle(m.place_name || m.blog_title, contentId);
     /* 발행 전 카드는 '작성본'이 먼저 보여야 한다 — 이 카드가 무슨 내용인지가 첫 질문이니까 */
     const wantDraft = DRAFTISH.indexOf(String(d.status || m.status || '')) >= 0;
-    let tab = opts === 'src' ? 'src' : opts === 'ana' ? 'ana' : opts === 'produce' ? 'produce' : (wantDraft ? 'draft' : 'ana');
+    let tab = opts === 'src' ? 'src' : opts === 'ana' ? 'ana' : opts === 'produce' ? 'produce' : (wantDraft || opts === 'ig_feed' ? 'draft' : 'ana');
 
     const paintTabs = () => {
       if (!tabBar) return;
@@ -2251,7 +2247,9 @@ async function openDetail(contentId, opts = {}) {
           detail: d,
           meta: m,
           toast,
+          channel: opts,   // 제작의 피드 화면에서 오면 피드 칸부터 연다
           allowed: brandChannels(m.brand || state.brand).map((c) => (c.key === 'feed' ? 'ig_feed' : c.key)),
+          onNavigate: (hash) => { if (dlg.open) dlg.close(); location.hash = hash; },
           onChanged: () => {
             draftCache.delete(contentId);
             refresh().then(() => { if (state.route === 'board') renderRoute(); });

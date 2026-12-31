@@ -345,7 +345,7 @@ function seoList(h, ctx, rows, data) {
     const go = () => {
       const seed = makeSeoSeed(r, data.axes, data.day);
       if (seed) putSeoSeed(seed);
-      location.hash = '#/create/blog';
+      location.hash = '#/create/blog?new=1';   // 앞 글의 재료·카드에 이어 쓰지 않게 새로 시작한다
       toast('이 제목으로 초안을 시작합니다 — 사진·메모를 넣으면 2줄 호흡 초안이 나와요', 'ok');
     };
     const titleBtn = h('button', { class: 'seo-title', type: 'button', text: r.title, onclick: go });

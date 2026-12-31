@@ -22,7 +22,7 @@ import { renderChannelView } from './channelView.js?v=20261216a';
 import { renderDiagnosisPanel } from './perfDiagnosis.js?v=20261216a';
 import { trackChannelsOf } from './trackChannels.js?v=20261216a';
 import { friendlyError, isDeployGap, withBusy } from './uiState.js?v=20261126a';
-import { statsGapBadge } from './blogView.js?v=20261216a';
+import { statsGapBadge } from './blogView.js?v=20261229a';
 
 const PERF_CHANNELS = ['blog', 'shorts', 'reels', 'clip', 'daangn'];
 const CH_LABEL = { blog: '블로그', shorts: '쇼츠', reels: '릴스', clip: '클립', daangn: '당근' };

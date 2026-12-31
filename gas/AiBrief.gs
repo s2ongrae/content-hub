@@ -822,7 +822,10 @@ function aiBriefRefundBudget_(dayCompact) {
 /**
  * Gemini REST API 단일 호출기 (x-goog-api-key 헤더 사용, 429 즉시 중단, 5xx 2초 후 1회 재시도)
  */
-function geminiCall_(model, prompt, apiKey) {
+function geminiCall_(model, prompt, apiKey, opts) {
+  // 답 하나를 기다리는 시간(기본 60초)과 시도 횟수. UrlFetchApp 기본값은 6분이라 구글이 붐비면 화면이 먼저 끊긴다.
+  const timeoutSeconds = (opts && opts.timeoutSeconds) || 60;
+  const maxAttempts = (opts && opts.maxAttempts) || 2;
   const url = 'https://generativelanguage.googleapis.com/v1beta/models/' +
     encodeURIComponent(model) + ':generateContent';
 
@@ -830,7 +833,8 @@ function geminiCall_(model, prompt, apiKey) {
     contents: [{ role: 'user', parts: [{ text: prompt }] }],
     generationConfig: {
       temperature: 0.2,
-      maxOutputTokens: 800,
+      maxOutputTokens: 2048,                       // 생각 토큰도 여기서 함께 센다
+      thinkingConfig: { thinkingLevel: 'LOW' },    // 짧은 요약·의견이라 기본값(high/medium)은 느리기만 하다
       responseMimeType: 'application/json',
       responseSchema: {
         type: 'OBJECT',
@@ -850,19 +854,20 @@ function geminiCall_(model, prompt, apiKey) {
     contentType: 'application/json',
     payload: JSON.stringify(body),
     headers: { 'x-goog-api-key': apiKey },
+    timeoutSeconds: timeoutSeconds,
     muteHttpExceptions: true
   };
 
   let lastHttpCode = 0;
 
-  for (let attempt = 1; attempt <= 2; attempt += 1) {
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     let res = null;
     try {
       geminiThrottle_(PropertiesService.getScriptProperties());   // 무료 티어 RPM 보호 — 호출 사이 최소 간격
       res = UrlFetchApp.fetch(url, options);
     } catch (netErr) {
       lastHttpCode = 0;
-      if (attempt === 1) {
+      if (attempt < maxAttempts) {
         Utilities.sleep(2000);
         continue;
       }
@@ -899,7 +904,7 @@ function geminiCall_(model, prompt, apiKey) {
     }
 
     // 5xx 서버 오류만 2초 백오프 후 1회 재시도
-    if (code >= 500 && attempt === 1) {
+    if (code >= 500 && attempt < maxAttempts) {
       Utilities.sleep(2000);
       continue;
     }

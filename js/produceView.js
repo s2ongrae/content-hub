@@ -34,7 +34,7 @@ import {
   KARAOKE_SCALE_CHOICES, VOICE_CLEAR_CHOICES
 } from './produceLogic.js?v=20261223a';
 import { analyzeSrt, textHash } from './srtRules.js?v=20261127c';
-import { readStudio, mergeFormat } from './studioLogic.js?v=20261130d';
+import { readStudio, mergeFormat } from './studioLogic.js?v=20261229a';
 import { TEMPLATE_IDS, TEMPLATE_LABELS, templateHint, HOOK_POSITIONS, HOOK_HOLDS, DEFAULT_HOOK_POS, DEFAULT_HOOK_HOLD, checkHookForm, HOOK_QUESTION } from './videoTemplate.js?v=20261126c';
 import { designPanel } from './designView.js?v=20261223a';
 import { timelinePanel } from './timelineView.js?v=20261130d';

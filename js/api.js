@@ -193,7 +193,12 @@ export class ContentHubApi {
 
   listContents(filters = {}) { return this.post('list_contents', filters); }
 
-  getContentDetail(contentId) { return this.post('get_content_detail', { content_id: contentId }); }
+  /** 카드 한 장. 서버가 내용을 못 읽으면 payload._error 로 온다 — 빈 카드로 알고 저장하면 있던 글을 지우므로 실패로 돌린다(2026-12-29). */
+  async getContentDetail(contentId) {
+    const res = await this.post('get_content_detail', { content_id: contentId });
+    if (((res.data || {}).payload || {})._error) throw new ApiError('ERR_PAYLOAD_READ', '카드 내용을 읽지 못했어요. 잠시 뒤 다시 열어 주세요.', {}, 500);
+    return res;
+  }
 
   createContent(data, action) {
     return this.post('create_content', data, action ? action.key : null);
@@ -258,13 +263,24 @@ export class ContentHubApi {
 
   /* ---------------- 모바일 10초 승인 ---------------- */
 
-  /** 승인: 검수 기록(Checklist_Runs) + READY 승격을 버튼 1회로 */
+  /**
+   * 승인: 검수 기록(Checklist_Runs) + READY 승격을 버튼 1회로.
+   * 점수는 화면이 실제로 매긴 값만 받는다(2026-12-29 — 예전에는 빠지면 88점을 지어 보냈다).
+   * opts.expectedVersion 을 주면 '읽은 그 원고'가 맞을 때만 승인한다.
+   */
   async quickApprove(contentId, opts = {}) {
+    const score = Number(opts.score);
+    if (opts.score == null || !Number.isFinite(score)) {
+      throw new ApiError('ERR_TOS_REVIEW_REQUIRED', '원고 점수가 없어 승인할 수 없습니다.');
+    }
     const action = this.createAction('approve');
     const channel = opts.channel || 'naver_blog';
-    const score = opts.score != null ? opts.score : 88;
+    const detail = await this.getContentDetail(contentId);
+    if (opts.expectedVersion != null && Number(detail.data.version) !== Number(opts.expectedVersion)) {
+      throw new ApiError('ERR_VERSION_CONFLICT', '읽는 사이에 원고가 바뀌었습니다.');
+    }
 
-    // 1) 사람 검수 기록 — 이 버튼을 누른 것 자체가 human_reviewed
+    // 1) 사람 검수 기록 — 원고를 보고 이 버튼을 누른 것이 human_reviewed
     await this.post('record_checklist', {
       content_id: contentId,
       target_channel: channel,
@@ -274,29 +290,40 @@ export class ContentHubApi {
       items: opts.items || {}
     }, newIdempotencyKey('checklist'));
 
-    // 2) READY 승격 (버전은 최신값을 다시 읽어 온다)
-    const detail = await this.getContentDetail(contentId);
+    // 2) READY 승격
     const res = await this.post('update_content', {
       content_id: contentId,
       expected_version: detail.data.version,
       status: 'READY',
-      target_channel: channel
+      target_channel: channel,
+      patch: { reject_reason: '' }   // 고칠 점은 해결됐다
     }, action.key, { timeoutMs: opts.timeoutMs || this.timeoutMs });
     action.done = true;
     return res;
   }
 
+  /** 다시 쓰기 — 사유를 남기고 '수정 중'으로 옮긴다(REVIEW 에 두면 승인 목록에 그대로 다시 나온다). */
   async quickReject(contentId, reason, opts = {}) {
     const detail = await this.getContentDetail(contentId);
     return this.post('update_content', {
       content_id: contentId,
       expected_version: detail.data.version,
-      status: 'REVIEW',
+      status: 'EDITING',
       patch: {
-        reject_reason: reason || '대표님 반려',
+        reject_reason: reason || '다시 쓰기',
         rejected_at: new Date().toISOString()
       }
     }, newIdempotencyKey('reject'), { timeoutMs: opts.timeoutMs || this.timeoutMs });
+  }
+
+  /* ---------------- AI 읽을거리 (gas/AiBrief.gs · gas/AiReview.gs) ---------------- */
+
+  /** 밤에 만든 운영 요약 한 줄. 없으면 found:false. */
+  aiBriefLatest() { return this.post('ai_brief_latest', { only_ok: true }); }
+
+  /** 원고 한 편에 대한 AI 의견 — 사람이 버튼을 누를 때만 부른다. */
+  aiReviewRun(review) {
+    return this.post('ai_review_run', { title: review.title, body: review.body, kind: review.kind }, null, { timeoutMs: 90000 });
   }
 
   /* ---------------- 인스타 피드 카드뉴스 초안 (gas/IgCardDraft.gs) ---------------- */

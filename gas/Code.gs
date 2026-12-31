@@ -289,11 +289,16 @@ const M1_HANDLERS = {
   ai_brief_run: handleAiBriefRun_,
   ai_brief_latest: handleAiBriefLatest_,
   ai_brief_budget: handleAiBriefBudget_,
+  // 원고 AI 의견 (2026-12-29) — gas/AiReview.gs
+  ai_review_run: handleAiReviewRun_,
   // 오늘의 블로그 제목 10 (2026-11-21) — gas/BlogSeo.gs
   blog_seo_titles: handleBlogSeoTitles_,
   // 인스타 피드 카드뉴스 초안 (2026-11-26) — gas/IgCardDraft.gs
   ig_card_draft_run: handleIgCardDraftRun_,
-  ig_card_review: handleIgCardReview_
+  ig_card_review: handleIgCardReview_,
+  // 노하우 (2026-12-29) — gas/Knowhow.gs
+  list_knowhow: handleListKnowhow_,
+  save_knowhow: handleSaveKnowhow_
 };
 
 function handleHealth_(ss, payload) {
@@ -556,11 +561,7 @@ function handleUpdateContent_(ss, payload, ctx) {
   }
 
   // payload 갱신 (file_id 재사용 — 새 파일을 만들지 않는다)
-  let doc = null;
-  try {
-    doc = fileId ? JSON.parse(DriveApp.getFileById(fileId).getBlob().getDataAsString()) : {};
-  } catch (err) { doc = {}; }
-  doc = doc || {};
+  let doc = fileId ? readPayloadFile_(fileId) : {};
   doc.version = currentVersion + 1;
   doc.updated_at = formatKstIso_(new Date());
   if (payload.patch && typeof payload.patch === 'object') {
@@ -631,7 +632,8 @@ function handleRecordChecklist_(ss, payload, ctx) {
   const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(String);
   const runId = 'CHK-' + Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMMddHHmmss')
     + '-' + Math.floor(100 + Math.random() * 900);
-  const score = Number(payload.total_score != null ? payload.total_score : 88);
+  // 점수·검수 표시가 빠진 요청은 통과로 치지 않는다(2026-12-29 — 예전에는 88점·검수함으로 채웠다)
+  const score = Number(payload.total_score) || 0;
   const rowObj = {
     run_id: runId,
     brand: payload.brand || ctx.brand || '',
@@ -640,7 +642,7 @@ function handleRecordChecklist_(ss, payload, ctx) {
     total_score: score,
     passed: score >= 80,
     items_result_json: JSON.stringify(payload.items || {}),
-    human_reviewed: payload.human_reviewed !== false,
+    human_reviewed: payload.human_reviewed === true,
     ai_disclosure_checked: payload.ai_disclosure_checked !== false,
     reviewer: payload.reviewer || ctx.clientId || 'user',
     checked_at: formatKstIso_(new Date())
@@ -814,6 +816,15 @@ function writePayload_(brand, contentId, doc) {
     return f.getId();
   }
   return folder.createFile(name, json, MimeType.PLAIN_TEXT).getId();
+}
+
+/** 고쳐 쓸 카드 내용을 읽는다. 못 읽으면 멈춘다 — 빈 카드로 치고 저장하면 그 카드의 글·재료가 모두 지워진다(2026-12-29). */
+function readPayloadFile_(fileId) {
+  try {
+    return JSON.parse(DriveApp.getFileById(fileId).getBlob().getDataAsString() || '{}') || {};
+  } catch (err) {
+    throw createAppError_('ERR_PAYLOAD_READ', '카드 내용을 읽지 못해 저장을 멈췄어요. 지워진 것은 없으니 잠시 뒤 다시 눌러 주세요.');
+  }
 }
 
 function writePayloadToFile_(fileId, doc) {

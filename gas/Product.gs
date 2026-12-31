@@ -49,6 +49,13 @@ function productUnescape_(s) {
     .replace(/&amp;/g, '&');
 }
 
+/** JSON-LD category 는 글자·객체·목록이 섞여 온다 — 객체는 name 만 쓴다. */
+function productCategory_(v) {
+  if (Array.isArray(v)) return v.map(productCategory_).filter(Boolean).join(' > ');
+  if (v && typeof v === 'object') return String(v.name || '').trim();
+  return String(v || '').trim();
+}
+
 /**
  * HTML → 사실표. 순수 함수(시험이 이걸 부른다).
  * 우선순위: JSON-LD Product → og → DOM(가격·평점·리뷰).
@@ -70,7 +77,7 @@ function productParseHtml_(html, baseUrl) {
       const type = String(o['@type'] || '');
       if (type.indexOf('Product') < 0) continue;
       if (!facts.name) facts.name = String(o.name || '').trim();
-      if (!facts.category) facts.category = String(o.category || '').trim();
+      if (!facts.category) facts.category = productCategory_(o.category);
       if (!facts.brand && o.brand) facts.brand = String(o.brand.name || o.brand || '').trim();
       const offer = Array.isArray(o.offers) ? (o.offers[0] || {}) : (o.offers || {});
       if (facts.price === null && offer.price !== undefined) facts.price = productNumber_(offer.price);

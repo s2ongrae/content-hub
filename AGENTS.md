@@ -44,6 +44,7 @@
 6. **배포 절차** — 프론트를 고치면 `index.html`의 `js/app.js?v=`(날짜+글자)와 `#build-label`을 올려 PR 로 올린다. 병합되면 배포된다(Pages 캐시 최대 10분). 같은 모듈을 부르는 `?v=` 는 어디서나 같은 값(`test/run.js [31]`).
    `gas/`는 붙여넣기 후 **새 버전 배포**까지 해야 반영.
 7. **화면을 바꿨으면 폰(360·390px)·PC(1400px)에서 직접 확인**한 뒤 "됐다"고 말한다.
+   **verify 결과 없이 완료라고 말하지 않는다** — `CLAUDE.md` §8 의 한 줄 verify 명령 1회 결과가 없으면 '됐다·끝났다'고 하지 않는다. 보고에는 돌린 명령과 결과(못 돌린 것은 못 돌린 이유)를 적는다. 금지선 한 장: `docs/GUARDRAILS_v1.md`.
 8. **폰에서 가로 스크롤을 만들지 않는다** — 보드는 ≤699px에서 상태별 세로 스택, 시리즈 제목은 여러 줄 허용. 표는 좁은 화면에서 글자를 줄이거나 줄바꿈한다.
 9. **화면 문구는 쉬운 한국어** — 내부 코드값(DRAFT·REVIEW·READY·PUBLISHED·LINKED·NEEDS_HUMAN)은 시트·GAS에 그대로 두고,
    화면에는 `STATUS_LABEL`(app.js)로 옮긴 말만 보여 준다. '역삽입·payload·훅·콜드스타트·무결성·쿼터·인제스트·린터·메타' 같은 말은 화면에 남기지 않는다
@@ -80,7 +81,7 @@
 
 ## 공통 에이전트 규칙 및 스킬 참고 (Antigravity)
 
-- **시작·종료**: 작업 전 `git pull --ff-only`, `CLAUDE.md`·`AGENTS.md` 먼저 읽기 → 완료 후 테스트(`node test/run.js` 등) 통과 확인 뒤 작업 브랜치를 `git push` 하고 PR 을 올리는 데까지 진행한다. 회사 PC와 집 노트북 둘 다 개발·push하며 충돌 시 임의로 덮지 않고 보고한다.
+- **시작·종료**: 작업 전 `git pull --ff-only`, `CLAUDE.md`·`AGENTS.md` 먼저 읽기 → 완료 후 테스트(`node test/run.js` 등) 통과 확인 뒤 작업 브랜치에 push 하고 드래프트를 푼다. 병합·배포는 하지 않는다(main 직접 push 금지, 합치는 것은 사용자가 정한다). 회사 PC와 집 노트북 둘 다 작업 브랜치에서 개발·push하며 충돌 시 임의로 덮지 않고 보고한다.
 - **보안**: API 키, 토큰, 비밀번호, 개인정보(고객/보험 데이터)는 코드나 커밋에 절대 넣지 않는다.
 - **보고**: 한국어 반말/구어체, 간결하게 결과 중심으로 보고한다.
 - **스킬 참고 문서**: 프로젝트 스킬은 `.agents/skills/`에 있으며, 스킬 안내 문서는 `.claude/skills/ECC.md`, `.claude/skills/MKT.md`, `.claude/skills/README.md`, `.claude/skills/yt-cheatsheet.md`를 참조한다.
