@@ -13,9 +13,17 @@
 .st-dim { color: var(--tx-3); font-size: 12px; display: block; }
 .st-hint { margin: 6px 0 0; font-size: 12px; line-height: 1.55; color: var(--tx-3); overflow-wrap: anywhere; }
 .st-hint.err { color: var(--danger); }
+.st-hint + .row, .st-hint + textarea { margin-top: 8px; }
+.st-hint + .field, .st-checks + .field { margin-top: 10px; }
+
+/* ── 지금 하는 작업 한 줄 + [새로 시작] ── */
+.st-work { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 12px; padding: 8px 8px 8px 14px; border-radius: var(--radius-sm); background: var(--surface-2); }
+.st-work[hidden] { display: none; }
+.st-work-t { margin: 0; min-width: 0; font-size: 13px; line-height: 1.5; color: var(--tx-2); overflow-wrap: anywhere; }
+.st-work > button { flex: 0 0 auto; }
 
 /* ── 첫 화면: 포맷 3개 ── */
-.st-formats { display: flex; flex-direction: column; gap: 10px; }
+.st-formats { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
 .st-format {
   display: flex; align-items: center; gap: 10px; width: 100%;
   text-align: left; padding: 14px; border-radius: var(--radius);
@@ -35,7 +43,7 @@
   background: var(--surface-2); border: 1px solid var(--line-soft); color: var(--tx); font: inherit; cursor: pointer;
 }
 .st-recent:hover { border-color: var(--accent); }
-.st-recent-id { font-family: var(--mono); font-size: 12.5px; }
+.st-recent strong { font-size: 13.5px; overflow-wrap: anywhere; }
 
 /* ── 재료(접이식) ── */
 .st-mat { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 12px; }
@@ -59,6 +67,7 @@
 
 /* ── 사진 그리드 ── */
 .st-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; margin-top: 8px; }
+.st-photos > .st-hint { grid-column: 1 / -1; }
 .st-ph { position: relative; border-radius: 10px; overflow: hidden; background: var(--surface-2); border: 1px solid var(--line-soft); aspect-ratio: 1 / 1; min-width: 0; }
 .st-ph-img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .st-ph-none { display: flex; align-items: center; justify-content: center; color: var(--tx-3); font-size: 20px; }
@@ -91,6 +100,9 @@
   background: var(--surface-2); border: 1px solid var(--line); color: var(--tx-2); font: inherit; font-size: 12.5px;
 }
 .st-chip.on { background: var(--accent); border-color: transparent; color: var(--accent-ink); font-weight: 700; }
+/* 노하우 칩은 문장이라(40자까지) 폰에서 두 줄이 된다 */
+.st-know .st-chip { max-width: 100%; padding-block: 6px; border-radius: 17px; line-height: 1.35; text-align: left; white-space: normal; }
+.st-know .st-fold { margin-top: 2px; padding-top: 0; border-top: 0; }
 
 /* ── 트랙(브랜드)·핵심 특징 3칸 (2026-11-26) — 폰에서도 가로 스크롤 없이 ── */
 .st-track-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 4px; min-width: 0; }
@@ -103,17 +115,21 @@
    카드로 두면 공개 표시·AI 초안 방식·결과가 카드 안 카드로 겹쳐 읽힌다. */
 .st-actions { margin-bottom: 12px; background: transparent; border: 0; padding: 0; }
 .st-actions > h3 { padding: 0 2px; }
+.st-actions .st-media, .st-actions h3:not(:first-child) { margin-top: 18px; }
 .st-cardline { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line-soft); }
 .st-order {
   margin: 8px 0 0; padding: 9px 11px; border-radius: var(--radius-sm); font-size: 12px;
   background: var(--surface-2); border: 1px solid var(--line); color: var(--tx-2); overflow-wrap: anywhere;
 }
+.st-orders:not(:empty) { margin-bottom: 12px; }
 .st-order.ok { border-color: var(--ok); color: var(--ok); }
 .st-order.err { border-color: var(--danger); color: var(--danger); }
 .st-order.warn { border-color: var(--warn); color: var(--warn); }
 
 .st-title-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px dashed var(--line-soft); }
 .st-title-row strong { flex: 1 1 auto; min-width: 0; font-size: 13.5px; overflow-wrap: anywhere; }
+.st-title-row .ghost-btn { flex: none; white-space: nowrap; }   /* 긴 제목에 밀려 '제/목'으로 쪼개지지 않게 (2026-12-29) */
+.st-title-row + h3 { margin-top: 18px; }
 
 .st-pre {
   margin: 6px 0 0; padding: 10px; border-radius: var(--radius-sm);
@@ -195,6 +211,7 @@
   .st-memo-input { grid-column: 1 / -1; }
   /* 사진 정리(‹ › ×)는 썸네일 안이라 보이는 높이만 36px, 히트 영역은 위아래로 넓힌다 */
   .st-op { min-height: 36px; font-size: 16px; }
+  .st-ph-role { bottom: 38px; }   /* 위 버튼 줄이 36px 라 26px 이면 가려진다 */
   .st-photos { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
 }
 @media (max-width: 420px) {

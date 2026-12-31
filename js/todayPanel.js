@@ -10,6 +10,7 @@ export function todayRows(contents, missingLink) {
   const pick = (fn) => list.filter(fn);
   const rows = [
     { text: '읽고 승인할 원고', items: pick((c) => c.status === 'REVIEW'), hash: '#/approve' },
+    { text: '보고 승인할 카드뉴스', items: pick((c) => c.ig_feed_status === 'draft_ready'), hash: '#/approve' },
     { text: '고쳐 쓸 원고', items: pick((c) => c.status === 'EDITING'), col: '검수·수정' },
     { text: '올릴 콘텐츠', items: pick((c) => c.status === 'READY'), col: '발행 준비' },
     { text: '올린 주소를 적을 카드', items: pick((c) => c.status === 'PUBLISHED' && missingLink(c)), col: '일부 발행' }

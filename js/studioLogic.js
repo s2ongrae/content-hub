@@ -284,12 +284,16 @@ function cueListOf(raw) {
   return (Array.isArray(raw) ? raw : []).filter((c) => c && (Array.isArray(c) ? c.length >= 3 : Number.isFinite(Number(c.start !== undefined ? c.start : c.s))));
 }
 
+/** 문장 하나의 길이(초). 문장은 [시작, 끝, 글] 과 {start, end, text} 두 모양으로 온다. */
+const cueSpan = (c) => (Array.isArray(c) ? c[1] - c[0] : (c.end !== undefined ? c.end : c.e) - (c.start !== undefined ? c.start : c.s)) || 0;
+
 /**
  * 사진 숏폼 content_render 오더. 2026-11-28 선보정 — 진단 V1·V5.
  *  · bgm: 고른 곡 또는 보관함 첫 곡을 -18dB 로 자동(무음 방지). 보관함이 비면 안 싣는다.
  *  · title · hook · hook_sub: 카드 제목·대본 훅을 실제로 싣는다(첫 1초에 정보·궁금증).
  *  · template: 브랜드 시그니처를 고정한다(뱃지·아웃트로·질문형 훅).
- *  · narration: **기본 꺼짐**(쇼츠 프리셋 'AI 내레이션 금지'). narrate:true 일 때만 싣는다.
+ *  · narration: narrate:true 일 때만 싣는다(화면 기본은 켜짐 — 2026-12-29).
+ *  · photo_seconds: 목소리가 없을 때만. 노트북은 길이를 모르면 장당 2초로 잡아, 15초를 골라도 5장이면 10초 · 22장이면 44초가 나왔다.
  *  · 톤 칩 → 내레이션 큐 톤(hype|calm). 자막은 captions 그대로다.
  */
 export function photoRenderOrder(input) {
@@ -347,6 +351,10 @@ export function photoRenderOrder(input) {
     // 대본 내레이션이 없으면 노트북이 자막 문장을 읽는다(render.js narrate:true + captions).
     if (cues.length) out.narration = applyToneToCues(cues, i.tone);
     out.narrate = true;
+  } else if (Number(i.lengthSec) > 0 && images.length) {
+    /* 0.01초 자리에서 올린다. 반올림하면 사진 9장이 14.97초가 돼 15초 기준에 걸린다(2026-12-29) */
+    const each = (Number(i.lengthSec) + PHOTO_XFADE * (images.length - 1)) / images.length;
+    out.photo_seconds = Math.max(1, Math.min(15, Math.ceil(each * 100) / 100));
   }
   // 디자인 — 시리즈면 프리셋을 적용한 값을, 아니면 카드에 이미 있던 값을 그대로 싣는다.
   const designOut = series
@@ -356,8 +364,26 @@ export function photoRenderOrder(input) {
   return out;
 }
 
+const PHOTO_XFADE = 0.3;   // 노트북이 사진 사이를 겹치는 시간(lib/kenburns.js)
+
+/** 사진만으로 구울 때 나올 길이(초) — 노트북 lib/kenburns.js planSegments 와 같은 계산(2026-12-29 대조). */
+export function photoRenderSeconds(order) {
+  const p = order || {};
+  const n = (p.images || []).length;
+  if (!n) return 0;
+  const cues = p.narrate ? cueListOf(p.narration || p.captions) : [];
+  const per = Math.max(1, Math.ceil(cues.length / n));   // 문장은 앞 사진부터 차례로 붙는다
+  let total = 0;
+  for (let k = 0; k < n; k += 1) {
+    const said = cues.slice(k * per, (k + 1) * per).reduce((a, q) => a + cueSpan(q), 0);
+    total += Math.min(15, said > 0 ? Math.max(2, said + 0.3) : (p.photo_seconds || (cues.length ? 1 : 2)));
+  }
+  return Math.round((total - PHOTO_XFADE * (n - 1)) * 100) / 100;
+}
+
 /**
  * 오더를 보내기 전에 사람에게 보여 줄 경고 — 지어내지 않고, 실제로 나쁜 결과가 나는 경우만.
+ *  opts: { bgm, bgmLibrary, narrate(목소리를 켰는가), seconds(예상 길이, 모르면 0) }
  * @returns {{level:'warn'|'info', text:string}[]}
  */
 export function photoRenderNotes(payload, opts) {
@@ -375,7 +401,14 @@ export function photoRenderNotes(payload, opts) {
           : '보관함에 BGM 이 없습니다 — ⑥ 마무리에서 한 곡을 골라 두면 다음 렌더부터 음악이 깔립니다.')
     });
   }
-  if (!p.bgm && !p.narration) {
+  /* 지금 영상 기준(2026-12-29) — 어긋나면 검수에서 돌아온다 */
+  if (!p.narrate && o.narrate) out.push({ level: 'warn', text: '대본이 없어 목소리 없이 나갑니다. [대본·자막·내레이션 만들기]를 먼저 누르세요.' });
+  else if (!p.narrate && p.bgm) out.push({ level: 'warn', text: '목소리를 껐습니다. 지금 기준은 한국어 목소리가 꼭 들어가야 합니다.' });
+  if (o.seconds && (o.seconds < 15 || o.seconds > 20.5)) {
+    const shown = (o.seconds < 15 ? Math.floor(o.seconds * 10) : Math.round(o.seconds * 10)) / 10;   // 14.97초를 '15초'라고 적으면 왜 막는지 알 수 없다
+    out.push({ level: 'warn', text: '예상 길이가 ' + shown + '초입니다. 지금 기준은 15~20초입니다.' });
+  }
+  if (!p.bgm && !p.narrate) {
     out.push({ level: 'warn', text: '지금 설정이면 음악도 내레이션도 없는 무음 영상이 됩니다 — 자막만 남습니다.' });
   }
   if (!p.title) out.push({ level: 'info', text: '제목이 비어 — 첫 장 제목 없이 굽습니다(첫 장에 가게 이름을 넣으면 첫 1초가 살아집니다).' });
@@ -410,11 +443,24 @@ export const TONE_BRIEF = {
   ].join(' ')
 };
 
-/** 사용자가 쓴 한 줄 지시(앞) + 톤 지시(뒤). 노트북 prompt 한도를 넘지 않게 자른다. */
-export function toneHint(hint, toneId) {
+/** AI 에게 가는 지시의 길이 — 허브 서버(gas/Orders.gs DRAFT_MAX_HINT)와 노트북(lib/draft.js)이 여기서 자른다. */
+const HINT_MAX = 200;
+
+/**
+ * AI 에게 가는 한 줄 — 내 한 줄 지시 / 노하우 / 톤 (2026-12-29 노하우 추가).
+ * 노하우는 중간에 자르면 뜻이 뒤집힐 수 있어, 톤까지 다 넣고 남는 자리에 들어가는 것만 싣는다. used = 실제로 실린 것.
+ */
+export function hintParts(hint, toneId, notes) {
   const user = String(hint == null ? '' : hint).replace(/\s+/g, ' ').trim().slice(0, 120);
   const brief = TONE_BRIEF[toneId] || TONE_BRIEF.plain;
-  return (user ? user + ' / ' : '') + brief;
+  const join = (list) => [user, list.length ? '노하우: ' + list.map((k) => k.title).join(' · ') : '', brief].filter(Boolean).join(' / ');
+  const used = [];
+  (notes || []).forEach((k) => { if (join(used.concat(k)).length <= HINT_MAX) used.push(k); });
+  return { text: join(used).slice(0, HINT_MAX), used: used };
+}
+
+export function toneHint(hint, toneId, notes) {
+  return hintParts(hint, toneId, notes).text;
 }
 
 /** 내레이션 큐에 칩 톤을 입힌다 — 노트북이 아는 어휘는 hype · calm 둘뿐이다. */
@@ -433,8 +479,9 @@ export function applyToneToCues(cues, toneId) {
   });
 }
 
+/** hint 는 AI 에게만 가는 말, cover 는 피드 첫 장과 캡션에 그대로 찍히는 말이다(2026-12-29 분리). */
 export function defaultConcept() {
-  return { kind: 'review', tone: 'plain', hint: '' };
+  return { kind: 'review', tone: 'plain', hint: '', cover: '' };
 }
 
 /* ────────────────────────── 재료 ────────────────────────── */
@@ -448,7 +495,10 @@ export function emptyMaterials() {
       tel: '', address: '', region_dong: '', category: ''
     },
     concept: defaultConcept(),
-    video: { length_sec: 30, mv: defaultMv(), karaoke: KARAOKE_DEFAULT, platform: 'all', platform_choice: 'all', media: [], media_caption_size: 'md', media_karaoke: false }
+    /* 15초 · 목소리 켜짐 = 지금 영상 기준(docs/VIDEO_V3_TREND_STANDARD_v1.md §1, 2026-12-29) */
+    video: { length_sec: 15, mv: defaultMv(), narrate: true, bgm: '', bgm_volume_db: -18, karaoke: KARAOKE_DEFAULT, platform: 'all', platform_choice: 'all', media: [], media_caption_size: 'md', media_karaoke: false },
+    knowhow: {},   // 사람이 고른 노하우 { blog: [번호], video: [번호] } — 없으면 자동으로 고른다(js/knowhow.js)
+    compliance: { paid: false, ownMoney: false, blogseTopic: '' }   // 공개 표시(협찬·내돈내산)와 블로그씨 주제
   };
 }
 
@@ -461,11 +511,19 @@ export function normalizeMaterials(raw) {
     place: Object.assign(base.place, m.place && typeof m.place === 'object' ? m.place : {}),
     content: Object.assign(base.content, m.content && typeof m.content === 'object' ? m.content : {}),
     concept: Object.assign(base.concept, m.concept && typeof m.concept === 'object' ? m.concept : {}),
-    video: Object.assign(base.video, m.video && typeof m.video === 'object' ? m.video : {})
+    video: Object.assign(base.video, m.video && typeof m.video === 'object' ? m.video : {}),
+    knowhow: {}
   };
+  const comp = m.compliance && typeof m.compliance === 'object' ? m.compliance : {};
+  out.compliance = { paid: comp.paid === true, ownMoney: comp.ownMoney === true, blogseTopic: String(comp.blogseTopic || '') };
+  ['blog', 'video'].forEach((f) => { if (m.knowhow && Array.isArray(m.knowhow[f])) out.knowhow[f] = m.knowhow[f].map(String); });
   const len = Number(out.video.length_sec);
-  out.video.length_sec = VIDEO_LENGTHS.indexOf(len) >= 0 ? len : 30;
+  out.video.length_sec = VIDEO_LENGTHS.indexOf(len) >= 0 ? len : 15;
   out.video.mv = normalizeMv(out.video.mv);
+  // 소리 — bgm '' = 자동(보관함 첫 곡), 'none' = 음악 없음(사람이 고른 값)
+  out.video.narrate = out.video.narrate === true;
+  out.video.bgm = String(out.video.bgm || '');
+  out.video.bgm_volume_db = Number.isFinite(Number(out.video.bgm_volume_db)) ? Number(out.video.bgm_volume_db) : -18;
   /* 카드에 올린 영상 목록(2026-11-30, P2) — 값 정리는 js/videoMediaPlan.js 한 곳이 한다(여기서는 배열인지만 본다).
      창작된·모드른 저장값이 목록을 깨지 않게 배열만 보장하고, 화면이 열릴 때 normalizeMediaList 로 다시 정리한다. */
   out.video.media = Array.isArray(out.video.media) ? out.video.media : [];
@@ -546,7 +604,25 @@ export function autoOrderPhotos(photos) {
   });
 }
 
-/** 이 포맷에서 쓸 사진 장수. 블로그 18~22 · 영상 5/8/15 · 피드 6. 가진 장수가 모자라면 가진 만큼. */
+const evenly = (list, n) => Array.from({ length: n }, (_, i) => list[n > 1 ? Math.round(i * (list.length - 1) / (n - 1)) : 0]);
+const ROLE_FIRST = ['음식', '외관', '메뉴판', '분위기', '마무리'];   // 자리가 모자랄 때 먼저 넣을 역할
+
+/**
+ * 쓸 사진 고르기 — 역할마다 한 장씩 먼저 넣고, 남는 자리는 많이 찍은 역할부터 준다. 같은 역할 안에서는 고르게.
+ * 앞에서만 자르면 음식과 마무리가 빠지고, 고르게만 고르면 한 장뿐인 메뉴판이 빠진다(2026-12-29).
+ */
+export function pickPhotos(list, count) {
+  const groups = PHOTO_ROLES.map((role) => list.filter((p) => (ROLE_ORDER[p.role] === undefined ? '음식' : p.role) === role));
+  const take = groups.map(() => 0);
+  const want = (i) => (take[i] >= groups[i].length ? -1 : take[i] ? groups[i].length / (take[i] + 1) : 1000 - ROLE_FIRST.indexOf(PHOTO_ROLES[i]));
+  for (let left = Math.min(count, list.length); left > 0; left -= 1) {
+    take[groups.reduce((best, g, i) => (want(i) > want(best) ? i : best), 0)] += 1;
+  }
+  return [].concat(...groups.map((g, i) => evenly(g, take[i])));
+}
+
+/** 이 포맷에서 쓸 사진 장수. 블로그 18~22 · 영상 11/8/15 · 피드 6. 가진 장수가 모자라면 가진 만큼.
+ *  15초가 11장인 이유: 지금 기준이 화면 전환 10번 이상 · 20.5초 이하다. 12장부터는 목소리를 넣으면 넘칠 수 있다(2026-12-29). */
 export function photoCountFor(format, opts) {
   const o = opts || {};
   const have = Number(o.available);
@@ -555,7 +631,7 @@ export function photoCountFor(format, opts) {
     if (format === 'feed') return 6;
     if (format === 'video') {
       const len = Number(o.lengthSec);
-      if (len === 15) return 5;
+      if (len === 15) return 11;
       if (len === 60) return 15;
       return 8;
     }
@@ -571,6 +647,7 @@ export function photoPlanFor(format, opts) {
   const target = photoCountFor(format, { lengthSec: o.lengthSec });
   const count = photoCountFor(format, { available: ordered.length, lengthSec: o.lengthSec });
   const min = format === 'video' ? 5 : 1;
+  const photos = pickPhotos(ordered, count);
   return {
     count: count,
     target: target,
@@ -578,9 +655,17 @@ export function photoPlanFor(format, opts) {
     enough: count >= min,              // 렌더·제작이 가능한 최소 장수
     meets_target: count >= target,     // 이 길이에 권장하는 장수(모자라도 렌더는 된다)
     missing: Math.max(0, target - count),
-    photos: ordered.slice(0, count),
-    rest: ordered.slice(count)
+    photos: photos,
+    rest: ordered.filter((p) => photos.indexOf(p) < 0)
   };
+}
+
+/** 영상에 사진이 어떻게 쓰이는지 한 줄로. */
+export function photoPlanLine(plan) {
+  const have = plan.photos.length + plan.rest.length;
+  if (!plan.enough) return '사진이 ' + plan.min + '장은 있어야 만들 수 있어요(지금 ' + have + '장). 이 길이에는 ' + plan.target + '장이 좋습니다.';
+  if (plan.rest.length) return '사진 ' + have + '장 중 ' + plan.count + '장을 고르게 씁니다(' + plan.photos.map((p) => p.order).join('·') + '번).';
+  return '사진 ' + have + '장을 씁니다.' + (plan.meets_target ? '' : ' ' + plan.target + '장이면 화면이 더 자주 바뀌어 좋습니다.');
 }
 
 /** 접힌 재료 바에 보일 한 줄: "사진 12장 · 미미삼겹 · 맛집 리뷰" */
@@ -834,7 +919,7 @@ export const FEED_CARDS = 6;
 export function buildFeedCards(input) {
   const i = input || {};
   const materials = normalizeMaterials(i.materials);
-  const ps = autoOrderPhotos(i.photos || materials.photos);
+  const ps = photoPlanFor('feed', { photos: i.photos || materials.photos }).photos;   // 6장보다 많으면 역할마다 한 장씩 먼저 — 앞에서만 쓰면 외관 사진만 이어졌다(2026-12-29)
   const c = materials.content;
   const place = materials.place.name.trim();
   const dong = c.region_dong.trim();
@@ -845,7 +930,7 @@ export function buildFeedCards(input) {
   const cards = [
     {
       no: 1, type: 'cover', kicker: [dong, cat].filter(Boolean).join(' · ') || FILL, headline: place || FILL,
-      body: materials.concept.hint.trim() || '직접 가서 확인한 것만 적었습니다', photo: pick(0), role: '외관'
+      body: String(materials.concept.cover || '').trim() || '확인한 것만 적었습니다', photo: pick(0), role: '외관'
     },
     {
       no: 2, type: 'body', kicker: '가는 길 · 영업', headline: c.hours.trim() || FILL,
@@ -862,7 +947,7 @@ export function buildFeedCards(input) {
     },
     {
       no: 5, type: 'quote', kicker: '알아두면', headline: c.wait_time.trim() || FILL,
-      body: [c.wait_time.trim() ? '대기 ' + c.wait_time.trim() : '', materials.concept.hint.trim()].filter(Boolean).join(' · ') || FILL,
+      body: c.wait_time.trim() ? '대기 시간' : FILL,
       photo: pick(4), role: '분위기'
     },
     {
@@ -877,9 +962,8 @@ export function feedCaption(materials) {
   const m = normalizeMaterials(materials);
   const place = m.place.name.trim();
   const dong = m.content.region_dong.trim();
-  const kind = conceptKindLabel(m.concept.kind);
   const bits = [place ? '[' + (dong || '대전') + '] ' + place : FILL];
-  bits.push(m.concept.hint.trim() || kind + ' 다녀왔습니다. 확인한 것만 적었어요.');
+  bits.push(String(m.concept.cover || '').trim() || '확인한 것만 적었어요.');
   if (m.content.price_menu.trim()) bits.push('가격은 ' + (firstPrice(m.content.price_menu) || FILL) + '부터.');
   bits.push('자세한 건 사진 순서대로 보세요.');
   return bits.join(' ');
@@ -920,7 +1004,7 @@ export function payloadChars(obj) {
 }
 
 /**
- * 노트북에 보낼 content_draft 요청을 만든다.
+ * 노트북에 보낼 content_draft 요청을 만든다. notes 는 이번 원고에 쓸 노하우(js/knowhow.js pickKnowhow).
  *  · USER 블록은 \n\n 단위로 쪼개 각각 sha256 을 붙인다 — 노트북이 사이에만 문장을 넣고,
  *    허브가 돌려받은 결과의 USER 블록을 다시 해싱해 다르면 폐기한다(3중 잠금).
  *  · 직렬화가 3,500자를 넘으면 blocks·facts 를 빼고 payload_source:'drive' 로 보낸다
@@ -952,7 +1036,7 @@ export async function buildDraftRequest(input) {
     content_id: String(i.contentId || ''),
     brand: String(i.brand || 'daejeon_youth'),
     format: i.format === 'video' ? 'video' : 'blog',
-    concept: { kind: materials.concept.kind, tone: materials.concept.tone, hint: toneHint(materials.concept.hint, materials.concept.tone), tone_brief: TONE_BRIEF[materials.concept.tone] || TONE_BRIEF.plain },
+    concept: { kind: materials.concept.kind, tone: materials.concept.tone, hint: toneHint(materials.concept.hint, materials.concept.tone, i.notes), tone_brief: TONE_BRIEF[materials.concept.tone] || TONE_BRIEF.plain },
     ask: Object.assign({ titles: 3, bridge: true, captions: true, outro: true, style: true }, i.ask || {}),
     memo_sha256: await sha256Hex(memo),
     media: photos,
@@ -1205,22 +1289,32 @@ export function studioMaterials(materials) {
     concept: Object.assign({}, m.concept),
     media: autoOrderPhotos(m.photos).map((p) => {
       const row = { name: p.name, kind: 'photo', role: p.role, order: p.order, caption: p.caption };
+      if (!p.uploaded) row.uploaded = false;   // 못 올린 사진만 표시한다 — 다시 열 때 올라간 것으로 착각하지 않게
       const memo = String(p.memo || '').trim();
       if (memo) row.memo = memo;
       return row;
-    })
+    }),
+    video_options: Object.assign({}, m.video),   // 길이·소리·고른 영상 순서 — 카드를 다시 열 때 그대로 돌아오게(2026-12-29)
+    knowhow: m.knowhow,
+    compliance: m.compliance
   };
 }
 
-/** 재료를 studio 문서에 넣는다 — media 는 studio.media(설계 §8), 나머지는 place·concept·content. */
-export function mergeMaterialsIntoStudio(studio, materials) {
+/**
+ * 재료를 studio 문서에 넣는다 — media 는 studio.media(설계 §8), 나머지는 place·concept·content.
+ * concept.hint 는 AI 에게 갈 말이다(긴 글은 노트북이 오더 대신 카드의 이 값을 읽는다). 내가 쓴 한 줄은 hint_user 에 둔다.
+ */
+export function mergeMaterialsIntoStudio(studio, materials, notes) {
   const base = (studio && typeof studio === 'object') ? studio : {};
   const m = studioMaterials(materials);
   return Object.assign({}, base, {
     place: m.place,
-    concept: m.concept,
+    concept: Object.assign({}, m.concept, { hint: toneHint(m.concept.hint, m.concept.tone, notes), hint_user: m.concept.hint }),
     content: m.content,
-    media: m.media
+    media: m.media,
+    video_options: m.video_options,
+    knowhow: m.knowhow,
+    compliance: m.compliance
   });
 }
 
@@ -1229,13 +1323,53 @@ export function materialsFromStudio(studio) {
   const s = (studio && typeof studio === 'object') ? studio : {};
   const out = emptyMaterials();
   if (s.place && typeof s.place === 'object') out.place = Object.assign(out.place, s.place);
-  if (s.concept && typeof s.concept === 'object') out.concept = Object.assign(out.concept, s.concept);
+  if (s.concept && typeof s.concept === 'object') {
+    out.concept = Object.assign(out.concept, s.concept);
+    if (typeof s.concept.hint_user === 'string') out.concept.hint = s.concept.hint_user;
+    delete out.concept.hint_user;
+  }
+  out.knowhow = s.knowhow;
+  out.compliance = s.compliance;
   if (s.content && typeof s.content === 'object') out.content = Object.assign(out.content, s.content);
-  if (Array.isArray(s.media)) out.photos = s.media.filter((x) => x && (x.kind === 'photo' || x.kind === 'PHOTO' || !x.kind)).map(normalizePhoto);
+  if (Array.isArray(s.media)) {
+    out.photos = s.media.filter((x) => x && (x.kind === 'photo' || x.kind === 'PHOTO' || !x.kind))
+      .map((x, i) => normalizePhoto(Object.assign({}, x, { id: x.id || 'card' + (i + 1), uploaded: x.uploaded !== false })));
+  }
   const v = (s.formats && s.formats.video) || null;
-  if (v && v.length_sec) out.video.length_sec = Number(v.length_sec) || 30;
-  if (v && v.mv) out.video.mv = normalizeMv(v.mv);
+  if (s.video_options && typeof s.video_options === 'object') out.video = Object.assign(out.video, s.video_options);
+  else {   // 2026-12-29 전에 저장한 카드
+    if (v && v.length_sec) out.video.length_sec = Number(v.length_sec) || 15;
+    if (v && v.mv) out.video.mv = normalizeMv(v.mv);
+  }
   return normalizeMaterials(out);
+}
+
+const AUTO_CARD_NAME = /^제작 스튜디오 \d{4}-\d{2}-\d{2}$/;
+
+/** 이름을 안 적고 만들어서 날짜로 채워 둔 카드인가 */
+export function isAutoCardName(name) {
+  return AUTO_CARD_NAME.test(String(name || '').trim());
+}
+
+/** 카드 한 장(get_content_detail) → 재료 한 벌. 제작 화면에서 저장한 적 없는 카드(빠른 카드)는 카드 칸에서 채운다. */
+export function materialsFromCard(detail) {
+  const d = detail || {};
+  const row = d.meta || {};
+  const m = materialsFromStudio((d.payload || {}).studio);
+  const fill = (box, key, value) => { if (!String(box[key] || '').trim()) box[key] = String(value || '').trim(); };
+  fill(m.place, 'name', isAutoCardName(row.place_name) ? '' : row.place_name);
+  fill(m.place, 'naver_url', row.naver_place_url);
+  fill(m.content, 'region_dong', row.region_dong);
+  fill(m.content, 'category', row.category);
+  return m;
+}
+
+/** 재료의 지문 — 카드에 담은 뒤 바뀐 것이 있는지 본다. */
+export function materialStamp(materials) {
+  const s = JSON.stringify(studioMaterials(materials));
+  let n = 5381;
+  for (let i = 0; i < s.length; i++) n = ((n * 33) ^ s.charCodeAt(i)) >>> 0;
+  return s.length + '-' + n.toString(36);
 }
 
 /* ────────────────────────── 화면 문구 ────────────────────────── */

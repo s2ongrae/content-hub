@@ -182,7 +182,7 @@ function loadGas() {
   const env = makeEnv();
   // Apps Script 는 모든 파일을 한 스코프로 올리지만, vm 은 파일 단위로 평가한다 →
   // Code.gs 의 M1_HANDLERS 가 핸들러를 참조하므로 Orders.gs 를 먼저 올린다.
-  const files = ['Setup.gs', 'Auth.gs', 'Backup.gs', 'Notify.gs', 'Onboarding.gs', 'Orders.gs', 'Upload.gs', 'Bgm.gs', 'Result.gs', 'Blog.gs', 'BlogSeo.gs', 'Insight.gs', 'Season.gs', 'GeminiGuard.gs', 'AiBrief.gs', 'AiReview.gs', 'IgCardDraft.gs', 'Analytics.gs', 'PostDetail.gs', 'Product.gs', 'Code.gs'];
+  const files = ['Setup.gs', 'Auth.gs', 'Backup.gs', 'Notify.gs', 'Onboarding.gs', 'Orders.gs', 'Upload.gs', 'Bgm.gs', 'Result.gs', 'Blog.gs', 'BlogSeo.gs', 'Insight.gs', 'Season.gs', 'GeminiGuard.gs', 'AiBrief.gs', 'AiReview.gs', 'Knowhow.gs', 'IgCardDraft.gs', 'Analytics.gs', 'PostDetail.gs', 'Product.gs', 'Code.gs'];
   const sandbox = Object.assign({ console, Date: env.Date }, env.gas);
   vm.createContext(sandbox);
   for (const f of files) {
@@ -3846,6 +3846,20 @@ console.log('\n[8m] 4채널 링크 가드레일 — 기록 없는 LINKED 는 서
     getFileById: () => ({ setContent: () => {}, getBlob: () => ({ getDataAsString: () => '{}' }) })
   });
 
+  /* 드라이브가 잠깐 답을 못 하면 카드 내용을 빈 것으로 보고 덮어써서, 그 카드의 글·재료가 모두 사라졌다(2026-12-29) */
+  {
+    const good = G.ctx.DriveApp; const writes = []; const was = values[1].slice();
+    const file = (text) => ({ getFileById: () => ({ setContent: (t) => { writes.push(JSON.parse(t)); }, getBlob: () => { if (text === null) throw new Error('Service error: Drive'); return { getDataAsString: () => text }; } }) });
+    const send = () => callHandler(G.ctx, 'handleUpdateContent_', ss, { content_id: 'DY-1', expected_version: 1, category: '카페', patch: { memo: '새 메모' } }, { clientId: 't' });
+    G.ctx.DriveApp = Object.assign({}, good, file(null));
+    const lost = send();
+    ok('카드 파일을 못 읽으면 저장하지 않는다', lost.code === 'ERR_PAYLOAD_READ' && writes.length === 0 && values[1].join() === was.join(), [lost, writes]);
+    ok('지워진 것이 없다고 말한다', /지워진 것은 없/.test(lost.message || ''), lost.message);
+    G.ctx.DriveApp = Object.assign({}, good, file('{"blog":{"body":"쓴 글"}}'));
+    ok('다시 누르면 있던 글 옆에 담긴다', send().ok && writes.length === 1 && writes[0].blog.body === '쓴 글' && writes[0].memo === '새 메모', writes);
+    G.ctx.DriveApp = good; values[1] = was;
+  }
+
   const r1 = callHandler(G.ctx, 'handleUpdateContent_', ss, { content_id: 'DY-1', expected_version: 1, status: 'LINKED' }, { clientId: 't' });
   eq('기록이 빈 카드의 LINKED 는 ERR_LINK_INCOMPLETE', r1.code, 'ERR_LINK_INCOMPLETE');
   ok('거절 이유가 어느 채널인지 말해 준다', /쇼츠\(주소 없음\)/.test(r1.message || '') && /릴스|클립/.test(r1.message || ''), r1.message);
@@ -4164,6 +4178,18 @@ console.log('\n[IG] 인스타 카드뉴스 초안 (gas/IgCardDraft.gs) — 선�
     eq('Contents 는 43칸(41칸 + 스레드 2칸)을 넘기지 않는다(카드뉴스가 열을 붙이지 않음)', S.fx.contents._values.every((r) => r.length <= 43), true);
   }
 
+  /* 3-1. 빈칸 표시(2026-12-29) — '[대전 둔산동]' 같은 제목 말머리는 빈칸이 아니다 */
+  {
+    const flagOf = (title, body) => {
+      const S = setUp({ rows: [{ content_id: 'DY-1', blog_title: title }] });
+      S.world.files.get(S.fx.payload1.id).setContent(JSON.stringify({ version: 1, blog: { body: body } }));
+      runDraft(S.g.ctx, S.fx.ss, { content_id: 'DY-1' });
+      return JSON.parse(S.world.files.get(S.fx.payload1.id).text).ig_feed.flags.fact_placeholder;
+    };
+    eq('제목의 [동네]는 빈칸으로 세지 않는다', flagOf('[대전 봉명동] 미미삼겹 다녀온 기록', '삼겹살은 16,000원이었다.'), false);
+    eq('본문의 [채우기]·[ ]는 빈칸이다', [flagOf('봉명동 삼겹살', '가격은 [채우기]'), flagOf('봉명동 삼겹살', '가격은 [ ]')].join(), 'true,true');
+  }
+
   /* 4. 개인정보는 전송 전에 가린다 */
   {
     const S = setUp();
@@ -4331,6 +4357,63 @@ console.log('\n[IG] 인스타 카드뉴스 초안 (gas/IgCardDraft.gs) — 선�
     ok('멈춘 drafting 을 실행 첫머리에 풀고 바로 다시 만든다', r.ok && r.data.swept >= 1 && r.data.drafted.length === 1, r.ok && { swept: r.data.swept, drafted: r.data.drafted.length });
     eq('풀린 카드는 초안이 준비된다', cellOf(S.fx, 'DY-1', 'ig_feed_status'), 'draft_ready');
     ok('선점 기록도 지운다(다음 실행이 또 기다리지 않게)', !S.g.env.props.get('IG_CARD_CLAIM_DY-1'), String(S.g.env.props.get('IG_CARD_CLAIM_DY-1')));
+  }
+
+  /* 13. 화면 버튼으로 만들기 (2026-12-29) — 올린 글도 · 글 뒷부분까지 · 고칠 점 반영 · 앞 모델이 막히면 다음 무료 모델 */
+  {
+    const S = setUp({ rows: [{ content_id: 'DY-1', status: 'PUBLISHED' }] });
+    const long = '첫 문단입니다. '.repeat(120) + '주차는 가게 앞 두 대까지 됩니다.';
+    S.fx.payload1.setContent(JSON.stringify({ version: 1, blog: { body: long }, ig_feed: { review: { decision: 'reject', reason: '3장 가격이 틀렸어요' } } }));
+    const r = runDraft(S.g.ctx, S.fx.ss, { content_id: 'DY-1', limit: 1 });
+    ok('블로그를 올린 카드(PUBLISHED)도 카드뉴스를 만든다', r.ok && r.data.drafted.length === 1, r.ok ? r.data : r);
+    eq('올린 카드의 단계는 그대로 둔다', cellOf(S.fx, 'DY-1', 'status'), 'PUBLISHED');
+    const req = S.g.env.fetched[0];
+    const sent = req.body.contents[0].parts[0].text;
+    ok('글 뒷부분(1200자 뒤)도 근거로 보낸다', sent.indexOf('주차는 가게 앞 두 대') >= 0, sent.length);
+    ok('다시 쓰기에 적은 이유가 다음 초안에 들어간다', /지난 초안에서 고칠 점/.test(sent) && sent.indexOf('3장 가격이 틀렸어요') >= 0);
+    ok('답 하나를 60초 넘게 기다리지 않는다', req.opts.timeoutSeconds === 60, req.opts.timeoutSeconds);
+    ok('짧은 글이라 생각은 짧게, 답 길이는 넉넉히', req.body.generationConfig.thinkingConfig.thinkingLevel === 'LOW' && req.body.generationConfig.maxOutputTokens >= 4096, req.body.generationConfig.maxOutputTokens);
+  }
+  /* 사람이 쓴 피드 글 (2026-12-29) — AI 가 한 번 실패한 카드에 직접 캡션을 적으면, 밤 실행이 그 글을 AI 초안으로 바꿨다. */
+  {
+    const S = setUp();
+    const mine = { title: '', body: '내가 쓴 캡션', hashtags: ['#봉명동'] };
+    S.fx.payload1.setContent(JSON.stringify({ version: 1, blog: { body: '봉명동 삼겹살집.' }, ig_feed: mine }));
+    const r = runDraft(S.g.ctx, S.fx.ss, {});
+    ok('직접 쓴 피드 글은 AI 초안으로 덮지 않는다', r.ok && r.data.drafted.every((x) => x.content_id !== 'DY-1') && JSON.stringify(JSON.parse(S.world.files.get(S.fx.payload1.id).text).ig_feed) === JSON.stringify(mine), r.ok && r.data);
+    eq('그 카드는 AI 대기에서 뺀다(매일 밤 다시 고르지 않게)', cellOf(S.fx, 'DY-1', 'ig_feed_status'), '');
+    ok('AI 를 부르지도, 오류로 남기지도 않는다', S.g.env.fetched.every((f) => !/봉명동 삼겹살집/.test(f.body.contents[0].parts[0].text)) && r.data.failed.every((x) => x.content_id !== 'DY-1') && !S.g.env.props.get('IG_CARD_CLAIM_DY-1'), r.ok && r.data);
+  }
+  {
+    const S = setUp();
+    S.g.env.setFetchReply(() => {
+      S.fx.payload1.setContent(JSON.stringify({ version: 2, blog: { body: '봉명동 삼겹살집.' }, ig_feed: { body: '만드는 사이 쓴 캡션' } }));
+      return geminiReply(6);
+    });
+    const r = runDraft(S.g.ctx, S.fx.ss, { content_id: 'DY-1' });
+    const D = setUp(); const kept = D.fx.payload1.text;
+    D.g.env.setFetchReply(() => { D.fx.payload1.getBlob = () => { throw new Error('Service error: Drive'); }; return geminiReply(6); });
+    const rd = runDraft(D.g.ctx, D.fx.ss, { content_id: 'DY-1' });
+    ok('저장 직전에 카드 파일을 못 읽으면 글을 지우지 않고 다음에 다시 한다', rd.ok && rd.data.failed.length === 1 && rd.data.failed[0].code === 'ERR_PAYLOAD_READ' && D.fx.payload1.text === kept && cellOf(D.fx, 'DY-1', 'ig_feed_status') === 'queued', [rd.ok && rd.data, D.fx.payload1.text.slice(0, 80)]);
+    ok('AI 가 만드는 사이에 쓴 글도 덮지 않는다', r.ok && r.data.drafted.length === 0 && JSON.parse(S.world.files.get(S.fx.payload1.id).text).ig_feed.body === '만드는 사이 쓴 캡션' && cellOf(S.fx, 'DY-1', 'ig_feed_status') === '', [r.ok && r.data, cellOf(S.fx, 'DY-1', 'ig_feed_status')]);
+  }
+  {
+    const S = setUp();
+    runDraft(S.g.ctx, S.fx.ss, { content_id: 'DY-1' });
+    ok('고칠 점이 없으면 그 칸을 붙이지 않는다', !/지난 초안에서 고칠 점/.test(S.g.env.fetched[0].body.contents[0].parts[0].text));
+  }
+  {
+    const S = setUp();
+    S.g.env.setFetchReply((url) => (/gemini-3\.8-flash:/.test(url) ? { code: 503, body: '{}' } : geminiReply(6)));
+    const r = runDraft(S.g.ctx, S.fx.ss, { content_id: 'DY-1' });
+    ok('앞 모델이 붐비면 다음 무료 모델이 만든다', r.ok && r.data.drafted.length === 1 && r.data.drafted[0].model === 'gemini-4-hydrogen' && S.g.env.fetched.length === 2, r.ok && r.data);
+  }
+  {
+    const S = setUp();
+    S.g.env.setFetchReply({ throw: '시간 초과' });
+    const r = runDraft(S.g.ctx, S.fx.ss, { content_id: 'DY-1' });
+    ok('둘 다 안 되면 두 번에서 멈추고 카드를 되돌린다', r.ok && r.data.failed.length === 1 && r.data.failed[0].code === 'ERR_GEMINI_CALL' && S.g.env.fetched.length === 2 && cellOf(S.fx, 'DY-1', 'ig_feed_status') === 'queued', r.ok && r.data);
+    eq('실패한 호출은 오늘 횟수에서 뺀다', r.ok && r.data.budget.used, 0);
   }
 
   /* 11. 야간 트리거 등록·해제 · 자가진단(키 미노출) */
@@ -4505,6 +4588,83 @@ console.log('\n[B6-gap] 블로그 통계 공백 감지 · 하루 1회 알림 · 
   ok('다음 날에는 다시 한 번(공백이 이어지면)', r.sent === true && N.env.fetched.length === 2 && /공백 3일/.test(N.env.fetched[1].body.text), r);
   N.env.setNowShift(0);
   ok('15분 헬스 점검에 공백 알림이 들어 있다', /evaluateBlogStatsGapAlert_\(\)/.test(fs.readFileSync(path.join(__dirname, '..', 'Notify.gs'), 'utf8').split('function checkAndNotifyHealth_')[1].split('\n}')[0]));
+}
+
+/* ============================================================================
+   [KH] 노하우 저장 (gas/Knowhow.gs) — 2026-12-29
+     · 시트는 Setup.gs 가 만들어 두고 아무도 안 쓰던 Benchmarks. 새 시트·새 열은 없다
+     · 지우면 줄은 남기고 status 만 DELETED — 다른 기기에 남은 사본이 되살리지 못하게
+   ============================================================================ */
+console.log('\n[KH] 노하우 저장 (gas/Knowhow.gs)');
+{
+  const K = loadGas();
+  const wl = ev(K.ctx, 'ACTION_WHITELIST'); const HM = ev(K.ctx, 'M1_HANDLERS');
+  ok('목록은 읽기, 저장은 라우터 락을 잡는 쓰기', wl.list_knowhow && wl.list_knowhow.mode === 'READ' && wl.list_knowhow.m1 === true && wl.save_knowhow.mode === 'WRITE' && wl.save_knowhow.m1 === true && !wl.save_knowhow.longRunning
+    && typeof HM.list_knowhow === 'function' && typeof HM.save_knowhow === 'function');
+
+  const HEAD = ev(K.ctx, 'SHEET_SCHEMAS').Benchmarks;
+  /** 구글 시트처럼 군다 — 맨 앞 ' 는 떼고 글자로, = 는 수식으로, 3/4 는 날짜로 바꿔 버린다. */
+  const cell = (v) => (typeof v !== 'string' ? v : v.charAt(0) === "'" ? v.slice(1) : /^=/.test(v) ? '#ERROR!' : /^\d{1,2}\/\d{1,2}$/.test(v) ? new Date(2026, 2, 4) : v);
+  const book = (rows) => {
+    const grid = [HEAD.slice()].concat((rows || []).map((o) => HEAD.map((k) => (o[k] === undefined ? '' : o[k]))));
+    const sh = {
+      grid, getLastRow: () => grid.length, getLastColumn: () => HEAD.length,
+      getRange: (r, col, nr, nc) => ({
+        getValues: () => Array.from({ length: nr || 1 }, (_, i) => Array.from({ length: nc || 1 }, (_, k) => { const line = grid[r - 1 + i]; return line && line[col - 1 + k] !== undefined ? line[col - 1 + k] : ''; })),
+        setValues: (vals) => vals.forEach((line, i) => { const row = grid[r - 1 + i] = grid[r - 1 + i] || []; line.forEach((v, k) => { row[col - 1 + k] = cell(v); }); })
+      })
+    };
+    return { sh, getSheetByName: (n) => (n === 'Benchmarks' ? sh : null) };
+  };
+  const at = (ss, id, k) => { const line = ss.sh.grid.filter((g) => g[0] === id)[0]; return line && line[HEAD.indexOf(k)]; };
+  const list = (ss, brand) => callHandler(K.ctx, 'handleListKnowhow_', ss, { brand }, {});
+  const save = (ss, items, brand) => callHandler(K.ctx, 'handleSaveKnowhow_', ss, { brand: brand || 'daejeon_youth', items }, {});
+  const note = (id, title, more) => Object.assign({ id: 'KH-' + id, title, tags: ['첫 문장'], uses: ['blog'], memo: '', url: '', at: '2026-12-0' + id + 'T01:00:00.000Z' }, more);
+
+  const ss = book([{ benchmark_id: 'BMK-1', brand: 'daejeon_youth', source_type: 'WEB', source_title: '자동 수집', status: 'ACTIVE' }]);
+  let r = save(ss, [note(1, '첫 줄에 대기 시간부터', { memo: '두 줄\n메모', url: 'https://blog.naver.com/x/1' }), note(2, '=IMPORTRANGE 같은 제목'), note(3, '3/4')]);
+  ok('여러 개를 한 번에 저장한다', r.ok && r.data.saved === 3 && ss.sh.grid.length === 5, r);
+  r = list(ss, 'daejeon_youth');
+  ok('저장한 그대로 최신순으로 돌려준다', r.ok && r.data.items.map((x) => x.id).join() === 'KH-3,KH-2,KH-1' && r.data.items[2].memo === '두 줄\n메모' && r.data.items[2].tags[0] === '첫 문장' && r.data.items[2].uses[0] === 'blog' && r.data.items[2].at === '2026-12-01T01:00:00.000Z', r);
+  ok('시트가 수식·날짜로 바꾸지 못한다', r.ok && r.data.items[1].title === '=IMPORTRANGE 같은 제목' && r.data.items[0].title === '3/4', r.ok && r.data.items.map((x) => x.title));
+  ok('자동 수집용 줄은 섞이지 않는다', r.ok && r.data.items.every((x) => /^KH-/.test(x.id)));
+  save(ss, [note(1, '고친 제목')]);
+  r = list(ss, 'daejeon_youth');
+  ok('같은 번호로 다시 보내면 그 줄만 고치고 다른 줄은 그대로다', ss.sh.grid.length === 5 && at(ss, 'KH-1', 'source_title') === '고친 제목' && r.data.items[0].title === '3/4' && at(ss, 'BMK-1', 'source_title') === '자동 수집', ss.sh.grid);
+  save(ss, [{ id: 'KH-1', deleted: true }]);
+  r = list(ss, 'daejeon_youth');
+  ok('지우면 목록에서 빠지고 지웠다고 알려 준다(줄은 남는다)', r.data.items.length === 2 && r.data.deleted_ids.join() === 'KH-1' && at(ss, 'KH-1', 'status') === 'DELETED' && at(ss, 'KH-1', 'source_title') === '고친 제목', r);
+  save(ss, [note(1, '옛 기기에 남은 사본')]);
+  ok('지운 노하우를 다른 기기의 옛 사본이 되살리지 못한다', list(ss, 'daejeon_youth').data.items.length === 2, at(ss, 'KH-1', 'status'));
+  save(ss, [{ id: 'KH-9', deleted: true }]);
+  ok('모르는 번호를 지우라고 해도 빈 줄을 만들지 않는다', ss.sh.grid.length === 5, ss.sh.grid.length);
+
+  ok('브랜드가 섞이지 않는다', list(ss, 'ppiyak_kimmary').data.items.length === 0 && save(ss, [note(2, '메리')], 'ppiyak_kimmary').code === 'ERR_VALIDATION_FAILED' && at(ss, 'KH-2', 'brand') === 'daejeon_youth');
+  ok('틀린 값은 받지 않는다', save(ss, []).code === 'ERR_VALIDATION_FAILED' && save(ss, Array.from({ length: 51 }, (_, i) => note(4, 'x', { id: 'KH-a' + i }))).code === 'ERR_VALIDATION_FAILED' && save(ss, [note(4, ' ')]).code === 'ERR_VALIDATION_FAILED'
+    && save(ss, [note(4, 'x', { id: '=1' })]).code === 'ERR_VALIDATION_FAILED' && save(ss, [note(4, 'x')], 'nope').code === 'ERR_INVALID_BRAND', save(ss, [note(4, 'x')], 'nope'));
+  save(ss, [note(4, '주소가 이상한 노하우', { url: 'javascript:alert(1)', uses: ['blog', 'nope'] })]);
+  r = list(ss, 'daejeon_youth').data.items[0];
+  ok('이상한 주소·모르는 쓸 곳은 비운다', r.id === 'KH-4' && r.url === '' && r.uses.join() === 'blog', r);
+  const twice = book();
+  save(twice, [note(1, '먼저 온 것'), note(1, '나중에 온 것', { memo: '가'.repeat(3000) })]);
+  ok('같은 번호가 한 번에 두 개 오면 나중 것 한 줄만 남고, 긴 메모도 잘리지 않는다', twice.sh.grid.length === 2 && at(twice, 'KH-1', 'source_title') === '나중에 온 것' && at(twice, 'KH-1', 'raw_content').length === 3000, twice.sh.grid.length);
+  const none = book(); let made = '';
+  r = callHandler(K.ctx, 'handleSaveKnowhow_', {
+    getSheetByName: () => (made ? none.sh : null),
+    insertSheet: (n) => { made = n; none.sh.grid.length = 0; none.sh.setFrozenRows = () => {}; return none.sh; }
+  }, { brand: 'daejeon_youth', items: [note(1, '첫 노하우')] }, {});
+  ok('시트가 없으면 제목 줄까지 만들어 저장한다', r.ok && made === 'Benchmarks' && none.sh.grid[0].join() === HEAD.join() && at(none, 'KH-1', 'source_title') === '첫 노하우', [r, none.sh.grid]);
+
+  /* 카드뉴스 초안에도 쓴다 */
+  const many = book();
+  save(many, [note(1, '첫 장은 숫자로', { uses: ['feed'] }), note(2, '어디든 짧게', { uses: [] }), note(3, '블로그만', { uses: ['blog'] }), note(4, '지운 것', { uses: ['feed'] })]);
+  save(many, [{ id: 'KH-4', deleted: true }]);
+  eq('카드뉴스에는 피드용·어디든만 간다', K.ctx.knowhowFor_(many, 'daejeon_youth', 'feed', 5).join(), '어디든 짧게,첫 장은 숫자로');
+  const prompt = K.ctx.igCardPrompt_({ content_id: 'DY-1', brand: 'daejeon_youth' }, '근거 글', ['첫 장은 숫자로']);
+  ok('노하우는 쓰는 방법일 뿐 사실이 아니라고 알려 준다', /첫 장은 숫자로/.test(prompt) && /사실이 아니다/.test(prompt) && prompt.indexOf('첫 장은 숫자로') < prompt.indexOf('[근거') && /\n근거 글$/.test(prompt), prompt.slice(-200));
+  ok('노하우에 적힌 전화번호는 AI 에게 보내지 않는다', !/010-1234-5678/.test(K.ctx.igCardPrompt_({}, 'x', ['예약은 010-1234-5678 로'])), K.ctx.igCardPrompt_({}, 'x', ['예약은 010-1234-5678 로']).slice(-160));
+  ok('노하우가 없으면 지시문이 예전과 같다', K.ctx.igCardPrompt_({ content_id: 'DY-1', brand: 'daejeon_youth' }, '근거 글', []) === K.ctx.igCardPrompt_({ content_id: 'DY-1', brand: 'daejeon_youth' }, '근거 글') && !/노하우/.test(K.ctx.igCardPrompt_({}, 'x')));
+  ok('카드뉴스 초안이 시트의 노하우를 읽어 넣는다', /igCardPrompt_\(row, scrubbed\.text, knowhowFor_\(ss, row\.brand, 'feed'/.test(fs.readFileSync(path.join(__dirname, '..', 'IgCardDraft.gs'), 'utf8')));
 }
 
 console.log('\n' + (failed ? '❌ 실패 ' + failed + '건 / 통과 ' + passed + '건' : '✅ 전부 통과 ' + passed + '건'));

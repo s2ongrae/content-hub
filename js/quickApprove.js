@@ -24,31 +24,16 @@ import { drawCard, canvasToPng, downloadBlob, cardFileName, cardsFromSlides, car
 import { photoWatermarkFor } from './designModel.js?v=20261130d';
 import { saveCardsInOrder, exportHintText, exportProgressText, exportResultText, exportGapMs, isIosLike, CARD_EXPORT_GAP_MS } from './cardExport.js?v=20261127a';
 import { loadLintRules } from './blogLint.js?v=20261127c';
-import { VIDEO_CHECKLIST, PASS_SCORE, evaluateReview, checklistScore, reviewItems, manuscriptView, aiOpinionBox } from './reviewCheck.js?v=20261229a';
+import { VIDEO_CHECKLIST, PASS_SCORE, evaluateReview, checklistScore, reviewItems, manuscriptView, aiOpinionBox } from './reviewCheck.js?v=20261229b';
 import { photopeaPlan, photopeaHintText } from './photopeaLink.js?v=20261130d';
+import { feedBlankNote } from './draftView.js?v=20261229b';
+import { fetchPhotoUrl, inThrees } from './cardPhotos.js?v=20261229a';
+import { autoOrderPhotos, materialsFromCard, pickPhotos } from './studioLogic.js?v=20261229a';
+
+export { photoMimeOf, base64ToBytes } from './cardPhotos.js?v=20261229a';
 
 export const QA_CARD_PHOTO_MAX = 8;         // 카드에 자동으로 앉히는 사진 장수 상한
 const QA_UPLOAD_FETCH_MAX = 4 * 1024 * 1024;   // 한 장 4MB까지(브라우저가 올리기 전에 줄여 둔 사진)
-
-/** 파일 이름 → 사진 MIME. 모르면 image/jpeg. */
-export function photoMimeOf(name) {
-  const n = String(name || '').toLowerCase();
-  if (/\.png$/.test(n)) return 'image/png';
-  if (/\.webp$/.test(n)) return 'image/webp';
-  return 'image/jpeg';
-}
-
-/** base64 → 바이트. 조각을 이어 붙일 때 글자 경계에서 깨지지 않게 조각마다 돈다. */
-export function base64ToBytes(b64) {
-  const s = String(b64 || '');
-  if (!s) return new Uint8Array(0);
-  try {
-    const bin = (typeof atob === 'function') ? atob(s) : Buffer.from(s, 'base64').toString('binary');
-    const out = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i += 1) out[i] = bin.charCodeAt(i);
-    return out;
-  } catch (e) { return new Uint8Array(0); }
-}
 
 /** 카드 사진 배정 — 사진이 모자라면 처음으로 돌아가 다시 쓴다(같은 장이 연속으로는 안 나오게). */
 export function photoForCard(index, total, count) {
@@ -92,9 +77,30 @@ const IG_APPROVED = 'human_approved';
 /** 이 카드가 인스타 카드뉴스 초안인가: '' | 'ready' | 'approved' */
 function igStateOf(item) {
   const s = String((item && item.ig_feed_status) || '');
+  if (item && item.textOnly) return '';
   if (s === IG_READY) return 'ready';
   if (s === IG_APPROVED) return 'approved';
   return '';
+}
+
+/**
+ * 승인할 차례 (2026-12-29)
+ *  - 검수 대기 카드에 카드뉴스 초안이 붙어 있으면 카드뉴스와 글을 따로 한 번씩 보여 준다.
+ *    예전에는 카드뉴스만 떠서, 그 카드의 글은 여기서 승인할 길이 없었다.
+ *  - 글을 이미 올린 카드의 카드뉴스 초안(others)은 맨 뒤에 붙인다 — 검수 대기 목록에는 안 나오기 때문이다.
+ */
+export function approveQueue(reviewing, others) {
+  const out = [];
+  (reviewing || []).forEach((it) => {
+    const ready = igStateOf(it) === 'ready';
+    if (ready) out.push(it);
+    if (!ready || it.status === 'REVIEW') out.push(Object.assign({}, it, { textOnly: true }));
+  });
+  const seen = new Set((reviewing || []).map((it) => it.content_id));
+  (others || []).forEach((it) => {
+    if (it.status !== 'REVIEW' && igStateOf(it) === 'ready' && !seen.has(it.content_id)) out.push(it);
+  });
+  return out;
 }
 
 /**
@@ -127,6 +133,8 @@ export class QuickApproveView {
     this.onChanged = opts.onChanged || function () {};
     this.toast = opts.toast || function () {};
     this.onOpenReview = opts.onOpenReview || function () { location.hash = '#/review'; };
+    this.others = opts.others || function () { return []; };   // 검수 대기가 아닌 카드(현황이 이미 읽어 둔 목록)
+    this.focusId = String(opts.focusId || '');                 // 카드 상세에서 [카드 보기]로 왔을 때 먼저 띄울 카드
     this._keyHandler = null;
     this.igCache = {};              // content_id → { loading, feed, error } — 초안 요약(드라이브 payload) 캐시
     this.reviews = {};              // content_id → { loading, review, version, checked, error } — 원고 판정 캐시
@@ -196,7 +204,8 @@ export class QuickApproveView {
     this.reviews = {};
     try {
       const res = await api.listContents({ status: 'REVIEW', limit: 20 });
-      this.items = (res.data && res.data.items) || [];
+      this.items = approveQueue((res.data && res.data.items) || [], this.others());
+      await this.focusFirst();
       this.index = 0;
       this.render();
     } catch (err) {
@@ -206,6 +215,20 @@ export class QuickApproveView {
     }
   }
 
+  /** 카드 상세에서 고른 카드뉴스를 맨 앞으로. 이미 승인한 초안도 그림을 다시 저장할 수 있게 연다. */
+  async focusFirst() {
+    const id = this.focusId;
+    this.focusId = '';
+    if (!id) return;
+    const at = this.items.findIndex((it) => it.content_id === id && igStateOf(it));
+    if (at >= 0) { this.items.unshift(this.items.splice(at, 1)[0]); return; }
+    try {
+      const d = (await api.getContentDetail(id)).data || {};
+      const item = Object.assign({}, d.meta, { content_id: id });
+      if (igStateOf(item)) this.items.unshift(item);
+    } catch (err) { this.toast(friendlyError(err), 'err'); }
+  }
+
   current() {
     return this.items[this.index];
   }
@@ -213,8 +236,8 @@ export class QuickApproveView {
   render() {
     this.cardHost.replaceChildren();
     const item = this.current();
-    const left = this.items.length - this.index;
-    this.countEl.textContent = item ? `승인할 원고 ${left}건` : '승인할 원고가 없어요';
+    const left = this.items.slice(this.index).filter((it) => igStateOf(it) !== 'approved').length;   // 승인한 카드뉴스는 그림을 저장하라고 남겨 둔 것
+    this.countEl.textContent = left ? `승인할 원고 ${left}건` : '승인할 원고가 없어요';
 
     if (!item) {
       const box = el('div', 'qa-emptybox');
@@ -384,14 +407,16 @@ export class QuickApproveView {
     card.appendChild(summary);
 
     const links = el('div', 'row qa-ig-links');
-    const driveUrl = String(item.media_drive_url || '').trim();
-    if (driveUrl) {
+    /* 목록에는 폴더 주소가 없다 — 초안을 읽을 때 같이 온 주소로 채운다(2026-12-29, 예전에는 링크가 뜬 적이 없다) */
+    const addDrive = (url) => {
+      if (!/^https:\/\/drive\.google\.com\//.test(String(url || ''))) return;
       const a = el('a', 'qa-link', '↗ 드라이브에서 초안 보기');
-      a.href = driveUrl;
+      a.href = url;
       a.target = '_blank';
       a.rel = 'noopener';
       links.appendChild(a);
-    }
+    };
+    if (item.media_drive_url) addDrive(item.media_drive_url);
     const pv45 = el('button', 'ghost-btn sm', '4:5 미리보기');
     const pv34 = el('button', 'ghost-btn sm', '3:4 미리보기');
     [pv45, pv34].forEach((b) => { b.type = 'button'; });
@@ -417,7 +442,7 @@ export class QuickApproveView {
     pv45.addEventListener('click', () => open('4:5'));
     pv34.addEventListener('click', () => open('3:4'));
 
-    this.fillIgCard(item, lineEl, tagsEl);
+    this.fillIgCard(item, lineEl, tagsEl).then((st) => { if (!item.media_drive_url && st) addDrive(st.drive); });
     return card;
   }
 
@@ -429,8 +454,10 @@ export class QuickApproveView {
     this.igCache[id] = { loading: true, feed: null };
     try {
       const res = await api.getContentDetail(id);
-      const feed = (res && res.data && res.data.payload && res.data.payload.ig_feed) || null;
-      this.igCache[id] = { loading: false, feed: feed };
+      const payload = (res && res.data && res.data.payload) || {};
+      const roles = {};
+      materialsFromCard(res && res.data).photos.forEach((p) => { roles[p.name] = p.role; });
+      this.igCache[id] = { loading: false, feed: payload.ig_feed || null, blank: feedBlankNote(payload), roles: roles, drive: (res && res.data && res.data.meta && res.data.meta.media_drive_url) || '' };
     } catch (err) {
       this.igCache[id] = { loading: false, feed: null, error: err };
     }
@@ -439,13 +466,13 @@ export class QuickApproveView {
 
   async fillIgCard(item, lineEl, tagsEl) {
     const st = await this.ensureIgDetail(item);
-    if (!lineEl || lineEl.isConnected === false) return;
+    if (!lineEl || lineEl.isConnected === false) return null;
     if (!st.feed) {
       lineEl.textContent = st.error
         ? friendlyError(st.error)
         : '초안 요약을 읽지 못했어요 — 드라이브에서 확인하세요';
       lineEl.classList.add('qa-warn');
-      return;
+      return st;
     }
     const feed = st.feed;
     const first = Array.isArray(feed.slides) && feed.slides[0] ? String(feed.slides[0].headline || '') : '';
@@ -453,97 +480,94 @@ export class QuickApproveView {
     lineEl.classList.remove('qa-warn');
     const bits = [];
     if (Array.isArray(feed.hashtags) && feed.hashtags.length) bits.push(feed.hashtags.join(' '));
-    if (feed.flags && feed.flags.fact_placeholder) bits.push('확인 안 된 값은 빈칸으로 두었어요');
+    if (st.blank) bits.push(st.blank);
     if (tagsEl) tagsEl.textContent = bits.join(' · ');
+    return st;
   }
 
   /**
    * 카드에 딸린 사진(카드 드라이브 폴더의 photo 업로드)을 브라우저 이미지로 읽는다. (2026-11-28)
+   *  카드 수(want)만큼, 제작 화면에서 정해 둔 역할마다 한 장씩 먼저 고른다 — 이름순 앞 장만 쓰면 외관만 들어갔다(2026-12-29).
    *  드라이브는 비공개라 <img src> 로 못 부른다(CSP img-src 'self') — upload_video_fetch 조각을 받아 Blob URL 로 만든다.
-   *  실패해도 화면은 산다(사진 없이 4타입 단색 폴백으로 그린다).
+   *  실패해도 화면은 산다(사진 없이 단색 카드로 그린다). 못 읽은 장이 있으면 다음에 부를 때 다시 읽는다.
    */
-  async loadCardPhotos(item) {
+  loadCardPhotos(item, want) {
     const id = item.content_id;
-    const cached = this.igPhotos[id];
-    if (cached && !cached.loading) return cached;
-    const state = { loading: true, images: [], failed: false };
+    const had = this.igPhotos[id];
+    if (had && !had.failed) return had.job;
+    const state = { loading: true, images: [], failed: false, total: 0 };
     this.igPhotos[id] = state;
-    let images = [];
-    try {
-      const res = await api.post('upload_video_list', { content_id: id });
-      const items = (res && res.data && Array.isArray(res.data.items)) ? res.data.items : [];
-      const photos = items
-        .filter((it) => it && it.kind === 'photo' && it.complete !== false && Number(it.size || 0) <= QA_UPLOAD_FETCH_MAX)
-        .sort((a, b) => (String(a.name) < String(b.name) ? -1 : (String(a.name) > String(b.name) ? 1 : 0)))
-        .slice(0, QA_CARD_PHOTO_MAX);
-      for (let i = 0; i < photos.length; i += 1) {
-        const img = await this.fetchCardPhoto(id, photos[i]);
-        if (img) images.push(img);
-      }
-    } catch (err) {
-      state.failed = true;
-      images = [];
-    }
-    state.images = images;
-    state.loading = false;
-    return state;
+    state.job = this.readCardPhotos(id, want || QA_CARD_PHOTO_MAX, state)
+      .catch(() => { state.failed = true; })
+      .then(() => { state.loading = false; return state; });
+    return state.job;
+  }
+
+  async readCardPhotos(id, want, state) {
+    const res = await api.post('upload_video_list', { content_id: id });
+    const items = (res && res.data && Array.isArray(res.data.items)) ? res.data.items : [];
+    const photos = items
+      .filter((it) => it && it.kind === 'photo' && it.complete !== false && Number(it.size || 0) <= QA_UPLOAD_FETCH_MAX)
+      .sort((a, b) => (String(a.name) < String(b.name) ? -1 : (String(a.name) > String(b.name) ? 1 : 0)));
+    const roles = (this.igCache[id] || {}).roles || {};
+    const picked = pickPhotos(autoOrderPhotos(photos.map((up) => ({ name: up.name, role: roles[up.name] }))), Math.min(want, QA_CARD_PHOTO_MAX))
+      .map((p) => photos.find((up) => up.name === p.name));
+    state.total = photos.length;
+    state.images = (await inThrees(picked, (up) => this.fetchCardPhoto(id, up))).filter(Boolean);
+    state.failed = state.images.length < picked.length;
   }
 
   /** 사진 한 장(조각 여러 개면 이어 붙인다) → 그릴 수 있는 Image. 실패하면 null. */
   async fetchCardPhoto(contentId, up) {
-    const parts = Math.max(1, Math.min(800, Number(up && up.parts) || 1));
-    const chunks = [];
-    for (let i = 0; i < parts; i += 1) {
-      const res = await api.post('upload_video_fetch', { content_id: contentId, name: up.name, parts: parts, index: i });
-      const bytes = base64ToBytes(res && res.data && res.data.data);
-      if (!bytes.length) return null;
-      chunks.push(bytes);
-    }
     try {
-      if (typeof Blob === 'undefined' || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') return null;
-      const url = URL.createObjectURL(new Blob(chunks, { type: photoMimeOf(up.name) }));
+      const url = await fetchPhotoUrl(api, contentId, up);
+      if (!url) return null;
       const img = await loadImage(url);
       try { URL.revokeObjectURL(url); } catch (e) { /* 이미 그렸다 */ }
       return img;
     } catch (e) { return null; }
   }
 
+  /** 저장할 때 쓸 사진. 읽는 중이면 다 읽을 때까지 기다린다 — 안 그러면 사진 없는 카드가 저장된다(2026-12-29). */
+  async readyPhotos(item) {
+    const st = this.igPhotos[item.content_id];
+    if (!st) return [];
+    if (st.loading) this.toast('사진을 읽는 중입니다. 다 읽으면 저장합니다', 'ok');
+    return (await st.job).images;
+  }
+
   /** 3:4 · 4:5 미리보기 — 초안 슬라이드를 그 비율의 카드로 그려 보여 준다.
    *  사진은 먼저 캐시된 것만으로 바로 그리고, 아직이면 읽어 온 뒤 한 번 다시 그린다(2026-11-28). */
   paintPreview(host, item, feed, aspect) {
-    const cached = this.igPhotos[item.content_id];
-    this.renderPreviewCards(host, item, feed, aspect, (cached && cached.images) || []);
+    const job = this.loadCardPhotos(item, cardsFromSlides(feed.slides).length);
+    const draw = this.renderPreviewCards(host, item, feed, aspect);
+    const again = () => { if (host.isConnected) draw(); };
     // 폰트가 늦게 오면 한 번 다시 그린다(머리 없는 브라우저·느린 회선에서 첫 그림이 콜백 글꼴이 된다)
-    if (typeof document !== 'undefined' && document.fonts) {
-      warmCardFonts().then(() => {
-        if (!host.isConnected) return;
-        const st = this.igPhotos[item.content_id];
-        this.renderPreviewCards(host, item, feed, aspect, (st && st.images) || []);
-      }).catch(() => {});
-    }
-    if (!cached || cached.loading) {
-      this.loadCardPhotos(item).then((st) => {
-        if (!host.isConnected) return;
-        const line = host.querySelector ? host.querySelector('.qa-ig-photos') : null;
-        if (line && line.isConnected !== false) line.textContent = this.photoLineText(st);
-        if (st && st.images && st.images.length) this.renderPreviewCards(host, item, feed, aspect, st.images);
-      }).catch(() => {});
-    }
+    if (typeof document !== 'undefined' && document.fonts) warmCardFonts().then(again).catch(() => {});
+    if (this.igPhotos[item.content_id].loading) job.then(again).catch(() => {});
   }
 
   photoLineText(st) {
-    const n = (st && st.images) ? st.images.length : 0;
-    if (n) return `카드 사진 ${n}장을 4타입 레이아웃에 앉혔습니다 — 저장하면 이 카드 그대로 내려받힙니다.`;
-    return (st && st.failed) ? '카드 사진을 읽지 못해 글자 카드로 그립니다(저장은 그대로 됩니다).' : '카드에 올린 사진이 없어 글자 카드로 그립니다.';
+    const s = st || {};
+    const n = (s.images || []).length;
+    if (s.loading) return '사진을 읽는 중입니다. 다 읽으면 카드에 넣어 다시 그립니다.';
+    const again = s.failed ? ' 미리보기를 다시 누르면 다시 읽습니다.' : '';
+    if (!n) return (s.failed ? '카드 사진을 읽지 못해 글자 카드로 그립니다.' : '카드에 올린 사진이 없어 글자 카드로 그립니다.') + again;
+    return (s.total > n ? `올린 사진 ${s.total}장 중 ${n}장을 넣었습니다.` : `올린 사진 ${n}장을 넣었습니다.`)
+      + (again ? ' 읽지 못한 사진이 있습니다.' + again : ' 저장하면 보이는 그대로 내려받습니다.');
   }
 
-  renderPreviewCards(host, item, feed, aspect, images) {
+  /**
+   * 머리줄(저장·포토피아·안내)과 카드를 그리고, 카드만 다시 그리는 함수를 돌려준다.
+   *  사진이나 글꼴이 늦게 왔을 때 머리줄까지 새로 만들면 누른 버튼이 사라져 [전체 저장]이 취소된다(2026-12-29).
+   */
+  renderPreviewCards(host, item, feed, aspect) {
     host.replaceChildren();
     const preset = cardPreset(aspect);
     const cards = cardsFromSlides(feed.slides);
     if (!cards.length) {
       host.appendChild(el('p', 'qa-meta', '초안에 슬라이드가 없습니다'));
-      return;
+      return () => {};
     }
     const theme = CARD_THEME[item.brand] || CARD_THEME.daejeon_youth;
     const head = el('div', 'row qa-ig-head');
@@ -557,26 +581,35 @@ export class QuickApproveView {
     // 아이폰·사파리는 여러 장 저장을 막을 수 있다 — 시작 전에 폴백을 알려 준다.
     host.appendChild(el('p', 'qa-meta qa-ig-hint', exportHintText(cards.length, { ios: isIosLike(uaText()) })));
     host.appendChild(el('p', 'qa-meta qa-ig-hint', photopeaHintText()));
-    host.appendChild(el('p', 'qa-meta qa-ig-photos', this.photoLineText(this.igPhotos[item.content_id] || { images: images })));
-
+    const line = el('p', 'qa-meta qa-ig-photos');
     const grid = el('div', 'qa-ig-cards');
-    cards.forEach((c, i) => {
-      const pi = photoForCard(i, cards.length, images.length);
-      const canvas = drawCard(c, pi >= 0 ? images[pi] : null, {
-        theme: theme, aspect: preset.id, brandName: brandNameOf(item.brand), watermark: photoWatermarkFor(item.brand), brand: item.brand, index: i, total: cards.length, type: c.type
+    host.append(line, grid);
+    const draw = () => {
+      const state = this.igPhotos[item.content_id];
+      const images = state.images;
+      line.textContent = this.photoLineText(state);
+      grid.replaceChildren();
+      cards.forEach((c, i) => {
+        const pi = photoForCard(i, cards.length, images.length);
+        const canvas = drawCard(c, pi >= 0 ? images[pi] : null, {
+          theme: theme, aspect: preset.id, brandName: brandNameOf(item.brand), watermark: photoWatermarkFor(item.brand), brand: item.brand, index: i, total: cards.length, type: c.type
+        });
+        const holder = el('div', 'qa-ig-card');
+        holder.appendChild(canvas || el('div', 'qa-ig-card-fallback', '카드를 그리지 못했어요'));
+        holder.appendChild(el('span', 'qa-ig-cap', `0${c.no} ${c.headline}`));
+        // 폴백 — 한 장씩 저장. 여러 장이 막히는 브라우저에서도 이 버튼은 남는다.
+        const one = el('button', 'ghost-btn sm qa-ig-save', '저장');
+        one.type = 'button';
+        one.addEventListener('click', () => this.saveOne(c, item, preset, theme, i, cards.length));
+        const row = el('div', 'row');
+        row.appendChild(one);
+        row.appendChild(this.photopeaLink([c], item, preset, '포토피아', 'ghost-btn sm qa-ig-save'));
+        holder.appendChild(row);
+        grid.appendChild(holder);
       });
-      const holder = el('div', 'qa-ig-card');
-      holder.appendChild(canvas || el('div', 'qa-ig-card-fallback', '카드를 그리지 못했어요'));
-      holder.appendChild(el('span', 'qa-ig-cap', `0${c.no} ${c.headline}`));
-      // 폴백 — 한 장씩 저장. 여러 장이 막히는 브라우저에서도 이 버튼은 남는다.
-      const one = el('button', 'ghost-btn sm qa-ig-save', '저장');
-      one.type = 'button';
-      one.addEventListener('click', () => this.saveOne(c, item, preset, theme, i, cards.length));
-      holder.appendChild(one);
-      holder.appendChild(this.photopeaLink([c], item, preset, '포토피아', 'ghost-btn sm qa-ig-save'));
-      grid.appendChild(holder);
-    });
-    host.appendChild(grid);
+    };
+    draw();
+    return draw;
   }
 
   /**
@@ -597,8 +630,7 @@ export class QuickApproveView {
 
   /** 카드 한 장만 저장 — 여러 장이 막힐 때 쓰는 폴백. */
   async saveOne(card, item, preset, theme, index, total) {
-    const st = this.igPhotos[item.content_id];
-    const images = (st && st.images) || [];
+    const images = await this.readyPhotos(item);
     const i = Number.isFinite(Number(index)) ? Number(index) : 0;
     const pi = photoForCard(i, Number(total) || 1, images.length);
     const canvas = drawCard(card, pi >= 0 ? images[pi] : null, {
@@ -621,13 +653,12 @@ export class QuickApproveView {
     if (btn) { btn.disabled = true; btn.textContent = exportProgressText(1, cards.length); }
     let res = null;
     try {
+      const images = await this.readyPhotos(item);
       res = await saveCardsInOrder({
         cards: cardsForSave(cards, (c) => cardFileName(item.place_name, `${c.no}_${preset.id.replace(':', 'x')}`)),
         render: (c) => {
           // 복제본이라 indexOf 로는 자리를 못 찾는다 — 저장 목록에 실어 둔 원본 자리로 사진을 고른다(2026-11-28 P0)
           const i = saveIndexOf(c, cards.length);
-          const st = this.igPhotos[item.content_id];
-          const images = (st && st.images) || [];
           const pi = photoForCard(i, cards.length, images.length);
           const canvas = drawCard(c, pi >= 0 ? images[pi] : null, {
             theme: theme, aspect: preset.id, brandName: brandNameOf(item.brand), watermark: photoWatermarkFor(item.brand), brand: item.brand, index: i, total: cards.length
@@ -701,12 +732,12 @@ export class QuickApproveView {
     this.actionBar.classList.add('busy');
     try {
       if (ig) {
-        // 반려 = queued — 다음 밤 초안이 다시 만들어진다
+        // 돌려보내면 '대기'가 된다. 고칠 점은 다음 초안을 만들 때 같이 보낸다(gas/IgCardDraft.gs igCardSourceOf_)
         await api.igCardReject(item.content_id, reason);
         this.items.splice(this.index, 1);
         if (this.index >= this.items.length) this.index = Math.max(0, this.items.length - 1);
         this.render();
-        this.toast(`카드뉴스 다시 쓰기: ${reason}`, 'ok');
+        this.toast('돌려보냈어요. 카드의 작성본 → 피드에서 다시 만들 수 있어요', 'ok');
         this.onChanged();
         return;
       }

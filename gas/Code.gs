@@ -295,7 +295,10 @@ const M1_HANDLERS = {
   blog_seo_titles: handleBlogSeoTitles_,
   // 인스타 피드 카드뉴스 초안 (2026-11-26) — gas/IgCardDraft.gs
   ig_card_draft_run: handleIgCardDraftRun_,
-  ig_card_review: handleIgCardReview_
+  ig_card_review: handleIgCardReview_,
+  // 노하우 (2026-12-29) — gas/Knowhow.gs
+  list_knowhow: handleListKnowhow_,
+  save_knowhow: handleSaveKnowhow_
 };
 
 function handleHealth_(ss, payload) {
@@ -558,11 +561,7 @@ function handleUpdateContent_(ss, payload, ctx) {
   }
 
   // payload 갱신 (file_id 재사용 — 새 파일을 만들지 않는다)
-  let doc = null;
-  try {
-    doc = fileId ? JSON.parse(DriveApp.getFileById(fileId).getBlob().getDataAsString()) : {};
-  } catch (err) { doc = {}; }
-  doc = doc || {};
+  let doc = fileId ? readPayloadFile_(fileId) : {};
   doc.version = currentVersion + 1;
   doc.updated_at = formatKstIso_(new Date());
   if (payload.patch && typeof payload.patch === 'object') {
@@ -817,6 +816,15 @@ function writePayload_(brand, contentId, doc) {
     return f.getId();
   }
   return folder.createFile(name, json, MimeType.PLAIN_TEXT).getId();
+}
+
+/** 고쳐 쓸 카드 내용을 읽는다. 못 읽으면 멈춘다 — 빈 카드로 치고 저장하면 그 카드의 글·재료가 모두 지워진다(2026-12-29). */
+function readPayloadFile_(fileId) {
+  try {
+    return JSON.parse(DriveApp.getFileById(fileId).getBlob().getDataAsString() || '{}') || {};
+  } catch (err) {
+    throw createAppError_('ERR_PAYLOAD_READ', '카드 내용을 읽지 못해 저장을 멈췄어요. 지워진 것은 없으니 잠시 뒤 다시 눌러 주세요.');
+  }
 }
 
 function writePayloadToFile_(fileId, doc) {

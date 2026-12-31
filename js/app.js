@@ -10,9 +10,9 @@ import { api, ApiError, loadConfig, saveConfig, clearToken } from './api.js';
 import { maskToken } from './tokenMask.js?v=20261206a';
 import { copyButton } from './clipboard.js?v=20261126a';
 import { friendlyError, errorPanel, withBusy } from './uiState.js?v=20261126a';
-import { QuickApproveView } from './quickApprove.js?v=20261229a';
+import { QuickApproveView, approveQueue } from './quickApprove.js?v=20261229b';
 import { renderSeriesView } from './seriesView.js?v=20261223a';
-import { renderPerfView, loadMetrics, kstToday } from './perfView.js?v=20261216a';
+import { renderPerfView, loadMetrics, kstToday } from './perfView.js?v=20261229a';
 import { renderPostView } from './postView.js?v=20261216a';
 import { trackChannelsOf } from './trackChannels.js?v=20261216a';
 import { renderLintView } from './lintView.js?v=20261229a';
@@ -20,15 +20,16 @@ import { loadDaangnSeed } from './daangnView.js?v=20261123k';
 import { getAnalytics } from './analyticsView.js?v=20261216a';
 import { channelRows, cardTotals, compact, daangnWarnings, daangnGoal } from './cardPerf.js?v=20261216a';
 import { renderCreateView } from './create-view.js?v=20261217b';
-import { renderCreateStudio } from './createStudio.js?v=20261228a';
+import { renderCreateStudio } from './createStudio.js?v=20261229a';
+import { renderKnowhow } from './knowhowView.js?v=20261229a';
 import { mountSeasonCard } from './seasonView.js?v=20261207a';
-import { renderProductView } from './productView.js?v=20261223a';
-import { renderBlogView, loadBlogStats } from './blogView.js?v=20261216a';
-import { draftSection, draftPreview, inBatches, metaLabel } from './draftView.js?v=20261229a';
+import { renderProductView } from './productView.js?v=20261229a';
+import { renderBlogView, loadBlogStats } from './blogView.js?v=20261229a';
+import { draftSection, draftPreview, inBatches, metaLabel } from './draftView.js?v=20261229b';
 import { loadLintRules } from './blogLint.js?v=20261127c';
-import { VIDEO_CHECKLIST, PASS_SCORE, evaluateReview, checklistScore, reviewItems, reviewChannelOf, autoChecks, manuscriptView, aiOpinionBox } from './reviewCheck.js?v=20261229a';
-import { todayRows, briefLine } from './todayPanel.js?v=20261229a';
-import { produceSection } from './produceView.js?v=20261228a';
+import { VIDEO_CHECKLIST, PASS_SCORE, evaluateReview, checklistScore, reviewItems, reviewChannelOf, autoChecks, manuscriptView, aiOpinionBox } from './reviewCheck.js?v=20261229b';
+import { todayRows, briefLine } from './todayPanel.js?v=20261229b';
+import { produceSection } from './produceView.js?v=20261229a';
 import { buildThreadsDraft, THREADS_MAX } from './threadsPost.js?v=20261215a';
 import {
   LINK_CHANNELS, LINK_LABEL, parseLinkText, identifyChannel, matchesChannel,
@@ -48,7 +49,9 @@ const STATUS_LABEL = {
   REVIEW: '검수 대기', READY: '발행 준비',
   PUBLISHING: '발행 중', PUBLISHED: '일부 발행', LINKED: '발행 완료',
   NEEDS_HUMAN: '직접 확인', PARTIAL_FAIL: '일부 실패',
-  PENDING: '대기', UPLOADED: '올림', DONE: '완료', SKIPPED: '건너뜀', FAILED: '실패'
+  PENDING: '대기', UPLOADED: '올림', DONE: '완료', SKIPPED: '건너뜀', FAILED: '실패',
+  /* 피드 카드뉴스 초안(gas/IgCardDraft.gs) — 원본 자료 탭에 영어 값이 그대로 보였다(2026-12-29) */
+  queued: '대기', drafting: '만드는 중', draft_ready: '초안 완료', human_approved: '승인'
 };
 const statusLabel = (s) => STATUS_LABEL[s] || s || '-';
 
@@ -74,7 +77,6 @@ const CHECKLIST = [
   { id: 'human', label: '내가 직접 읽고 판단했다', w: 10 }
 ];
 
-const KNOWNOW_KEY = 'contenthub.knowhow.v1';
 
 /* ────────────────────────── 상태 ────────────────────────── */
 
@@ -454,7 +456,7 @@ async function loadHealth() {
 }
 
 function updateApproveBadge() {
-  const n = state.contents.filter((c) => c.status === 'REVIEW').length;
+  const n = approveQueue(state.contents.filter((c) => c.status === 'REVIEW'), state.contents).length;
   const pill = $('#btn-approve-badge');
   $('#approve-count').textContent = String(n);
   pill.hidden = n === 0;
@@ -556,7 +558,7 @@ function renderRoute() {
   if (moreTab) moreTab.classList.toggle('is-active', MORE_ROUTES.indexOf(tabRoute) >= 0);
   const main = $('#main');
   clear(main);
-  const ctx = { h, state, api, toast, friendlyError, banner, pageHead, relTime, BRANDS, brandChannels, channelLabel, channelState, channelIcon, CHANNELS, statusLabel, renderRoute, openDetail };
+  const ctx = { h, state, api, toast, friendlyError, banner, pageHead, relTime, BRANDS, brandChannels, channelLabel, channelState, channelIcon, CHANNELS, statusLabel, renderRoute, applyBrand, openDetail };
   const view = {
     board: renderBoard,
     approve: renderApprove,
@@ -571,7 +573,7 @@ function renderRoute() {
     blog: (main) => renderBlogView(main, ctx),
     lint: (main) => renderLintView(main, ctx) || null,
     series: (main) => renderSeriesView(main, { h, state, toast, friendlyError }),
-    knowhow: renderKnowHow,
+    knowhow: (main) => renderKnowhow(main, ctx),
     ops: renderOps
   }[routeRoot] || renderBoard;
   const maybe = view(main);
@@ -630,7 +632,7 @@ function renderBoard(main) {
   main.appendChild(pageHead(
     `${brand.emoji} ${brand.name}`,
     brand.channels + ' · ' + state.contents.length + '건',
-    h('button', { class: 'btn sm primary', type: 'button', title: '제작 스튜디오에서 사진·이야기로 새 콘텐츠를 만듭니다', onclick: () => { location.hash = '#/create'; }, text: '＋ 새 콘텐츠' })
+    h('button', { class: 'btn sm primary', type: 'button', title: '제작 스튜디오에서 사진·이야기로 새 콘텐츠를 만듭니다', onclick: () => { location.hash = '#/create?new=1'; }, text: '＋ 새 콘텐츠' })
   ));
 
   const search = h('input', {
@@ -665,7 +667,7 @@ function renderBoard(main) {
       h('p', { class: 'hint', text: '관리 → 초기 세팅을 한 번 돌리면 첫 문장 형식·키워드가 채워지고 2주치 초안 10건이 생깁니다.' }),
       h('div', { class: 'row', style: 'margin-top:10px' },
         h('button', { class: 'btn sm', type: 'button', text: '관리 열기', onclick: () => { location.hash = '#/ops'; } }),
-        h('button', { class: 'btn sm primary', type: 'button', text: '＋ 새 콘텐츠', onclick: () => { location.hash = '#/create'; } }))));
+        h('button', { class: 'btn sm primary', type: 'button', text: '＋ 새 콘텐츠', onclick: () => { location.hash = '#/create?new=1'; } }))));
     return;
   }
 
@@ -893,6 +895,8 @@ function renderApprove(main) {
   if (state.quick) state.quick.unmount();
   state.quick = new QuickApproveView(host, {
     toast,
+    focusId: (/[?&]id=([\w-]+)/.exec(location.hash) || [])[1],
+    others: () => state.contents,
     onOpenReview: (id) => { state.reviewId = id; location.hash = '#/review'; },
     onChanged: () => { draftCache.clear(); refresh().then(() => { if (state.route === 'approve') return; }); }
   });
@@ -979,7 +983,8 @@ function renderCapture(main) {
         h('p', { class: 'hint', text: d.pipeline_mode === 'ONE_STAGE_SHORTFORM'
           ? '이 브랜드는 쇼츠·릴스만 올리면 끝입니다(블로그·클립은 건너뜀).'
           : '올리는 순서: 쇼츠·릴스·클립 → 블로그(영상 넣기) → 쇼츠·릴스 고정댓글에 블로그 링크 달기' }),
-        h('p', { class: 'hint', text: '사진과 원고는 다음 단계에서 이 카드에 붙습니다.' })));
+        h('div', { class: 'row', style: 'margin-top:10px' },
+          h('button', { class: 'btn sm primary', type: 'button', text: '이어서 제작하기', title: '이 카드에 사진·이야기를 넣습니다', onclick: () => { location.hash = '#/create?card=' + encodeURIComponent(d.content_id); } }))));
       form.reset();
       await refresh();
       toast('카드를 만들었어요 · ' + d.content_id, 'ok');
@@ -1188,110 +1193,6 @@ function reviewPanel(item) {
   recalc();
   load();
   return panel;
-}
-
-/* ────────────────────────── 노하우 · 벤치마크 ────────────────────────── */
-
-function readKnowhow() {
-  try { return JSON.parse(localStorage.getItem(KNOWNOW_KEY)) || []; } catch (e) { return []; }
-}
-function writeKnowhow(list) {
-  localStorage.setItem(KNOWNOW_KEY, JSON.stringify(list.slice(0, 200)));
-}
-
-function renderKnowHow(main) {
-  main.appendChild(pageHead('노하우', '잘 된 글·영상의 비결을 적어 두면 다음 원고에 씁니다'));
-
-  const form = h('form', { class: 'panel' });
-  const title = h('input', { type: 'text', placeholder: '예: 첫 3초에 결론부터', autocomplete: 'off' });
-  const url = h('input', { type: 'url', placeholder: 'https:// (원문 링크, 선택)', autocomplete: 'off' });
-  const tags = h('input', { type: 'text', placeholder: '태그: 첫 문장, 자막, 썸네일', autocomplete: 'off' });
-  const memo = h('textarea', { placeholder: '왜 먹혔는지 / 무엇을 따라 할지 한두 줄' });
-
-  form.appendChild(h('h3', null, '노하우 적기'));
-  form.appendChild(h('label', { class: 'field' }, h('span', { class: 'field-label', text: '제목 *' }), title));
-  const g = h('div', { class: 'form-grid two' });
-  g.appendChild(h('label', { class: 'field' }, h('span', { class: 'field-label', text: '원문 링크' }), url));
-  g.appendChild(h('label', { class: 'field' }, h('span', { class: 'field-label', text: '태그' }), tags));
-  form.appendChild(g);
-  form.appendChild(h('label', { class: 'field' }, h('span', { class: 'field-label', text: '메모' }), memo));
-  form.appendChild(h('button', { class: 'btn primary', type: 'submit', text: '노하우에 추가' }));
-
-  form.addEventListener('submit', (ev) => {
-    ev.preventDefault();
-    const t = title.value.trim();
-    if (!t) { title.focus(); return; }
-    const list = readKnowhow();
-    list.unshift({
-      id: 'KH-' + Date.now(),
-      brand: state.brand,
-      title: t,
-      url: url.value.trim(),
-      tags: tags.value.split(',').map((s) => s.trim()).filter(Boolean),
-      memo: memo.value.trim(),
-      at: new Date().toISOString()
-    });
-    writeKnowhow(list);
-    form.reset();
-    renderRoute();
-    toast('노하우에 추가했어요', 'ok');
-  });
-  main.appendChild(form);
-
-  const list = readKnowhow();
-  const panel = h('div', { class: 'panel' },
-    h('h3', null, '적어 둔 노하우', h('span', { class: 'tag', text: String(list.length) })),
-    h('p', { class: 'hint', text: '지금은 이 브라우저에만 저장됩니다. 아래 "내보내기"로 파일을 받아 두면 기획 자료로 따로 보관할 수 있어요.' }));
-
-  if (!list.length) {
-    /* 카드 안의 점선 박스(중첩 카드) 대신 한 줄 안내 — 2026-11-30 nested-cards 해소 */
-    panel.appendChild(h('p', { class: 'empty-line', text: '아직 없습니다. 잘 된 글 하나를 골라 "왜 먹혔는지"부터 적어 보세요.' }));
-  } else {
-    /* 카드 안 목록은 구분선 줄로 — 카드가 아니라 같은 카드의 줄들이다(nested-cards 해소) */
-    const wrap = h('div', { class: 'list list-plain' });
-    list.forEach((k) => {
-      wrap.appendChild(h('div', { class: 'lrow' },
-        h('div', { class: 'l-main' },
-          h('div', { class: 'l-title', text: k.title }),
-          h('div', { class: 'l-sub', text: [BRANDS[k.brand] ? BRANDS[k.brand].name : k.brand, k.tags.join(' · '), relTime(k.at)].filter(Boolean).join(' · ') }),
-          k.memo ? h('div', { class: 'l-sub', style: 'white-space:normal;color:var(--tx-2)', text: k.memo }) : null),
-        h('div', { class: 'l-side' },
-          h('button', { class: 'ghost-btn sm', type: 'button', text: '삭제', onclick: () => {
-            writeKnowhow(readKnowhow().filter((x) => x.id !== k.id));
-            renderRoute();
-          } }))));
-    });
-    panel.appendChild(wrap);
-  }
-
-  panel.appendChild(h('div', { class: 'row', style: 'margin-top:12px' },
-    h('button', { class: 'ghost-btn', type: 'button', text: '⬇ 파일로 내보내기', onclick: () => exportKnowhow() })));
-  main.appendChild(panel);
-}
-
-function exportKnowhow() {
-  const list = readKnowhow();
-  if (!list.length) { toast('내보낼 노하우가 없습니다', 'err'); return; }
-  const payload = {
-    exported_at: new Date().toISOString(),
-    brand: state.brand,
-    note: '이 브랜드에서 적어 둔 노하우 목록입니다.',
-    items: list.filter((k) => k.brand === state.brand).map((k) => ({
-      brand: k.brand,
-      source_type: 'MANUAL_NOTE',
-      source_url: k.url,
-      source_title: k.title,
-      raw_content: k.memo,
-      tags: k.tags,
-      collected_at: k.at
-    }))
-  };
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-  const a = h('a', { href: URL.createObjectURL(blob), download: `knowhow_${state.brand}_${new Date().toISOString().slice(0, 10)}.json` });
-  document.body.appendChild(a);
-  a.click();
-  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-  toast('JSON 파일로 내보냈습니다', 'ok');
 }
 
 /* ────────────────────────── 운영 ────────────────────────── */
@@ -2322,7 +2223,7 @@ async function openDetail(contentId, opts = {}) {
     if (m.place_name || m.blog_title) paintDetailTitle(m.place_name || m.blog_title, contentId);
     /* 발행 전 카드는 '작성본'이 먼저 보여야 한다 — 이 카드가 무슨 내용인지가 첫 질문이니까 */
     const wantDraft = DRAFTISH.indexOf(String(d.status || m.status || '')) >= 0;
-    let tab = opts === 'src' ? 'src' : opts === 'ana' ? 'ana' : opts === 'produce' ? 'produce' : (wantDraft ? 'draft' : 'ana');
+    let tab = opts === 'src' ? 'src' : opts === 'ana' ? 'ana' : opts === 'produce' ? 'produce' : (wantDraft || opts === 'ig_feed' ? 'draft' : 'ana');
 
     const paintTabs = () => {
       if (!tabBar) return;
@@ -2346,7 +2247,9 @@ async function openDetail(contentId, opts = {}) {
           detail: d,
           meta: m,
           toast,
+          channel: opts,   // 제작의 피드 화면에서 오면 피드 칸부터 연다
           allowed: brandChannels(m.brand || state.brand).map((c) => (c.key === 'feed' ? 'ig_feed' : c.key)),
+          onNavigate: (hash) => { if (dlg.open) dlg.close(); location.hash = hash; },
           onChanged: () => {
             draftCache.delete(contentId);
             refresh().then(() => { if (state.route === 'board') renderRoute(); });
