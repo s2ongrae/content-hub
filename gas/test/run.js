@@ -233,7 +233,7 @@ eq('이름 순 정렬', r.ok && r.data.items.map(x => x.name).join(','), 'a_간�
 eq('영상 구분', r.ok && r.data.items.filter(x => x.kind === 'VIDEO').length, 1);
 eq('사진 구분', r.ok && r.data.items.filter(x => x.kind === 'IMAGE').length, 2);
 eq('그 밖(문서) 구분', r.ok && r.data.items.filter(x => x.kind === 'OTHER').length, 1);
-ok('파일 ID·크기·촬영시각을 함께 준다', r.ok && r.data.items[0].id && r.data.items[0].size === 1024 && /^2026-/.test(r.data.items[0].created_at), r.data && r.data.items[0]);
+ok('파일 ID·크기·촬영시각을 함께 준다', r.ok && r.data.items[0].id && r.data.items[0].size === 1024 && /^20\d\d-/.test(r.data.items[0].created_at), r.data && r.data.items[0]);
 ok('truncated=false', r.ok && r.data.truncated === false);
 ok('가로/세로는 못 읽는다고 밝힌다', r.ok && /가로\/세로/.test(r.data.note), r.data && r.data.note);
 
